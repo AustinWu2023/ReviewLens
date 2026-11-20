@@ -1,4 +1,4 @@
-using ReviewLens.Application.Common;
+using ReviewLens.Domain.Common;
 using ReviewLens.Domain.Reviews;
 
 namespace ReviewLens.Application.Reviews.CreateReview;
@@ -12,14 +12,13 @@ public sealed class CreateReviewHandler(IReviewRepository repository, TimeProvid
 
     public async Task<ReviewDetails> HandleAsync(CreateReviewCommand command, CancellationToken cancellationToken)
     {
-        var review = CodeReview.Create(
-            command.FileName,
-            command.TargetFramework,
-            ContentHash.Sha256(command.Code),
-            timeProvider.GetUtcNow());
-
         // 依計畫書：不得預填假診斷。分析流程（Phase 4）完成前，Review 維持 Pending 且無 Finding。
-        review.MarkPending(AnalysisNotConfiguredSummary);
+        var review = CodeReview.Create(
+            SourceFileName.Create(command.FileName),
+            command.TargetFramework,
+            ContentHash.Compute(command.Code),
+            timeProvider.GetUtcNow(),
+            AnalysisNotConfiguredSummary);
 
         await repository.AddAsync(review, cancellationToken);
         return ReviewMapper.ToDetails(review);

@@ -6,8 +6,8 @@ namespace ReviewLens.Application.Reviews;
 internal static class ReviewMapper
 {
     public static ReviewDetails ToDetails(DomainReviews.CodeReview review) => new(
-        review.Id,
-        review.FileName,
+        review.Id.Value,
+        review.FileName.Value,
         review.TargetFramework,
         ToStatus(review.Status),
         review.Summary,
@@ -17,15 +17,15 @@ internal static class ReviewMapper
         review.Findings.Select(ToDetails).ToList());
 
     public static ReviewFindingDetails ToDetails(DomainReviews.ReviewFinding finding) => new(
-        finding.StartLine,
-        finding.EndLine,
+        finding.Lines.Start,
+        finding.Lines.End,
         ToSeverity(finding.Severity),
         finding.Category,
         finding.Message,
         finding.Suggestion,
         finding.DiagnosticId,
-        ToSource(finding.Source),
-        finding.References.Select(r => new FindingReferenceDetails(r.Title, r.Url, r.ChunkId)).ToList());
+        ToEvidence(finding.Evidence),
+        finding.References.Select(r => new FindingReferenceDetails(r.Title, r.Url, r.ChunkId?.Value)).ToList());
 
     public static ReviewStatus ToStatus(DomainReviews.ReviewStatus status) => status switch
     {
@@ -43,11 +43,11 @@ internal static class ReviewMapper
         _ => throw new ArgumentOutOfRangeException(nameof(severity), severity, null),
     };
 
-    public static FindingSource ToSource(DomainReviews.FindingSource source) => source switch
+    public static EvidenceLevel ToEvidence(DomainReviews.EvidenceLevel evidence) => evidence switch
     {
-        DomainReviews.FindingSource.RoslynConfirmed => FindingSource.RoslynConfirmed,
-        DomainReviews.FindingSource.GuidelineSupported => FindingSource.GuidelineSupported,
-        DomainReviews.FindingSource.NeedsHumanReview => FindingSource.NeedsHumanReview,
-        _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
+        DomainReviews.EvidenceLevel.RoslynConfirmed => EvidenceLevel.RoslynConfirmed,
+        DomainReviews.EvidenceLevel.GuidelineSupported => EvidenceLevel.GuidelineSupported,
+        DomainReviews.EvidenceLevel.NeedsHumanReview => EvidenceLevel.NeedsHumanReview,
+        _ => throw new ArgumentOutOfRangeException(nameof(evidence), evidence, null),
     };
 }

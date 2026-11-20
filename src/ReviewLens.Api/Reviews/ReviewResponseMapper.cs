@@ -24,7 +24,7 @@ public static class ReviewResponseMapper
         finding.Message,
         finding.Suggestion,
         finding.DiagnosticId,
-        ToSource(finding.Source),
+        ToSource(finding.Evidence),
         finding.References.Select(r => new FindingReferenceResponse(r.Title, r.Url, r.ChunkId)).ToList());
 
     public static ReviewStatus ToStatus(AppReviews.ReviewStatus status) => status switch
@@ -43,11 +43,12 @@ public static class ReviewResponseMapper
         _ => throw new ArgumentOutOfRangeException(nameof(severity), severity, null),
     };
 
-    public static FindingSource ToSource(AppReviews.FindingSource source) => source switch
+    /// <summary>Application 的 EvidenceLevel 對應到 API 既有的 FindingSource（對外欄位名稱維持 source，避免破壞契約）。</summary>
+    public static FindingSource ToSource(AppReviews.EvidenceLevel evidence) => evidence switch
     {
-        AppReviews.FindingSource.RoslynConfirmed => FindingSource.RoslynConfirmed,
-        AppReviews.FindingSource.GuidelineSupported => FindingSource.GuidelineSupported,
-        AppReviews.FindingSource.NeedsHumanReview => FindingSource.NeedsHumanReview,
-        _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
+        AppReviews.EvidenceLevel.RoslynConfirmed => FindingSource.RoslynConfirmed,
+        AppReviews.EvidenceLevel.GuidelineSupported => FindingSource.GuidelineSupported,
+        AppReviews.EvidenceLevel.NeedsHumanReview => FindingSource.NeedsHumanReview,
+        _ => throw new ArgumentOutOfRangeException(nameof(evidence), evidence, null),
     };
 }

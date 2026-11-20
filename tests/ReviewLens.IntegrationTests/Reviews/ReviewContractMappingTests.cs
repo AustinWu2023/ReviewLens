@@ -9,7 +9,7 @@ public sealed class ReviewContractMappingTests
 {
     public static TheoryData<AppReviews.ReviewStatus> Statuses => EnumTheoryData.All<AppReviews.ReviewStatus>();
     public static TheoryData<AppReviews.FindingSeverity> Severities => EnumTheoryData.All<AppReviews.FindingSeverity>();
-    public static TheoryData<AppReviews.FindingSource> Sources => EnumTheoryData.All<AppReviews.FindingSource>();
+    public static TheoryData<AppReviews.EvidenceLevel> Sources => EnumTheoryData.All<AppReviews.EvidenceLevel>();
 
     [Theory]
     [MemberData(nameof(Statuses))]
@@ -23,6 +23,6 @@ public sealed class ReviewContractMappingTests
 
     [Theory]
     [MemberData(nameof(Sources))]
-    public void FindingSource_IsMapped(AppReviews.FindingSource value) =>
+    public void EvidenceLevel_IsMappedToFindingSource(AppReviews.EvidenceLevel value) =>
         Assert.Equal(value.ToString(), ReviewResponseMapper.ToSource(value).ToString());
 }

@@ -20,7 +20,7 @@ public sealed record ReviewFindingDetails(
     string Message,
     string? Suggestion,
     string? DiagnosticId,
-    FindingSource Source,
+    EvidenceLevel Evidence,
     IReadOnlyList<FindingReferenceDetails> References);
 
 public sealed record FindingReferenceDetails(string Title, string Url, Guid? ChunkId);
