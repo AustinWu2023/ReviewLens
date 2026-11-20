@@ -13,7 +13,7 @@ public sealed class HealthEndpoint(HealthCheckService healthCheckService, TimePr
     private static readonly IReadOnlyDictionary<string, string> ExpectedDependencies = new Dictionary<string, string>
     {
         ["PostgreSQL"] = "未設定 ConnectionStrings:ReviewLens。",
-        ["Ollama"] = "尚未接上 Ollama。",
+        ["Ollama"] = "未設定 Ollama:BaseUrl。",
     };
 
     private static readonly string AppVersion =
@@ -28,7 +28,7 @@ public sealed class HealthEndpoint(HealthCheckService healthCheckService, TimePr
         Summary(s =>
         {
             s.Summary = "應用程式健康檢查";
-            s.Description = "檢查 PostgreSQL 連線與 pgvector 擴充；未設定連線字串時顯示 NotConfigured。Ollama 尚未接上。任一相依服務 Unhealthy 時回傳 503。";
+            s.Description = "檢查 PostgreSQL 連線與 pgvector 擴充，以及 Ollama 連線與模型是否已下載；未設定時顯示 NotConfigured。任一相依服務 Unhealthy 時回傳 503。";
             s.Responses[200] = "Healthy 或 Degraded";
             s.Responses[503] = "至少一個相依服務 Unhealthy";
         });
