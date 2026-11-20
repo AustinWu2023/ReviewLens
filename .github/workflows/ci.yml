@@ -123,6 +123,9 @@ jobs:
       - name: Publish API (Release)
         run: dotnet publish src/ReviewLens.Api/ReviewLens.Api.csproj --configuration Release --output publish
 
+      - name: Fetch whitelisted dotnet/docs Markdown
+        run: scripts/fetch-docs.sh
+
       - name: Start API
         run: nohup dotnet publish/ReviewLens.Api.dll > api.log 2>&1 &
 

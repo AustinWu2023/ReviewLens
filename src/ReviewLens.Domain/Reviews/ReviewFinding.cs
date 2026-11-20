@@ -38,7 +38,7 @@ public sealed record ReviewFinding
 
     public string? Suggestion { get; }
 
-    /// <summary>Roslyn 診斷代碼，例如 CS1998、CA2007、IDE1006。</summary>
+    /// <summary>Roslyn 診斷編號，例如 CS1998、CA2007、IDE1006。</summary>
     public string? DiagnosticId { get; }
 
     public EvidenceLevel Evidence { get; }

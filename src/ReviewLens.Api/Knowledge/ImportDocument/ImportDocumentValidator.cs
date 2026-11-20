@@ -20,13 +20,13 @@ public sealed class ImportDocumentValidator : Validator<ImportDocumentRequest>
 
         RuleFor(x => x.Content).NotEmpty().MaximumLength(MaxContentLength);
 
-        RuleFor(x => x.SourcePath).MaximumLength(1000);
-        RuleFor(x => x.SourceRevision).MaximumLength(200);
+        RuleFor(x => x.SourcePath).NotEmpty().MaximumLength(1000);
+        RuleFor(x => x.SourceRevision).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Category).MaximumLength(100);
 
         RuleFor(x => x.RuleId)
             .Matches(@"^(CA|IDE)\d{4}$")
             .When(x => !string.IsNullOrEmpty(x.RuleId))
-            .WithMessage("規則代碼格式應為 CAxxxx 或 IDExxxx。");
+            .WithMessage("規則編號格式應為 CAxxxx 或 IDExxxx。");
     }
 }

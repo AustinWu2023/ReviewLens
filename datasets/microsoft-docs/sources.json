@@ -1,0 +1,133 @@
+{
+  "repository": "https://github.com/dotnet/docs.git",
+  "revision": "8d8e9f14169b9095e87ef443889c4b66b158e94e",
+  "license": "CC-BY-4.0（文件）；程式碼範例為 MIT",
+  "documents": [
+    {
+      "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions",
+      "category": "Style",
+      "ruleId": null
+    },
+    {
+      "path": "docs/standard/design-guidelines/naming-guidelines.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/naming-guidelines",
+      "category": "Naming",
+      "ruleId": null
+    },
+    {
+      "path": "docs/standard/design-guidelines/capitalization-conventions.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/capitalization-conventions",
+      "category": "Naming",
+      "ruleId": null
+    },
+    {
+      "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/general-naming-conventions",
+      "category": "Naming",
+      "ruleId": null
+    },
+    {
+      "path": "docs/standard/design-guidelines/names-of-assemblies-and-dlls.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/names-of-assemblies-and-dlls",
+      "category": "Naming",
+      "ruleId": null
+    },
+    {
+      "path": "docs/standard/design-guidelines/names-of-namespaces.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/names-of-namespaces",
+      "category": "Naming",
+      "ruleId": null
+    },
+    {
+      "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/names-of-classes-structs-and-interfaces",
+      "category": "Naming",
+      "ruleId": null
+    },
+    {
+      "path": "docs/standard/design-guidelines/names-of-type-members.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/names-of-type-members",
+      "category": "Naming",
+      "ruleId": null
+    },
+    {
+      "path": "docs/standard/design-guidelines/naming-parameters.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/naming-parameters",
+      "category": "Naming",
+      "ruleId": null
+    },
+    {
+      "path": "docs/standard/design-guidelines/naming-resources.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/naming-resources",
+      "category": "Naming",
+      "ruleId": null
+    },
+    {
+      "path": "docs/fundamentals/code-analysis/overview.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/overview",
+      "category": "CodeAnalysis",
+      "ruleId": null
+    },
+    {
+      "path": "docs/fundamentals/code-analysis/style-rules/index.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/",
+      "category": "Style",
+      "ruleId": null
+    },
+    {
+      "path": "docs/fundamentals/code-analysis/configuration-options.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/configuration-options",
+      "category": "Configuration",
+      "ruleId": null
+    },
+    {
+      "path": "docs/fundamentals/code-analysis/style-rules/naming-rules.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/naming-rules",
+      "category": "Naming",
+      "ruleId": "IDE1006"
+    },
+    {
+      "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios",
+      "category": "Async",
+      "ruleId": null
+    },
+    {
+      "path": "docs/csharp/asynchronous-programming/async-return-types.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-return-types",
+      "category": "Async",
+      "ruleId": null
+    },
+    {
+      "path": "docs/fundamentals/code-analysis/quality-rules/ca2007.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2007",
+      "category": "Async",
+      "ruleId": "CA2007"
+    },
+    {
+      "path": "docs/fundamentals/code-analysis/quality-rules/ca1849.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1849",
+      "category": "Async",
+      "ruleId": "CA1849"
+    },
+    {
+      "path": "docs/fundamentals/code-analysis/quality-rules/ca2000.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2000",
+      "category": "Reliability",
+      "ruleId": "CA2000"
+    },
+    {
+      "path": "docs/fundamentals/code-analysis/quality-rules/ca1001.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1001",
+      "category": "Design",
+      "ruleId": "CA1001"
+    },
+    {
+      "path": "docs/fundamentals/code-analysis/quality-rules/ca1816.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1816",
+      "category": "Usage",
+      "ruleId": "CA1816"
+    }
+  ]
+}

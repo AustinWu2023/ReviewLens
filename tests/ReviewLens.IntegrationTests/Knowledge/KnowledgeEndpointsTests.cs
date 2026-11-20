@@ -9,16 +9,13 @@ public sealed class KnowledgeEndpointsTests(ApiFactory factory) : IClassFixture<
 {
     private readonly HttpClient _client = factory.CreateClient();
 
+    private const string SourcePath = "docs/csharp/asynchronous-programming/async-scenarios.md";
+    private const string SourceUrl = "https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios";
+
     [Fact]
     public async Task ImportDocument_ThenSearch_FindsChunk_AndReimportIsUnchanged()
     {
-        var sourceUrl = $"https://learn.microsoft.com/test/{Guid.NewGuid()}";
-        var document = new
-        {
-            title = "Async Guidelines",
-            sourceUrl,
-            content = "# Async\n\n## Async void\n\nAvoid async void methods except for event handlers.\n\n## Naming\n\nUse PascalCase for type names.",
-        };
+        var document = Document();
 
         var first = await (await _client.PostAsJsonAsync("/api/knowledge/import", document)).Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Imported", first.GetProperty("outcome").GetString());
@@ -32,8 +29,57 @@ public sealed class KnowledgeEndpointsTests(ApiFactory factory) : IClassFixture<
         Assert.Equal("InMemoryKeyword", search.GetProperty("retrievalMode").GetString());
         var top = search.GetProperty("results")[0];
         Assert.Equal("Async void", top.GetProperty("heading").GetString());
-        Assert.Equal(sourceUrl, top.GetProperty("sourceUrl").GetString());
+        Assert.Equal(SourceUrl, top.GetProperty("sourceUrl").GetString());
     }
+
+    [Fact]
+    public async Task ImportDocument_PathNotInWhitelist_Returns400()
+    {
+        var response = await _client.PostAsJsonAsync("/api/knowledge/import", Document(sourcePath: "docs/not-in-whitelist.md"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Contains("白名單", json.GetRawText());
+        Assert.Contains("sourcePath", json.GetRawText());
+    }
+
+    [Fact]
+    public async Task ImportDocument_UrlDifferentFromWhitelist_Returns400()
+    {
+        var response = await _client.PostAsJsonAsync("/api/knowledge/import", Document(sourceUrl: "https://example.com/async"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("sourceUrl", await response.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("sourcePath")]
+    [InlineData("sourceRevision")]
+    public async Task ImportDocument_WithoutSourcePathOrRevision_Returns400(string missing)
+    {
+        var document = new Dictionary<string, string>
+        {
+            ["title"] = "Async",
+            ["sourceUrl"] = SourceUrl,
+            ["content"] = "# Async\n\n## Async void\n\nAvoid async void.",
+            ["sourcePath"] = SourcePath,
+            ["sourceRevision"] = "abc",
+        };
+        document.Remove(missing);
+
+        var response = await _client.PostAsJsonAsync("/api/knowledge/import", document);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    private static object Document(string sourcePath = SourcePath, string sourceUrl = SourceUrl) => new
+    {
+        title = "Async Guidelines",
+        sourceUrl,
+        content = "# Async\n\n## Async void\n\nAvoid async void methods except for event handlers.\n\n## Naming\n\nUse PascalCase for type names.",
+        sourcePath,
+        sourceRevision = "8d8e9f14169b9095e87ef443889c4b66b158e94e",
+    };
 
     [Fact]
     public async Task Search_WithInvalidTopK_ReturnsBadRequest()

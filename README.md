@@ -158,6 +158,26 @@ PostgreSQL 與 Ollama 都正常時回傳 `"status": "Healthy"`：
 
 > 記憶體中的資料在 API 重啟後會清空。
 
+### 5. 匯入官方文件
+
+知識庫只接受白名單（[`datasets/microsoft-docs/sources.json`](datasets/microsoft-docs/sources.json)）內的 `dotnet/docs` Markdown。用 git sparse-checkout 只下載這些檔案，再透過 API 匯入：
+
+```bash
+scripts/fetch-docs.sh                          # 下載 21 份文件，固定在 sources.json 記錄的 commit（需要 git、jq）
+scripts/import-docs.sh http://localhost:5080   # 匯入知識庫，可重複執行
+```
+
+- 下載的文件放在 `datasets/microsoft-docs/dotnet-docs/`，不會進版控（避免重新散布原始文件）。
+- 本機約 10 秒下載、7 秒匯入（PgVector 模式，共約 200 個片段）；內容沒變的文件回傳 `Unchanged`。
+- 要更新文件時，修改 `sources.json` 的 `revision` 後重新執行這兩個腳本。
+
+試著查詢（中文也可以找到英文規範）：
+
+```bash
+curl -G http://localhost:5080/api/knowledge/search \
+  --data-urlencode "query=private field 命名用底線" --data-urlencode "topK=3"
+```
+
 ### 資料庫 Migration
 
 修改 EF Core 對應設定後，用專案內建的 dotnet-ef 工具（版本記錄在 [`dotnet-tools.json`](dotnet-tools.json)）新增 Migration：
@@ -231,6 +251,8 @@ curl -X POST http://localhost:5080/api/reviews \
 
 ### 匯入文件與查詢知識庫
 
+一般使用 `scripts/import-docs.sh` 匯入（見[快速開始](#5-匯入官方文件)）。直接呼叫 API 的格式：
+
 ```bash
 curl -X POST http://localhost:5080/api/knowledge/import \
   -H "Content-Type: application/json" \
@@ -238,7 +260,7 @@ curl -X POST http://localhost:5080/api/knowledge/import \
     "title": "Naming Guidelines",
     "sourceUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/naming-guidelines",
     "sourcePath": "docs/standard/design-guidelines/naming-guidelines.md",
-    "sourceRevision": "main",
+    "sourceRevision": "8d8e9f14169b9095e87ef443889c4b66b158e94e",
     "category": "Naming",
     "content": "# Naming Guidelines\n\n## Capitalization conventions\n\nUse PascalCase for type names, including class names."
   }'
@@ -246,8 +268,9 @@ curl -X POST http://localhost:5080/api/knowledge/import \
 curl "http://localhost:5080/api/knowledge/search?query=class%20name%20PascalCase&topK=5"
 ```
 
-- 匯入時依 H2/H3 標題切塊，並用 bge-m3 為每個片段產生向量。
-- 以 `sourcePath` 判斷是否為同一份文件（沒有提供時改用 `sourceUrl`），`sourceRevision` 只是版本資訊：
+- `sourcePath` 與 `sourceRevision` 必填；`sourcePath` 必須在白名單內，`sourceUrl` 必須與白名單記錄的 Learn 網址相同，否則回傳 400。
+- 匯入時先清除 DocFX 語法（`:::code`、`[!INCLUDE]`、`> [!NOTE]`、`<xref:>`、連結網址等），再依 H2/H3 標題切塊，並用 bge-m3 為每個片段產生向量。
+- 以 `sourcePath` 判斷是否為同一份文件，`sourceRevision` 只是版本資訊：
   - 內容沒變：回傳 `"outcome": "Unchanged"`，不會重複累積。
   - 內容有變（例如新的 commit）：取代舊版並回傳 `"outcome": "Updated"`，舊版的片段會一起刪除。
 - 查詢結果包含片段內容、章節、來源網址與分數；`retrievalMode` 為 `PgVector` 時，`score` 是 cosine 相似度（越接近 1 越相似）。
@@ -323,6 +346,8 @@ flowchart TB
 | [`nuget.config`](nuget.config) | 只使用 nuget.org |
 | [`dotnet-tools.json`](dotnet-tools.json) | 專案使用的 .NET 工具（dotnet-ef），執行 `dotnet tool restore` 安裝 |
 | [`.env.example`](.env.example) | 環境變數範本（複製為 `.env` 使用） |
+| [`datasets/microsoft-docs/sources.json`](datasets/microsoft-docs/sources.json) | 知識庫文件白名單（路徑、Learn 網址、分類、規則編號、固定的 commit） |
+| [`scripts/`](scripts) | `fetch-docs.sh` 下載白名單文件、`import-docs.sh` 匯入知識庫、`smoke-test.sh` Smoke Test |
 
 ## 測試
 
@@ -330,12 +355,12 @@ flowchart TB
 dotnet test
 ```
 
-目前共 99 個測試：
+目前共 125 個測試：
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 56 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重 |
-| `ReviewLens.IntegrationTests` | 43 | 所有 API、驗證錯誤、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存與 pgvector 檢索、bge-m3 Embedding |
+| `ReviewLens.UnitTests` | 78 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除、`sources.json` 內容檢查 |
+| `ReviewLens.IntegrationTests` | 47 | 所有 API、驗證錯誤（含白名單）、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存與 pgvector 檢索、bge-m3 Embedding |
 
 有些測試需要外部服務，偵測不到時會自動略過：
 
@@ -346,10 +371,11 @@ dotnet test
 
 ### Smoke Test
 
-確認實際部署的組合（真正的 PostgreSQL + Release 版本的 API）能正常運作。需要 `curl` 與 `jq`：
+確認實際部署的組合（真正的 PostgreSQL + Release 版本的 API）能正常運作，包含匯入 21 份官方文件並查詢。需要 `curl`、`jq` 與 `git`：
 
 ```bash
 docker compose up -d --wait
+scripts/fetch-docs.sh
 dotnet run --project src/ReviewLens.Api --launch-profile http   # 另開一個終端機
 scripts/smoke-test.sh http://localhost:5080
 ```
@@ -373,7 +399,7 @@ flowchart LR
   | 只修改 `*.md` 或 `docs/` | 不執行 | 不執行 |
   | 在 Actions 頁面手動執行 | ✅ | ✅ |
 
-  Build & Test 會用 `docker-compose.yml` 啟動 PostgreSQL + pgvector，執行包含資料庫的整合測試。Smoke Test 同樣啟動 PostgreSQL，以 Release 設定打包並啟動 API（啟動時套用 Migration），再執行 [`scripts/smoke-test.sh`](scripts/smoke-test.sh) 檢查健康狀態、Swagger 與主要 API。
+  Build & Test 會用 `docker-compose.yml` 啟動 PostgreSQL + pgvector，執行包含資料庫的整合測試。Smoke Test 同樣啟動 PostgreSQL，以 Release 設定打包並啟動 API（啟動時套用 Migration），下載白名單文件後執行 [`scripts/smoke-test.sh`](scripts/smoke-test.sh)，檢查健康狀態、Swagger、主要 API，以及匯入官方文件並查詢。
 - 新增 NuGet 套件時，版本寫在 [`Directory.Packages.props`](Directory.Packages.props)，`.csproj` 只寫 `PackageReference`。
 - 新增功能領域時，記得把名稱加到 `ArchitectureTests` 的 `AllowedTopLevelNamespaces`。
 
@@ -382,7 +408,7 @@ flowchart LR
 | 階段 | 內容 | 狀態 |
 | --- | --- | --- |
 | Phase 1 | 專案骨架、FastEndpoints、Swagger、PostgreSQL + pgvector、CI、Ollama 安裝 | ✅ 完成 |
-| Phase 2 | 官方文件索引：白名單、Markdown 切塊、Embedding、EF Core Migration、去重 | 🟡 切塊、Embedding、Migration、以路徑去重已完成；待匯入白名單文件 |
+| Phase 2 | 官方文件索引：白名單、Markdown 切塊、Embedding、EF Core Migration、去重 | ✅ 完成（21 份文件） |
 | Phase 3 | RAG 檢索：Query Embedding、pgvector Top-K、Metadata 篩選、檢索評估 | 🟡 pgvector Top-K 已完成；待混合檢索、篩選與評估 |
 | Phase 4 | Roslyn 分析 + Ollama 產生 Review、JSON 驗證、引用檢查 | ⬜ 未開始 |
 | Phase 5 | 測試補強、效能量測、文件與示範資料 | 🟡 進行中 |
@@ -390,5 +416,7 @@ flowchart LR
 ## 知識來源與授權
 
 - 知識庫內容只取自 [`dotnet/docs`](https://github.com/dotnet/docs) 的 Markdown 原始檔，並固定在特定 commit；不爬取 learn.microsoft.com 網頁，Learn 網址只作為引用連結。
+- 目前白名單共 21 份（[`sources.json`](datasets/microsoft-docs/sources.json)）：C# 程式碼慣例、.NET 命名設計指南、程式碼分析與程式碼樣式規則、非同步程式設計，以及 CA2007、CA1849、CA2000、CA1001、CA1816、IDE1006 等規則頁。
+- `:::code` 引用的範例程式碼檔案不在白名單內，匯入時會略過；文件中直接寫在 Markdown 的程式碼區塊會保留。
 - `dotnet/docs` 的文件以 [CC-BY-4.0](https://github.com/dotnet/docs/blob/main/LICENSE) 授權、程式碼範例以 [MIT](https://github.com/dotnet/docs/blob/main/LICENSE-CODE) 授權。Review 結果會附上來源連結；本專案不重新散布下載的原始文件。
 - 本專案的授權尚未決定。

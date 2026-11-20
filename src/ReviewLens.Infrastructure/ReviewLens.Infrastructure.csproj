@@ -20,6 +20,11 @@
     <PackageReference Include="OllamaSharp" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- 文件白名單：與 scripts/fetch-docs.sh、scripts/import-docs.sh 共用同一份檔案 -->
+    <None Include="..\..\datasets\microsoft-docs\sources.json" Link="Knowledge\sources.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

@@ -4,8 +4,8 @@ public sealed record ImportDocumentCommand(
     string Title,
     string SourceUrl,
     string Content,
-    string? SourcePath,
-    string? SourceRevision,
+    string SourcePath,
+    string SourceRevision,
     string? Category,
     string? RuleId,
     string? TargetFramework);
