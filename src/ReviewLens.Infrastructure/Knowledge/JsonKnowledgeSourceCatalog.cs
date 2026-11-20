@@ -38,6 +38,9 @@ public sealed class JsonKnowledgeSourceCatalog : IKnowledgeSourceCatalog
 
     public KnowledgeSource? Find(string sourcePath) => _sources.GetValueOrDefault(sourcePath);
 
+    public IReadOnlyList<KnowledgeSource> FindByRuleId(string ruleId) =>
+        _sources.Values.Where(s => string.Equals(s.RuleId, ruleId, StringComparison.OrdinalIgnoreCase)).ToList();
+
     private sealed record SourcesFile(string Repository, string Revision, IReadOnlyList<SourceEntry> Documents);
 
     private sealed record SourceEntry(string Path, string LearnUrl, string Category, string? RuleId);

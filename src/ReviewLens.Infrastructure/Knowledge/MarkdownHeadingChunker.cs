@@ -13,6 +13,15 @@ public sealed class MarkdownHeadingChunker : IDocumentChunker
     public const int MaxChunkLength = 2000;
     public const int Overlap = 200;
 
+    /// <summary>只有連結清單、沒有規範內容的章節；清除連結後只剩標題，會干擾檢索與引用，因此不切成片段。</summary>
+    public static readonly IReadOnlySet<string> SkippedSections = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "See also",
+        "Related links",
+        "Related content",
+        "Next steps",
+    };
+
     public IReadOnlyList<DocumentChunk> Chunk(string markdown)
     {
         var lines = DocFxMarkdownCleaner.Clean(StripFrontMatter(markdown.ReplaceLineEndings("\n"))).Split('\n');
@@ -33,6 +42,11 @@ public sealed class MarkdownHeadingChunker : IDocumentChunker
             {
                 Flush(sections, heading, buffer);
                 heading = newHeading;
+                continue;
+            }
+
+            if (heading is not null && SkippedSections.Contains(heading))
+            {
                 continue;
             }
 

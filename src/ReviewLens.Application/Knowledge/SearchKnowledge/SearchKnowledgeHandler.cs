@@ -4,5 +4,5 @@ namespace ReviewLens.Application.Knowledge.SearchKnowledge;
 public sealed class SearchKnowledgeHandler(IKnowledgeRetriever retriever)
 {
     public Task<SearchKnowledgeResult> HandleAsync(SearchKnowledgeQuery query, CancellationToken cancellationToken) =>
-        retriever.SearchAsync(query.Query, query.TopK, query.Strategy, cancellationToken);
+        retriever.SearchAsync(query.Query, query.TopK, query.Strategy, filter: null, cancellationToken);
 }

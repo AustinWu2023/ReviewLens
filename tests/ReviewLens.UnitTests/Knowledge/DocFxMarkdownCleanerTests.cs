@@ -49,3 +49,17 @@ public sealed class DocFxMarkdownCleanerTests
         Assert.Equal(line + "\n", DocFxMarkdownCleaner.Clean(line));
     }
 }
+
+public sealed class MarkdownHeadingChunkerTests
+{
+    [Fact]
+    public void Chunk_SkipsLinkOnlySections()
+    {
+        const string markdown = "# Title\n\n## Rule description\n\nUse ConfigureAwait.\n\n## See also\n\n- [Task](xref:System.Threading.Tasks.Task)\n\n## Related links\n\n- [A](a.md)";
+
+        var chunks = new ReviewLens.Infrastructure.Knowledge.MarkdownHeadingChunker().Chunk(markdown);
+
+        var chunk = Assert.Single(chunks);
+        Assert.Equal("Rule description", chunk.Heading);
+    }
+}

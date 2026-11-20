@@ -6,8 +6,17 @@ public interface IKnowledgeRetriever
 {
     /// <summary>依指定策略檢索；<paramref name="strategy"/> 為 null 時使用預設策略。</summary>
     /// <exception cref="RetrievalStrategyNotSupportedException">目前的儲存方式不支援指定的策略。</exception>
-    Task<SearchKnowledgeResult> SearchAsync(string query, int topK, RetrievalStrategy? strategy, CancellationToken cancellationToken);
+    Task<SearchKnowledgeResult> SearchAsync(
+        string query,
+        int topK,
+        RetrievalStrategy? strategy,
+        KnowledgeSearchFilter? filter,
+        CancellationToken cancellationToken);
 }
+
+/// <summary>檢索範圍（Metadata 篩選）。</summary>
+/// <param name="SourcePaths">只在這些文件（dotnet/docs 路徑）內檢索；null 表示不限。</param>
+public sealed record KnowledgeSearchFilter(IReadOnlyCollection<string>? SourcePaths = null);
 
 /// <summary>檢索策略。</summary>
 public enum RetrievalStrategy

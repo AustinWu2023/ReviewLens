@@ -10,7 +10,7 @@
 以 Microsoft 官方 .NET 文件為知識來源，結合 Roslyn 靜態分析與本機 LLM（Ollama）的 **C# AI Code Review 系統**。所有元件都可以在本機執行，程式碼不需要送到外部服務。
 
 > **開發狀態：Phase 1（環境與骨架）大部分完成。**
-> API、Swagger、PostgreSQL + pgvector（EF Core 儲存、bge-m3 語意檢索，Top-5 命中率 100%）、Ollama、CI 都已就緒；Roslyn 與 LLM 產生 Review 尚未接上，所以 Code Review 目前**不會產生任何審查結果**（依設計，不預填假資料）。詳見 [Roadmap](#roadmap)。
+> API、Swagger、PostgreSQL + pgvector（EF Core 儲存、bge-m3 語意檢索，Top-5 命中率 100%）、Roslyn 靜態分析（附官方文件引用）、Ollama、CI 都已就緒；LLM 產生 Review 建議尚未接上，所以目前的 Finding 只有 Roslyn 可以確認的診斷（依設計，不預填假資料）。詳見 [Roadmap](#roadmap)。
 
 ---
 
@@ -51,7 +51,7 @@
 | 資料存取 | EF Core 10 + Npgsql + Pgvector.EntityFrameworkCore（Migration） | ✅ |
 | Embedding | Ollama `bge-m3`（1024 維）+ Microsoft.Extensions.AI / OllamaSharp | ✅ |
 | 生成模型 | Ollama `qwen2.5:3b` | ⏳ Phase 4 |
-| 靜態分析 | Roslyn（Microsoft.CodeAnalysis.CSharp） | ⏳ Phase 4 |
+| 靜態分析 | Roslyn（Microsoft.CodeAnalysis.CSharp）+ 官方 CA 規則（Microsoft.CodeAnalysis.NetAnalyzers） | ✅ |
 | 測試 | xUnit、WebApplicationFactory | ✅ |
 | CI | GitHub Actions | ✅ |
 
@@ -168,7 +168,7 @@ scripts/import-docs.sh http://localhost:5080   # 匯入知識庫，可重複執�
 ```
 
 - 下載的文件放在 `datasets/microsoft-docs/dotnet-docs/`，不會進版控（避免重新散布原始文件）。
-- 本機約 10 秒下載、7 秒匯入（PostgreSQL + Ollama，共約 200 個片段）；內容沒變的文件回傳 `Unchanged`。
+- 本機約 10 秒下載、7 秒匯入（PostgreSQL + Ollama，共約 180 個片段）；內容沒變的文件回傳 `Unchanged`。
 - 要更新文件時，修改 `sources.json` 的 `revision` 後重新執行這兩個腳本。
 
 試著查詢（中文也可以找到英文規範）：
@@ -202,7 +202,7 @@ docker compose down -v   # 刪除容器與資料
 
 | Method | Route | 說明 | 目前狀態 |
 | --- | --- | --- | --- |
-| `POST` | `/api/reviews` | 提交 C# 原始碼，建立 Code Review（回傳 201 與 Location） | 尚不產生審查結果 |
+| `POST` | `/api/reviews` | 提交 C# 原始碼，以 Roslyn 分析並附官方文件引用（回傳 201 與 Location） | ✅ 尚無 LLM 建議 |
 | `GET` | `/api/reviews/{id}` | 取得 Code Review，找不到回 404 | ✅ |
 | `POST` | `/api/knowledge/import` | 匯入 Markdown 文件到知識庫（切塊並產生向量） | ✅ |
 | `GET` | `/api/knowledge/search` | 查詢知識庫 Top-K 片段與來源（`mode`：`Vector`／`Keyword`／`Hybrid`） | ✅ |
@@ -217,26 +217,61 @@ curl -X POST http://localhost:5080/api/reviews \
   -H "Content-Type: application/json" \
   -d '{
     "fileName": "UserService.cs",
-    "code": "public class userService { public async void SaveUser() {} }",
+    "code": "public class userService\n{\n    public async void SaveUser()\n    {\n        await Task.Delay(100);\n    }\n}",
     "targetFramework": "net10.0"
   }'
 ```
 
+回應（節錄）：
+
 ```json
 {
-  "reviewId": "35c28c17-d4f0-4f03-9d8b-921ebd63733c",
+  "reviewId": "d5fd1884-2cde-4ba0-b860-b1c6682aa09a",
   "fileName": "UserService.cs",
   "targetFramework": "net10.0",
-  "status": "Pending",
-  "summary": "已收到程式碼。分析引擎（Roslyn、知識庫檢索、Ollama）尚未接上，目前不產生任何 Finding。",
+  "status": "Completed",
+  "summary": "Roslyn 分析完成，共 3 項（Error 0、Warning 2、Info 1）。尚未接上 LLM，因此沒有 AI 建議。",
   "modelName": null,
-  "createdAt": "2026-11-20T02:52:25.911233+00:00",
-  "completedAt": null,
-  "findings": []
+  "createdAt": "2026-11-20T08:10:17.621069+00:00",
+  "completedAt": "2026-11-20T08:10:18.486527+00:00",
+  "findings": [
+    {
+      "startLine": 3,
+      "endLine": 3,
+      "severity": "Warning",
+      "category": "Async",
+      "message": "Method 'SaveUser' is async void; return Task instead unless it is an event handler",
+      "suggestion": null,
+      "diagnosticId": "RL0001",
+      "source": "RoslynConfirmed",
+      "references": [
+        {
+          "title": "Asynchronous programming scenarios › Return 'async void' only from event handlers",
+          "url": "https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios",
+          "chunkId": "440bf795-37df-411d-92b4-14c6c7a44287"
+        }
+      ]
+    },
+    {
+      "...": "其餘 2 項：RL1002（類別名稱 userService）、CA2007（ConfigureAwait）"
+    }
+  ]
 }
 ```
 
 - `fileName` 必須是 `.cs` 檔且不可包含路徑；`code` 上限 100,000 字元。
+- 原始程式碼只用來建立 Roslyn Compilation 做分析，**不會 Emit 或執行，也不會保存**（只保存雜湊）。第一次分析需要載入分析器，約 1～2 秒；之後每次約 0.2～0.3 秒。
+- 每個 Finding 都是 Roslyn 可以確認的診斷（`source: RoslynConfirmed`），並依規則編號找出對應的官方文件段落作為引用：
+
+  | 來源 | 規則 | 說明 |
+  | --- | --- | --- |
+  | C# 編譯器 | `CSxxxx` | 語法錯誤與編譯器警告。單檔分析時因缺少其他檔案而必然出現的錯誤（例如 CS0246 找不到型別）會略過，並在 `summary` 註明略過幾項 |
+  | 官方分析器 | `CAxxxx` | Microsoft.CodeAnalysis.NetAnalyzers 的 Warning 以上規則；另外啟用知識庫有文件的 CA1001、CA1816、CA1849、CA2000（Warning）與 CA2007（Info，主要適用於類別庫） |
+  | ReviewLens 規則 | `RL0001` | `async void`（事件處理常式除外） |
+  | ReviewLens 規則 | `RL1001`～`RL1004` | 介面要加 `I` 前綴、型別與成員用 PascalCase、參數用 camelCase |
+
+- 引用的找法：由規則編號決定文件（白名單的 `ruleId`，或 RL 規則指定的設計指南），再在這幾份文件內檢索最相關的段落。沒有對應文件的診斷（例如 CS 編譯器警告）不附引用。
+- 新版 C# 編譯器已不再回報 CS1998（async 方法沒有 await），因此這類情況不會出現在結果中。
 - 驗證失敗時回傳 400，格式為 ProblemDetails：
 
 ```json
@@ -289,7 +324,7 @@ curl "http://localhost:5080/api/knowledge/search?query=class%20name%20PascalCase
 | --- | --- | --- | --- | --- |
 | **Vector（預設）** | **92.3%** | **100%** | **0.962** | 18 ms |
 | Hybrid | 84.6% | 100% | 0.923 | 18 ms |
-| Keyword | 42.3% | 65.4% | 0.538 | 3 ms |
+| Keyword | 42.3% | 69.2% | 0.551 | 3 ms |
 
 目前文件只有 21 份，bge-m3 本身就能處理 `CA2007` 這類識別字，混合檢索沒有帶來改善，因此預設使用 Vector；文件增加後再用 `scripts/evaluate-retrieval.sh` 重新比較。
 
@@ -311,7 +346,7 @@ flowchart TB
 
     subgraph INF["ReviewLens.Infrastructure"]
         direction LR
-        D1["Reviews<br/>PostgresReviewRepository<br/>InMemoryReviewRepository"]
+        D1["Reviews<br/>RoslynCodeAnalyzer · ReviewLensRules<br/>PostgresReviewRepository<br/>InMemoryReviewRepository"]
         D2["Knowledge<br/>PostgresKnowledgeRepository<br/>PostgresKnowledgeRetriever<br/>MarkdownHeadingChunker<br/>OllamaTextEmbedder"]
         D3["Database<br/>ReviewLensDbContext · Migrations<br/>PostgresHealthCheck"]
         D4["Ollama<br/>OllamaHealthCheck"]
@@ -374,18 +409,18 @@ flowchart TB
 dotnet test
 ```
 
-目前共 140 個測試：
+目前共 156 個測試：
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 87 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併 |
-| `ReviewLens.IntegrationTests` | 53 | 所有 API、驗證錯誤（含白名單與檢索模式）、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存與三種檢索模式、bge-m3 Embedding |
+| `ReviewLens.UnitTests` | 101 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則、語法錯誤、缺少參考）、建立 Review 與引用 |
+| `ReviewLens.IntegrationTests` | 55 | 所有 API、驗證錯誤（含白名單與檢索模式）、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、bge-m3 Embedding |
 
 有些測試需要外部服務，偵測不到時會自動略過：
 
 | 標記 | 數量 | 需要 | 說明 |
 | --- | --- | --- | --- |
-| `[PostgresFact]` | 7 | `docker compose up -d` | 使用獨立的 `reviewlens_test` 資料庫，每次執行都會重建；以假的向量產生器取代 Ollama。CI 會啟動 PostgreSQL 並設定 `REVIEWLENS_TEST_POSTGRES`，此時連不上會直接失敗，不會略過 |
+| `[PostgresFact]` | 8 | `docker compose up -d` | 使用獨立的 `reviewlens_test` 資料庫，每次執行都會重建；以假的向量產生器取代 Ollama。CI 會啟動 PostgreSQL 並設定 `REVIEWLENS_TEST_POSTGRES`，此時連不上會直接失敗，不會略過 |
 | `[OllamaFact]` | 4 | 本機 Ollama | 實際呼叫 bge-m3；CI 上沒有 Ollama，會顯示為「略過」。可用 `REVIEWLENS_TEST_OLLAMA_URL` 指定其他位址 |
 
 ### Smoke Test
@@ -429,7 +464,7 @@ flowchart LR
 | Phase 1 | 專案骨架、FastEndpoints、Swagger、PostgreSQL + pgvector、CI、Ollama 安裝 | ✅ 完成 |
 | Phase 2 | 官方文件索引：白名單、Markdown 切塊、Embedding、EF Core Migration、去重 | ✅ 完成（21 份文件） |
 | Phase 3 | RAG 檢索：Query Embedding、pgvector Top-K、Metadata 篩選、檢索評估 | 🟡 向量／全文／混合檢索與評估已完成（Top-5 100%）；待 Metadata 篩選 |
-| Phase 4 | Roslyn 分析 + Ollama 產生 Review、JSON 驗證、引用檢查 | ⬜ 未開始 |
+| Phase 4 | Roslyn 分析 + Ollama 產生 Review、JSON 驗證、引用檢查 | 🟡 Roslyn 分析與官方引用已完成；待 LLM 建議 |
 | Phase 5 | 測試補強、效能量測、文件與示範資料 | 🟡 進行中 |
 
 ## 知識來源與授權

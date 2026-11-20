@@ -52,13 +52,15 @@ expect_json '.paths | has("/api/reviews") and has("/api/knowledge/search")' "Swa
 pass "Swagger 文件可取得"
 
 # 3. 建立並取得 Code Review
-request POST /api/reviews '{"fileName":"SmokeTest.cs","code":"public class SmokeTest { }","targetFramework":"net10.0"}'
+request POST /api/reviews '{"fileName":"SmokeTest.cs","code":"public class SmokeTest { public async void Save() { await Task.Delay(1); } }","targetFramework":"net10.0"}'
 expect_status 201 "POST /api/reviews"
+expect_json '.status == "Completed"' "Review 沒有完成分析"
+expect_json '[.findings[].diagnosticId] | index("RL0001") != null' "沒有偵測到 async void（RL0001）"
 REVIEW_ID=$(jq -r '.reviewId' <<<"$BODY")
 request GET "/api/reviews/$REVIEW_ID"
 expect_status 200 "GET /api/reviews/{id}"
 expect_json '.fileName == "SmokeTest.cs"' "取得的 Review 內容不符"
-pass "建立並取得 Code Review"
+pass "建立並取得 Code Review（Roslyn 偵測到 async void）"
 
 # 4. 輸入驗證
 request POST /api/reviews '{"fileName":"../evil.txt","code":""}'

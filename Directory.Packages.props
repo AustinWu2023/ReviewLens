@@ -25,6 +25,13 @@
     <PackageVersion Include="Pgvector.EntityFrameworkCore" Version="0.3.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Code Analysis（Roslyn）">
+    <!-- 與 EF Core Design（Microsoft.CodeAnalysis.CSharp.Workspaces 5.0.0）一致，支援 C# 14 -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
+    <!-- 只取出分析器 DLL 在執行時載入，不作為本專案建置用的分析器 -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="10.0.404" />
+  </ItemGroup>
+
   <ItemGroup Label="AI（Ollama）">
     <PackageVersion Include="Microsoft.Extensions.AI" Version="10.11.1" />
     <PackageVersion Include="OllamaSharp" Version="5.5.2" />

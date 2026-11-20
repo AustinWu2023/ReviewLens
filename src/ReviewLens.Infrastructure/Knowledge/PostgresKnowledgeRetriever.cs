@@ -28,30 +28,39 @@ public sealed class PostgresKnowledgeRetriever(ReviewLensDbContext db, ITextEmbe
     /// <summary>RRF 的平滑常數，常用值為 60。</summary>
     public const int RrfK = 60;
 
-    public async Task<SearchKnowledgeResult> SearchAsync(string query, int topK, RetrievalStrategy? strategy, CancellationToken cancellationToken)
+    public async Task<SearchKnowledgeResult> SearchAsync(
+        string query, int topK, RetrievalStrategy? strategy, KnowledgeSearchFilter? filter, CancellationToken cancellationToken)
     {
+        var paths = filter?.SourcePaths?.ToArray();
         var mode = strategy ?? DefaultStrategy;
         var candidates = mode == RetrievalStrategy.Hybrid ? Math.Max(topK * 4, 20) : topK;
 
         var ranked = mode switch
         {
-            RetrievalStrategy.Vector => await VectorSearchAsync(query, candidates, cancellationToken),
-            RetrievalStrategy.Keyword => await KeywordSearchAsync(query, candidates, cancellationToken),
+            RetrievalStrategy.Vector => await VectorSearchAsync(query, candidates, paths, cancellationToken),
+            RetrievalStrategy.Keyword => await KeywordSearchAsync(query, candidates, paths, cancellationToken),
             _ => Fuse(
-                await VectorSearchAsync(query, candidates, cancellationToken),
-                await KeywordSearchAsync(query, candidates, cancellationToken)),
+                await VectorSearchAsync(query, candidates, paths, cancellationToken),
+                await KeywordSearchAsync(query, candidates, paths, cancellationToken)),
         };
 
         var top = ranked.Take(topK).ToList();
         return new SearchKnowledgeResult(mode.ToString(), await LoadHitsAsync(top, cancellationToken));
     }
 
-    private async Task<List<(KnowledgeChunkId Id, double Score)>> VectorSearchAsync(string query, int limit, CancellationToken cancellationToken)
+    private async Task<List<(KnowledgeChunkId Id, double Score)>> VectorSearchAsync(
+        string query, int limit, string[]? paths, CancellationToken cancellationToken)
     {
         var queryVector = new Vector((await embedder.EmbedAsync([query], cancellationToken))[0]);
 
-        var rows = await db.KnowledgeChunks
-            .AsNoTracking()
+        var chunks = db.KnowledgeChunks.AsNoTracking();
+        if (paths is not null)
+        {
+            var documentIds = db.KnowledgeDocuments.Where(d => d.SourcePath != null && paths.Contains(d.SourcePath)).Select(d => d.Id);
+            chunks = chunks.Where(c => documentIds.Contains(c.DocumentId));
+        }
+
+        var rows = await chunks
             .Where(c => EF.Property<Vector?>(c, KnowledgeChunkConfiguration.Embedding) != null)
             .Select(c => new
             {
@@ -65,7 +74,8 @@ public sealed class PostgresKnowledgeRetriever(ReviewLensDbContext db, ITextEmbe
         return rows.Select(r => (r.Id, 1 - r.Distance)).ToList();
     }
 
-    private async Task<List<(KnowledgeChunkId Id, double Score)>> KeywordSearchAsync(string query, int limit, CancellationToken cancellationToken)
+    private async Task<List<(KnowledgeChunkId Id, double Score)>> KeywordSearchAsync(
+        string query, int limit, string[]? paths, CancellationToken cancellationToken)
     {
         var tsQuery = KeywordQuery.ToTsQuery(query);
         if (tsQuery is null)
@@ -73,15 +83,32 @@ public sealed class PostgresKnowledgeRetriever(ReviewLensDbContext db, ITextEmbe
             return [];
         }
 
-        var rows = await db.Database
-            .SqlQuery<KeywordRow>($"""
+        // 參數為 null 時 PostgreSQL 無法推斷型別，因此有無篩選分成兩個查詢。
+        FormattableString sql;
+        if (paths is null)
+        {
+            sql = $"""
                 SELECT c.id AS chunk_id, ts_rank_cd(c.search_vector, q)::float8 AS rank
                 FROM knowledge_chunks c, to_tsquery('english', {tsQuery}) q
                 WHERE c.search_vector @@ q
                 ORDER BY rank DESC, c.id
                 LIMIT {limit}
-                """)
-            .ToListAsync(cancellationToken);
+                """;
+        }
+        else
+        {
+            sql = $"""
+                SELECT c.id AS chunk_id, ts_rank_cd(c.search_vector, q)::float8 AS rank
+                FROM knowledge_chunks c
+                JOIN knowledge_documents d ON d.id = c.document_id,
+                     to_tsquery('english', {tsQuery}) q
+                WHERE c.search_vector @@ q AND d.source_path = ANY({paths})
+                ORDER BY rank DESC, c.id
+                LIMIT {limit}
+                """;
+        }
+
+        var rows = await db.Database.SqlQuery<KeywordRow>(sql).ToListAsync(cancellationToken);
 
         return rows.Select(r => (new KnowledgeChunkId(r.ChunkId), r.Rank)).ToList();
     }

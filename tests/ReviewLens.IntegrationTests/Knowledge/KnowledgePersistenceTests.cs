@@ -123,6 +123,26 @@ public sealed class KnowledgePersistenceTests(PostgresDatabaseFixture database) 
         Assert.True(results[0].GetProperty("score").GetDouble() > 2.0 / 62); // 兩種檢索都排第一：2 / 61
     }
 
+    [PostgresFact]
+    public async Task CreateReview_AttachesReferenceFromRuleGuideline()
+    {
+        await using var factory = new PostgresApiFactory();
+        var client = factory.CreateClient();
+        await ImportAsync(client, "rev-1", Markdown);
+
+        var response = await client.PostAsJsonAsync("/api/reviews", new
+        {
+            fileName = "Handler.cs",
+            code = "public class Handler\n{\n    public async void Run() { await Task.Delay(1); }\n}\n",
+        });
+
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var finding = Assert.Single(json.GetProperty("findings").EnumerateArray(), f => f.GetProperty("diagnosticId").GetString() == "RL0001");
+        var reference = Assert.Single(finding.GetProperty("references").EnumerateArray());
+        Assert.Equal("https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios", reference.GetProperty("url").GetString());
+        Assert.Equal("Asynchronous programming › Avoid async void", reference.GetProperty("title").GetString());
+    }
+
     private static async Task<JsonElement> ImportAsync(HttpClient client, string revision, string content)
     {
         var response = await client.PostAsJsonAsync("/api/knowledge/import", new
