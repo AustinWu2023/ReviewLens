@@ -1,0 +1,32 @@
+using FastEndpoints;
+using FluentValidation;
+
+namespace ReviewLens.Api.Knowledge.ImportDocument;
+
+public sealed class ImportDocumentValidator : Validator<ImportDocumentRequest>
+{
+    public const int MaxContentLength = 1_000_000;
+
+    public ImportDocumentValidator()
+    {
+        RuleFor(x => x.Title).NotEmpty().MaximumLength(500);
+
+        RuleFor(x => x.SourceUrl)
+            .NotEmpty()
+            .MaximumLength(2000)
+            .Must(url => Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+                         (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
+            .WithMessage("來源必須是完整的 http(s) URL。");
+
+        RuleFor(x => x.Content).NotEmpty().MaximumLength(MaxContentLength);
+
+        RuleFor(x => x.SourcePath).MaximumLength(1000);
+        RuleFor(x => x.SourceRevision).MaximumLength(200);
+        RuleFor(x => x.Category).MaximumLength(100);
+
+        RuleFor(x => x.RuleId)
+            .Matches(@"^(CA|IDE)\d{4}$")
+            .When(x => !string.IsNullOrEmpty(x.RuleId))
+            .WithMessage("規則代碼格式應為 CAxxxx 或 IDExxxx。");
+    }
+}
