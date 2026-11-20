@@ -10,6 +10,7 @@ using ReviewLens.Infrastructure.Database;
 using ReviewLens.Infrastructure.Knowledge;
 using ReviewLens.Infrastructure.Ollama;
 using ReviewLens.Infrastructure.Reviews;
+using ReviewLens.Infrastructure.Reviews.Advice;
 using ReviewLens.Infrastructure.Reviews.Analysis;
 
 namespace ReviewLens.Infrastructure;
@@ -99,6 +100,8 @@ public static class DependencyInjection
         services.AddSingleton<IOllamaApiClient>(sp => sp.GetRequiredService<OllamaApiClient>());
         services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(sp => sp.GetRequiredService<OllamaApiClient>());
         services.AddSingleton<ITextEmbedder, OllamaTextEmbedder>();
+        services.AddSingleton<IChatClient>(sp => sp.GetRequiredService<OllamaApiClient>());
+        services.AddSingleton<IReviewAdvisor, OllamaReviewAdvisor>();
         services.AddHealthChecks().AddCheck<OllamaHealthCheck>(OllamaHealthCheckName, timeout: TimeSpan.FromSeconds(5));
     }
 

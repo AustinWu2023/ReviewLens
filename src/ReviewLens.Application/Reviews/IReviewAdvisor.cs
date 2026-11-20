@@ -1,0 +1,53 @@
+using ReviewLens.Application.Knowledge;
+
+namespace ReviewLens.Application.Reviews;
+
+/// <summary>
+/// 請 LLM 根據程式碼、Roslyn 診斷與官方文件片段提供 Review 建議（計畫書 9.3）。
+/// 實作只負責呼叫模型與解析回應；回應是否可信（行號、引用、分類）由 Application 驗證。
+/// </summary>
+public interface IReviewAdvisor
+{
+    /// <summary>使用的模型名稱，會記錄在 Review 上。</summary>
+    string ModelName { get; }
+
+    /// <summary>是否允許模型提出 Roslyn 以外的額外問題；不允許時，回應中的額外問題一律捨棄。</summary>
+    bool AllowsAdditionalFindings { get; }
+
+    /// <exception cref="ReviewAdviceFormatException">模型回應不是預期的 JSON 格式。</exception>
+    Task<ReviewAdvice> AdviseAsync(ReviewAdviceRequest request, CancellationToken cancellationToken);
+}
+
+/// <summary>提供給模型的內容。診斷與文件片段以短代號（D1、E1）標示，模型只能引用這些代號。</summary>
+public sealed record ReviewAdviceRequest(
+    string FileName,
+    string Code,
+    IReadOnlyList<LabeledDiagnostic> Diagnostics,
+    IReadOnlyList<LabeledEvidence> Evidence);
+
+public sealed record LabeledDiagnostic(string Label, CodeDiagnostic Diagnostic);
+
+public sealed record LabeledEvidence(string Label, KnowledgeSearchHit Hit);
+
+/// <summary>模型的回應（尚未驗證）。</summary>
+/// <param name="Summary">整體摘要。</param>
+/// <param name="DiagnosticSuggestions">針對 Roslyn 診斷的改善建議。</param>
+/// <param name="Findings">模型額外提出的問題。</param>
+public sealed record ReviewAdvice(
+    string Summary,
+    IReadOnlyList<DiagnosticSuggestion> DiagnosticSuggestions,
+    IReadOnlyList<AdvisedFinding> Findings);
+
+public sealed record DiagnosticSuggestion(string DiagnosticLabel, string Suggestion);
+
+public sealed record AdvisedFinding(
+    int StartLine,
+    int EndLine,
+    string Severity,
+    string Category,
+    string Message,
+    string? Suggestion,
+    IReadOnlyList<string> EvidenceLabels);
+
+/// <summary>模型回應不是預期的 JSON 格式。</summary>
+public sealed class ReviewAdviceFormatException(string message, Exception? innerException = null) : Exception(message, innerException);

@@ -10,6 +10,7 @@ namespace ReviewLens.UnitTests.Reviews;
 public sealed class CreateReviewHandlerTests
 {
     private static readonly KnowledgeSource Ca2000 = new("docs/ca2000.md", "https://learn.microsoft.com/dotnet/ca2000", "Reliability", "CA2000");
+    private static readonly CreateReviewCommand Command = new("A.cs", "line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9", null);
 
     [Fact]
     public async Task Diagnostics_BecomeRoslynConfirmedFindings_WithReferenceFromRuleId()
@@ -17,19 +18,19 @@ public sealed class CreateReviewHandlerTests
         var retriever = new FakeRetriever();
         var handler = Handler([Diagnostic("CA2000", line: 5), Diagnostic("CA2000", line: 9), Diagnostic("CS0168", line: 2)], retriever);
 
-        var review = await handler.HandleAsync(new CreateReviewCommand("A.cs", "class A {}", null), CancellationToken.None);
+        var review = await handler.HandleAsync(Command, CancellationToken.None);
 
         Assert.Equal(ReviewStatus.Completed, review.Status);
         Assert.Equal(3, review.Findings.Count);
         Assert.All(review.Findings, f => Assert.Equal(EvidenceLevel.RoslynConfirmed, f.Evidence));
-
-        var ca2000 = review.Findings.Where(f => f.DiagnosticId == "CA2000").ToList();
-        Assert.All(ca2000, f => Assert.Equal("https://learn.microsoft.com/dotnet/ca2000", Assert.Single(f.References).Url));
+        Assert.All(review.Findings.Where(f => f.DiagnosticId == "CA2000"), f => Assert.Equal(Ca2000.LearnUrl, Assert.Single(f.References).Url));
         Assert.Empty(review.Findings.Single(f => f.DiagnosticId == "CS0168").References);
+        Assert.Null(review.ModelName);
+        Assert.EndsWith("未設定 LLM，因此沒有 AI 建議。", review.Summary);
 
         // 同一個規則只查詢一次，且只在白名單對應的文件內查詢。
-        var search = Assert.Single(retriever.Searches);
-        Assert.Equal(["docs/ca2000.md"], search.SourcePaths);
+        var search = Assert.Single(retriever.Filters);
+        Assert.Equal(["docs/ca2000.md"], search!.SourcePaths);
     }
 
     [Fact]
@@ -37,7 +38,7 @@ public sealed class CreateReviewHandlerTests
     {
         var handler = Handler([Diagnostic("CA2000", line: 5)], new FakeRetriever(fail: true));
 
-        var review = await handler.HandleAsync(new CreateReviewCommand("A.cs", "class A {}", null), CancellationToken.None);
+        var review = await handler.HandleAsync(Command, CancellationToken.None);
 
         Assert.Equal(ReviewStatus.Completed, review.Status);
         Assert.Empty(Assert.Single(review.Findings).References);
@@ -45,22 +46,111 @@ public sealed class CreateReviewHandlerTests
     }
 
     [Fact]
+    public async Task Advice_AddsSuggestionsSummaryAndModelName()
+    {
+        var advisor = new FakeAdvisor(_ => new ReviewAdvice(
+            "整體不錯。",
+            [new DiagnosticSuggestion("D1", "用 using 宣告。")],
+            [new AdvisedFinding(8, 8, "Error", "Design", "職責過多", "拆成兩個方法", ["E1"])]),
+            allowFindings: true);
+        var handler = Handler([Diagnostic("CA2000", line: 5)], new FakeRetriever(), advisor);
+
+        var review = await handler.HandleAsync(Command, CancellationToken.None);
+
+        Assert.Equal("qwen-test", review.ModelName);
+        Assert.Equal("用 using 宣告。", review.Findings[0].Suggestion);
+        Assert.Equal(EvidenceLevel.RoslynConfirmed, review.Findings[0].Evidence);
+
+        var ai = review.Findings[1];
+        Assert.Equal(EvidenceLevel.NeedsHumanReview, ai.Evidence); // 沒有 embedder，引用無法確認
+        Assert.Equal(FindingSeverity.Warning, ai.Severity);         // AI 建議最高 Warning
+        Assert.Contains("AI 摘要（qwen-test）：整體不錯。", review.Summary);
+        Assert.Contains("與內容無關的引用 1 個", review.Summary);
+
+        // 診斷引用的片段放在最前面，代號從 E1 開始。
+        Assert.Equal("E1", advisor.LastRequest!.Evidence[0].Label);
+        Assert.Equal("D1", advisor.LastRequest.Diagnostics[0].Label);
+    }
+
+    [Fact]
+    public async Task AdditionalFindings_AreDiscarded_WhenAdvisorDoesNotAllowThem()
+    {
+        var advisor = new FakeAdvisor(_ => new ReviewAdvice("s", [], [new AdvisedFinding(8, 8, "Info", "Design", "x", null, [])]), allowFindings: false);
+
+        var review = await Handler([], new FakeRetriever(), advisor).HandleAsync(Command, CancellationToken.None);
+
+        Assert.Empty(review.Findings);
+    }
+
+    [Fact]
+    public async Task FormatError_KeepsRoslynResults()
+    {
+        var advisor = new FakeAdvisor(_ => throw new ReviewAdviceFormatException("bad json"));
+
+        var review = await Handler([Diagnostic("CA2000", 5)], new FakeRetriever(), advisor).HandleAsync(Command, CancellationToken.None);
+
+        Assert.Single(review.Findings);
+        Assert.Null(review.ModelName);
+        Assert.EndsWith("AI（qwen-test）回應格式錯誤，已略過 AI 建議。", review.Summary);
+    }
+
+    [Fact]
+    public async Task Timeout_KeepsRoslynResults()
+    {
+        // HttpClient 逾時會丟出 TaskCanceledException，但不是使用者取消。
+        var advisor = new FakeAdvisor(_ => throw new TaskCanceledException("timeout"));
+
+        var review = await Handler([Diagnostic("CA2000", 5)], new FakeRetriever(), advisor).HandleAsync(Command, CancellationToken.None);
+
+        Assert.Equal(ReviewStatus.Completed, review.Status);
+        Assert.EndsWith("AI（qwen-test）呼叫失敗（逾時或無法連線），已略過 AI 建議。", review.Summary);
+    }
+
+    [Fact]
+    public async Task UserCancellation_IsNotSwallowed()
+    {
+        using var cts = new CancellationTokenSource();
+        var advisor = new FakeAdvisor(_ =>
+        {
+            cts.Cancel();
+            throw new OperationCanceledException(cts.Token);
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Handler([], new FakeRetriever(), advisor).HandleAsync(Command, cts.Token));
+    }
+
+    [Fact]
+    public async Task LongCode_IsNotSentToTheModel()
+    {
+        var advisor = new FakeAdvisor(_ => throw new InvalidOperationException("不應呼叫"));
+        var command = Command with { Code = new string('x', CreateReviewHandler.MaxCodeLengthForAdvice + 1) };
+
+        var review = await Handler([], new FakeRetriever(), advisor).HandleAsync(command, CancellationToken.None);
+
+        Assert.Contains("未請 AI 提供建議", review.Summary);
+    }
+
+    [Fact]
     public void Summary_CountsSeveritiesAndSkippedDiagnostics()
     {
         var summary = CreateReviewHandler.Summarize(
             new CodeAnalysisResult([Diagnostic("CS1002", 1, DomainSeverity.Error), Diagnostic("RL0001", 2)], SkippedDiagnostics: 3),
-            new GuidelineReferences(new Dictionary<string, IReadOnlyList<ReviewLens.Domain.Reviews.FindingReference>>(), 0));
+            new GuidelineReferences(new Dictionary<string, IReadOnlyList<KnowledgeSearchHit>>(), 0),
+            "AI。");
 
         Assert.Equal(
-            "Roslyn 分析完成，共 2 項（Error 1、Warning 1、Info 0）。另有 3 項診斷因單檔分析缺少參考（例如其他檔案的型別）而略過。尚未接上 LLM，因此沒有 AI 建議。",
+            "Roslyn 分析完成，共 2 項（Error 1、Warning 1、Info 0）。另有 3 項診斷因單檔分析缺少參考（例如其他檔案的型別）而略過。AI。",
             summary);
     }
 
-    private static CreateReviewHandler Handler(IReadOnlyList<CodeDiagnostic> diagnostics, FakeRetriever retriever) => new(
+    private static CreateReviewHandler Handler(IReadOnlyList<CodeDiagnostic> diagnostics, FakeRetriever retriever, IReviewAdvisor? advisor = null) => new(
         new InMemoryReviewRepository(),
         new FakeAnalyzer(diagnostics),
         new GuidelineReferenceFinder(retriever, new FakeCatalog()),
-        TimeProvider.System);
+        new CitationVerifier(),
+        TimeProvider.System,
+        advisor);
 
     private static CodeDiagnostic Diagnostic(string id, int line, DomainSeverity severity = DomainSeverity.Warning) =>
         new(id, $"{id} title", $"{id} message", severity, line, line, "Test", []);
@@ -69,6 +159,21 @@ public sealed class CreateReviewHandlerTests
     {
         public Task<CodeAnalysisResult> AnalyzeAsync(string fileName, string code, CancellationToken cancellationToken) =>
             Task.FromResult(new CodeAnalysisResult(diagnostics, 0));
+    }
+
+    private sealed class FakeAdvisor(Func<ReviewAdviceRequest, ReviewAdvice> respond, bool allowFindings = false) : IReviewAdvisor
+    {
+        public ReviewAdviceRequest? LastRequest { get; private set; }
+
+        public string ModelName => "qwen-test";
+
+        public bool AllowsAdditionalFindings => allowFindings;
+
+        public Task<ReviewAdvice> AdviseAsync(ReviewAdviceRequest request, CancellationToken cancellationToken)
+        {
+            LastRequest = request;
+            return Task.FromResult(respond(request));
+        }
     }
 
     private sealed class FakeCatalog : IKnowledgeSourceCatalog
@@ -82,19 +187,23 @@ public sealed class CreateReviewHandlerTests
 
     private sealed class FakeRetriever(bool fail = false) : IKnowledgeRetriever
     {
-        public List<KnowledgeSearchFilter> Searches { get; } = [];
+        public List<KnowledgeSearchFilter?> Filters { get; } = [];
 
         public Task<SearchKnowledgeResult> SearchAsync(
             string query, int topK, RetrievalStrategy? strategy, KnowledgeSearchFilter? filter, CancellationToken cancellationToken)
         {
-            Searches.Add(filter!);
+            if (filter is not null)
+            {
+                Filters.Add(filter);
+            }
+
             if (fail)
             {
                 throw new HttpRequestException("Ollama 未啟動");
             }
 
             var hit = new KnowledgeSearchHit(Guid.NewGuid(), Guid.NewGuid(), "CA2000", "Rule description", "...", Ca2000.LearnUrl, "CA2000", 0.8);
-            return Task.FromResult(new SearchKnowledgeResult("Vector", [hit]));
+            return Task.FromResult(new SearchKnowledgeResult("Vector", filter is null ? [] : [hit]));
         }
     }
 }

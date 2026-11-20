@@ -15,6 +15,7 @@ public static class DependencyInjection
         // Reviews
         services.AddScoped<CreateReviewHandler>();
         services.AddScoped<GuidelineReferenceFinder>();
+        services.AddScoped<CitationVerifier>();
         services.AddScoped<GetReviewHandler>();
 
         // Knowledge
