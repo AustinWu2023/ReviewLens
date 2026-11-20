@@ -81,6 +81,33 @@ public sealed class KnowledgeEndpointsTests(ApiFactory factory) : IClassFixture<
         sourceRevision = "8d8e9f14169b9095e87ef443889c4b66b158e94e",
     };
 
+    [Theory]
+    [InlineData("Vector")]
+    [InlineData("Hybrid")]
+    public async Task Search_InMemoryWithVectorOrHybridMode_Returns400(string mode)
+    {
+        var response = await _client.GetAsync($"/api/knowledge/search?query=async&mode={mode}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("InMemoryKeyword", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Search_InMemoryWithKeywordMode_ReturnsInMemoryKeyword()
+    {
+        var json = await _client.GetFromJsonAsync<JsonElement>("/api/knowledge/search?query=async&mode=Keyword");
+
+        Assert.Equal("InMemoryKeyword", json.GetProperty("retrievalMode").GetString());
+    }
+
+    [Fact]
+    public async Task Search_WithUnknownMode_Returns400()
+    {
+        var response = await _client.GetAsync("/api/knowledge/search?query=async&mode=Magic");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     [Fact]
     public async Task Search_WithInvalidTopK_ReturnsBadRequest()
     {

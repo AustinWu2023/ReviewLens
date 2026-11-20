@@ -1,0 +1,221 @@
+{
+  "description": "知識庫檢索評估題目：expected 列出可接受的文件（dotnet/docs 路徑），Top-K 中出現任一份即算命中。",
+  "questions": [
+    {
+      "id": "async-void",
+      "query": "async void 方法什麼時候可以使用？",
+      "expected": [
+        "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "docs/csharp/asynchronous-programming/async-return-types.md"
+      ],
+      "note": "中文 + 關鍵字"
+    },
+    {
+      "id": "configure-await",
+      "query": "ConfigureAwait(false) 應該在什麼時候使用？",
+      "expected": [
+        "docs/fundamentals/code-analysis/quality-rules/ca2007.md",
+        "docs/csharp/asynchronous-programming/async-scenarios.md"
+      ],
+      "note": "中文 + 識別字"
+    },
+    {
+      "id": "ca2007-id",
+      "query": "CA2007",
+      "expected": [
+        "docs/fundamentals/code-analysis/quality-rules/ca2007.md"
+      ],
+      "note": "只有規則編號"
+    },
+    {
+      "id": "ca2007-title",
+      "query": "Do not directly await a Task",
+      "expected": [
+        "docs/fundamentals/code-analysis/quality-rules/ca2007.md"
+      ],
+      "note": "英文規則標題"
+    },
+    {
+      "id": "blocking-in-async",
+      "query": "在 async 方法裡面呼叫同步版本的方法，例如 Thread.Sleep",
+      "expected": [
+        "docs/fundamentals/code-analysis/quality-rules/ca1849.md",
+        "docs/csharp/asynchronous-programming/async-scenarios.md"
+      ],
+      "note": "中文描述；async-scenarios 的「Yield for tasks in a nonblocking manner」也說明 Thread.Sleep 的替代方式"
+    },
+    {
+      "id": "wait-result",
+      "query": "用 Task.Wait() 或 .Result 同步等待非同步作業會有什麼問題？",
+      "expected": [
+        "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "docs/fundamentals/code-analysis/quality-rules/ca1849.md"
+      ],
+      "note": "中文 + 識別字"
+    },
+    {
+      "id": "async-suffix",
+      "query": "非同步方法名稱要加 Async 後綴嗎？",
+      "expected": [
+        "docs/csharp/asynchronous-programming/async-scenarios.md"
+      ],
+      "note": "中文"
+    },
+    {
+      "id": "valuetask",
+      "query": "什麼時候應該回傳 ValueTask 而不是 Task？",
+      "expected": [
+        "docs/csharp/asynchronous-programming/async-return-types.md",
+        "docs/csharp/asynchronous-programming/async-scenarios.md"
+      ],
+      "note": "中文 + 識別字"
+    },
+    {
+      "id": "dispose-scope",
+      "query": "物件超出範圍之前沒有呼叫 Dispose",
+      "expected": [
+        "docs/fundamentals/code-analysis/quality-rules/ca2000.md"
+      ],
+      "note": "中文描述"
+    },
+    {
+      "id": "disposable-field",
+      "query": "類別裡有 IDisposable 的欄位，這個類別也要實作 IDisposable 嗎？",
+      "expected": [
+        "docs/fundamentals/code-analysis/quality-rules/ca1001.md"
+      ],
+      "note": "中文 + 識別字"
+    },
+    {
+      "id": "suppress-finalize",
+      "query": "GC.SuppressFinalize 要怎麼正確呼叫？",
+      "expected": [
+        "docs/fundamentals/code-analysis/quality-rules/ca1816.md"
+      ],
+      "note": "中文 + 識別字"
+    },
+    {
+      "id": "interface-prefix",
+      "query": "介面名稱要加 I 前綴嗎？",
+      "expected": [
+        "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md"
+      ],
+      "note": "中文"
+    },
+    {
+      "id": "class-noun",
+      "query": "類別名稱應該用名詞還是動詞？",
+      "expected": [
+        "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md"
+      ],
+      "note": "中文"
+    },
+    {
+      "id": "method-verb",
+      "query": "方法名稱應該使用動詞或動詞片語",
+      "expected": [
+        "docs/standard/design-guidelines/names-of-type-members.md"
+      ],
+      "note": "中文"
+    },
+    {
+      "id": "bool-property",
+      "query": "布林屬性應該怎麼命名？",
+      "expected": [
+        "docs/standard/design-guidelines/names-of-type-members.md"
+      ],
+      "note": "中文"
+    },
+    {
+      "id": "pascal-camel",
+      "query": "PascalCase 和 camelCase 分別用在哪裡？",
+      "expected": [
+        "docs/standard/design-guidelines/capitalization-conventions.md"
+      ],
+      "note": "中文 + 英文術語"
+    },
+    {
+      "id": "acronym",
+      "query": "縮寫字的大小寫規則，例如 IO 和 Html",
+      "expected": [
+        "docs/standard/design-guidelines/capitalization-conventions.md",
+        "docs/standard/design-guidelines/general-naming-conventions.md"
+      ],
+      "note": "中文"
+    },
+    {
+      "id": "namespace",
+      "query": "命名空間應該用 Company.Product 的格式嗎？",
+      "expected": [
+        "docs/standard/design-guidelines/names-of-namespaces.md"
+      ],
+      "note": "中文 + 範例"
+    },
+    {
+      "id": "assembly",
+      "query": "組件和 DLL 檔案應該怎麼命名？",
+      "expected": [
+        "docs/standard/design-guidelines/names-of-assemblies-and-dlls.md"
+      ],
+      "note": "中文"
+    },
+    {
+      "id": "hungarian",
+      "query": "避免使用匈牙利命名法",
+      "expected": [
+        "docs/standard/design-guidelines/general-naming-conventions.md"
+      ],
+      "note": "中文"
+    },
+    {
+      "id": "private-field",
+      "query": "private 欄位用底線開頭，例如 _camelCase",
+      "expected": [
+        "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "docs/fundamentals/code-analysis/style-rules/naming-rules.md"
+      ],
+      "note": "中文 + 範例"
+    },
+    {
+      "id": "editorconfig-naming",
+      "query": "如何在 .editorconfig 設定命名規則？",
+      "expected": [
+        "docs/fundamentals/code-analysis/style-rules/naming-rules.md"
+      ],
+      "note": "中文 + 設定檔"
+    },
+    {
+      "id": "rule-severity",
+      "query": "怎麼把分析器規則的嚴重性設定成 error？",
+      "expected": [
+        "docs/fundamentals/code-analysis/configuration-options.md",
+        "docs/fundamentals/code-analysis/overview.md"
+      ],
+      "note": "中文"
+    },
+    {
+      "id": "var-usage",
+      "query": "什麼時候可以使用 var 隱含型別？",
+      "expected": [
+        "docs/csharp/fundamentals/coding-style/coding-conventions.md"
+      ],
+      "note": "中文 + 關鍵字"
+    },
+    {
+      "id": "linq-style",
+      "query": "LINQ 查詢的撰寫慣例",
+      "expected": [
+        "docs/csharp/fundamentals/coding-style/coding-conventions.md"
+      ],
+      "note": "中文"
+    },
+    {
+      "id": "enable-analyzers",
+      "query": "How to enable .NET code analyzers in a project",
+      "expected": [
+        "docs/fundamentals/code-analysis/overview.md"
+      ],
+      "note": "英文"
+    }
+  ]
+}

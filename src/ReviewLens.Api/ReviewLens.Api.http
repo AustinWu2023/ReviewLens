@@ -32,3 +32,6 @@ Content-Type: application/json
 
 ### 查詢知識庫
 GET {{host}}/api/knowledge/search?query=class%20name%20PascalCase&topK=5
+
+### 查詢知識庫（指定檢索策略：Vector、Keyword、Hybrid）
+GET {{host}}/api/knowledge/search?query=ConfigureAwait&topK=5&mode=Hybrid

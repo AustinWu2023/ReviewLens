@@ -17,7 +17,7 @@ namespace ReviewLens.Infrastructure;
 /// 依設定決定儲存方式：
 /// <list type="bullet">
 /// <item>Reviews：有 PostgreSQL 連線字串時存進資料庫，否則存在記憶體。</item>
-/// <item>Knowledge：PostgreSQL 與 Ollama 都有設定時使用 pgvector 語意檢索，否則使用記憶體 + 關鍵字比對。</item>
+/// <item>Knowledge：PostgreSQL 與 Ollama 都有設定時使用 pgvector 向量檢索（也支援全文檢索與混合檢索），否則使用記憶體 + 關鍵字比對。</item>
 /// </list>
 /// </summary>
 public static class DependencyInjection
@@ -125,7 +125,7 @@ public static class DependencyInjection
             }
 
             services.AddScoped<IKnowledgeRepository, PostgresKnowledgeRepository>();
-            services.AddScoped<IKnowledgeRetriever, PgVectorKnowledgeRetriever>();
+            services.AddScoped<IKnowledgeRetriever, PostgresKnowledgeRetriever>();
             return;
         }
 

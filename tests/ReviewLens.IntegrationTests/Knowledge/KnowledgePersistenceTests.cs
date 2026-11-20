@@ -77,7 +77,7 @@ public sealed class KnowledgePersistenceTests(PostgresDatabaseFixture database) 
     }
 
     [PostgresFact]
-    public async Task Search_UsesPgVector_AndRanksMostRelevantChunkFirst()
+    public async Task Search_DefaultsToVector_AndRanksMostRelevantChunkFirst()
     {
         await using var factory = new PostgresApiFactory();
         var client = factory.CreateClient();
@@ -87,11 +87,40 @@ public sealed class KnowledgePersistenceTests(PostgresDatabaseFixture database) 
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("PgVector", json.GetProperty("retrievalMode").GetString());
+        Assert.Equal("Vector", json.GetProperty("retrievalMode").GetString());
         var results = json.GetProperty("results").EnumerateArray().ToList();
         Assert.Equal(2, results.Count);
         Assert.Equal("Avoid async void", results[0].GetProperty("heading").GetString());
         Assert.True(results[0].GetProperty("score").GetDouble() > results[1].GetProperty("score").GetDouble());
+    }
+
+    [PostgresFact]
+    public async Task Search_KeywordMode_UsesFullTextSearch()
+    {
+        await using var factory = new PostgresApiFactory();
+        var client = factory.CreateClient();
+        await ImportAsync(client, "rev-1", Markdown);
+
+        var json = await client.GetFromJsonAsync<JsonElement>("/api/knowledge/search?query=PascalCase%20%E5%91%BD%E5%90%8D&mode=Keyword");
+
+        Assert.Equal("Keyword", json.GetProperty("retrievalMode").GetString());
+        var result = Assert.Single(json.GetProperty("results").EnumerateArray());
+        Assert.Equal("Naming conventions", result.GetProperty("heading").GetString());
+    }
+
+    [PostgresFact]
+    public async Task Search_HybridMode_FusesVectorAndKeywordResults()
+    {
+        await using var factory = new PostgresApiFactory();
+        var client = factory.CreateClient();
+        await ImportAsync(client, "rev-1", Markdown);
+
+        var json = await client.GetFromJsonAsync<JsonElement>("/api/knowledge/search?query=async%20void%20exceptions&mode=Hybrid");
+
+        Assert.Equal("Hybrid", json.GetProperty("retrievalMode").GetString());
+        var results = json.GetProperty("results").EnumerateArray().ToList();
+        Assert.Equal("Avoid async void", results[0].GetProperty("heading").GetString());
+        Assert.True(results[0].GetProperty("score").GetDouble() > 2.0 / 62); // 兩種檢索都排第一：2 / 61
     }
 
     private static async Task<JsonElement> ImportAsync(HttpClient client, string revision, string content)

@@ -10,7 +10,7 @@
 以 Microsoft 官方 .NET 文件為知識來源，結合 Roslyn 靜態分析與本機 LLM（Ollama）的 **C# AI Code Review 系統**。所有元件都可以在本機執行，程式碼不需要送到外部服務。
 
 > **開發狀態：Phase 1（環境與骨架）大部分完成。**
-> API、Swagger、PostgreSQL + pgvector（EF Core 儲存、bge-m3 語意檢索）、Ollama、CI 都已就緒；Roslyn 與 LLM 產生 Review 尚未接上，所以 Code Review 目前**不會產生任何審查結果**（依設計，不預填假資料）。詳見 [Roadmap](#roadmap)。
+> API、Swagger、PostgreSQL + pgvector（EF Core 儲存、bge-m3 語意檢索，Top-5 命中率 100%）、Ollama、CI 都已就緒；Roslyn 與 LLM 產生 Review 尚未接上，所以 Code Review 目前**不會產生任何審查結果**（依設計，不預填假資料）。詳見 [Roadmap](#roadmap)。
 
 ---
 
@@ -152,7 +152,7 @@ PostgreSQL 與 Ollama 都正常時回傳 `"status": "Healthy"`：
 
 | 設定 | Code Review | 知識庫 | `retrievalMode` |
 | --- | --- | --- | --- |
-| PostgreSQL + Ollama（Development 預設） | PostgreSQL | PostgreSQL + pgvector，以 bge-m3 做語意檢索 | `PgVector` |
+| PostgreSQL + Ollama（Development 預設） | PostgreSQL | PostgreSQL + pgvector，預設以 bge-m3 做語意檢索 | `Vector`（可用 `mode` 改為 `Keyword`、`Hybrid`） |
 | 只有 PostgreSQL | PostgreSQL | 記憶體，關鍵字比對 | `InMemoryKeyword` |
 | 都沒有（例如測試環境） | 記憶體 | 記憶體，關鍵字比對 | `InMemoryKeyword` |
 
@@ -168,7 +168,7 @@ scripts/import-docs.sh http://localhost:5080   # 匯入知識庫，可重複執�
 ```
 
 - 下載的文件放在 `datasets/microsoft-docs/dotnet-docs/`，不會進版控（避免重新散布原始文件）。
-- 本機約 10 秒下載、7 秒匯入（PgVector 模式，共約 200 個片段）；內容沒變的文件回傳 `Unchanged`。
+- 本機約 10 秒下載、7 秒匯入（PostgreSQL + Ollama，共約 200 個片段）；內容沒變的文件回傳 `Unchanged`。
 - 要更新文件時，修改 `sources.json` 的 `revision` 後重新執行這兩個腳本。
 
 試著查詢（中文也可以找到英文規範）：
@@ -205,7 +205,7 @@ docker compose down -v   # 刪除容器與資料
 | `POST` | `/api/reviews` | 提交 C# 原始碼，建立 Code Review（回傳 201 與 Location） | 尚不產生審查結果 |
 | `GET` | `/api/reviews/{id}` | 取得 Code Review，找不到回 404 | ✅ |
 | `POST` | `/api/knowledge/import` | 匯入 Markdown 文件到知識庫（切塊並產生向量） | ✅ |
-| `GET` | `/api/knowledge/search` | 查詢知識庫 Top-K 片段與來源 | ✅ 語意檢索（尚未結合關鍵字） |
+| `GET` | `/api/knowledge/search` | 查詢知識庫 Top-K 片段與來源（`mode`：`Vector`／`Keyword`／`Hybrid`） | ✅ |
 | `GET` | `/health` | 回報 PostgreSQL（含 pgvector）與 Ollama（含模型）狀態 | ✅ |
 
 > 資料存在哪裡依設定而定，見[啟動 API](#4-啟動-api)。
@@ -273,7 +273,25 @@ curl "http://localhost:5080/api/knowledge/search?query=class%20name%20PascalCase
 - 以 `sourcePath` 判斷是否為同一份文件，`sourceRevision` 只是版本資訊：
   - 內容沒變：回傳 `"outcome": "Unchanged"`，不會重複累積。
   - 內容有變（例如新的 commit）：取代舊版並回傳 `"outcome": "Updated"`，舊版的片段會一起刪除。
-- 查詢結果包含片段內容、章節、來源網址與分數；`retrievalMode` 為 `PgVector` 時，`score` 是 cosine 相似度（越接近 1 越相似）。
+- 查詢結果包含片段內容、章節、來源網址與分數。可用 `mode` 參數指定檢索策略（PostgreSQL + Ollama 時才支援 `Vector` 與 `Hybrid`）：
+
+  | `mode` | 做法 | `score` 的意義 |
+  | --- | --- | --- |
+  | `Vector`（預設） | bge-m3 向量 + pgvector cosine 距離 | cosine 相似度，越接近 1 越相似 |
+  | `Keyword` | PostgreSQL 全文檢索（英文斷詞，章節標題權重較高），只比對查詢中的英文詞 | `ts_rank_cd` |
+  | `Hybrid` | 兩者各取前幾名，以 Reciprocal Rank Fusion（k = 60）合併 | RRF 分數 |
+
+### 檢索評估
+
+用 26 題（以中文為主，混合識別字）評估三種檢索策略，詳細結果見 [`docs/retrieval-evaluation.md`](docs/retrieval-evaluation.md)：
+
+| 檢索模式 | Hit@1 | Hit@5 | MRR@5 | 平均耗時 |
+| --- | --- | --- | --- | --- |
+| **Vector（預設）** | **92.3%** | **100%** | **0.962** | 18 ms |
+| Hybrid | 84.6% | 100% | 0.923 | 18 ms |
+| Keyword | 42.3% | 65.4% | 0.538 | 3 ms |
+
+目前文件只有 21 份，bge-m3 本身就能處理 `CA2007` 這類識別字，混合檢索沒有帶來改善，因此預設使用 Vector；文件增加後再用 `scripts/evaluate-retrieval.sh` 重新比較。
 
 更多範例可以直接在 Rider / VS Code 執行 [`src/ReviewLens.Api/ReviewLens.Api.http`](src/ReviewLens.Api/ReviewLens.Api.http)。
 
@@ -294,7 +312,7 @@ flowchart TB
     subgraph INF["ReviewLens.Infrastructure"]
         direction LR
         D1["Reviews<br/>PostgresReviewRepository<br/>InMemoryReviewRepository"]
-        D2["Knowledge<br/>PostgresKnowledgeRepository<br/>PgVectorKnowledgeRetriever<br/>MarkdownHeadingChunker<br/>OllamaTextEmbedder"]
+        D2["Knowledge<br/>PostgresKnowledgeRepository<br/>PostgresKnowledgeRetriever<br/>MarkdownHeadingChunker<br/>OllamaTextEmbedder"]
         D3["Database<br/>ReviewLensDbContext · Migrations<br/>PostgresHealthCheck"]
         D4["Ollama<br/>OllamaHealthCheck"]
         D1 ~~~ D2 ~~~ D3 ~~~ D4
@@ -347,7 +365,8 @@ flowchart TB
 | [`dotnet-tools.json`](dotnet-tools.json) | 專案使用的 .NET 工具（dotnet-ef），執行 `dotnet tool restore` 安裝 |
 | [`.env.example`](.env.example) | 環境變數範本（複製為 `.env` 使用） |
 | [`datasets/microsoft-docs/sources.json`](datasets/microsoft-docs/sources.json) | 知識庫文件白名單（路徑、Learn 網址、分類、規則編號、固定的 commit） |
-| [`scripts/`](scripts) | `fetch-docs.sh` 下載白名單文件、`import-docs.sh` 匯入知識庫、`smoke-test.sh` Smoke Test |
+| [`scripts/`](scripts) | `fetch-docs.sh` 下載白名單文件、`import-docs.sh` 匯入知識庫、`evaluate-retrieval.sh` 檢索評估、`smoke-test.sh` Smoke Test |
+| [`datasets/retrieval-eval/questions.json`](datasets/retrieval-eval/questions.json) | 檢索評估題目與預期文件 |
 
 ## 測試
 
@@ -355,18 +374,18 @@ flowchart TB
 dotnet test
 ```
 
-目前共 125 個測試：
+目前共 140 個測試：
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 78 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除、`sources.json` 內容檢查 |
-| `ReviewLens.IntegrationTests` | 47 | 所有 API、驗證錯誤（含白名單）、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存與 pgvector 檢索、bge-m3 Embedding |
+| `ReviewLens.UnitTests` | 87 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併 |
+| `ReviewLens.IntegrationTests` | 53 | 所有 API、驗證錯誤（含白名單與檢索模式）、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存與三種檢索模式、bge-m3 Embedding |
 
 有些測試需要外部服務，偵測不到時會自動略過：
 
 | 標記 | 數量 | 需要 | 說明 |
 | --- | --- | --- | --- |
-| `[PostgresFact]` | 5 | `docker compose up -d` | 使用獨立的 `reviewlens_test` 資料庫，每次執行都會重建；以假的向量產生器取代 Ollama。CI 會啟動 PostgreSQL 並設定 `REVIEWLENS_TEST_POSTGRES`，此時連不上會直接失敗，不會略過 |
+| `[PostgresFact]` | 7 | `docker compose up -d` | 使用獨立的 `reviewlens_test` 資料庫，每次執行都會重建；以假的向量產生器取代 Ollama。CI 會啟動 PostgreSQL 並設定 `REVIEWLENS_TEST_POSTGRES`，此時連不上會直接失敗，不會略過 |
 | `[OllamaFact]` | 4 | 本機 Ollama | 實際呼叫 bge-m3；CI 上沒有 Ollama，會顯示為「略過」。可用 `REVIEWLENS_TEST_OLLAMA_URL` 指定其他位址 |
 
 ### Smoke Test
@@ -409,7 +428,7 @@ flowchart LR
 | --- | --- | --- |
 | Phase 1 | 專案骨架、FastEndpoints、Swagger、PostgreSQL + pgvector、CI、Ollama 安裝 | ✅ 完成 |
 | Phase 2 | 官方文件索引：白名單、Markdown 切塊、Embedding、EF Core Migration、去重 | ✅ 完成（21 份文件） |
-| Phase 3 | RAG 檢索：Query Embedding、pgvector Top-K、Metadata 篩選、檢索評估 | 🟡 pgvector Top-K 已完成；待混合檢索、篩選與評估 |
+| Phase 3 | RAG 檢索：Query Embedding、pgvector Top-K、Metadata 篩選、檢索評估 | 🟡 向量／全文／混合檢索與評估已完成（Top-5 100%）；待 Metadata 篩選 |
 | Phase 4 | Roslyn 分析 + Ollama 產生 Review、JSON 驗證、引用檢查 | ⬜ 未開始 |
 | Phase 5 | 測試補強、效能量測、文件與示範資料 | 🟡 進行中 |
 
