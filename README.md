@@ -1,5 +1,12 @@
 # ReviewLens
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.svg">
+    <img src="docs/images/overview-light.svg" width="900" alt="ReviewLens 運作概念：C# 原始碼經 Roslyn 靜態分析，並從 dotnet/docs 官方文件檢索相關規範，再由本機 LLM 產生附官方引用的 Code Review 報告；證據不足時標示需要人工確認。">
+  </picture>
+</p>
+
 以 Microsoft 官方 .NET 文件為知識來源，結合 Roslyn 靜態分析與本機 LLM（Ollama）的 **C# AI Code Review 系統**。所有元件都可以在本機執行，程式碼不需要送到外部服務。
 
 > **開發狀態：Phase 1（環境與骨架）大部分完成。**
