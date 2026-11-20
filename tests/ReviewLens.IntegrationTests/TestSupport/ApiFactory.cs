@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ReviewLens.Application.Knowledge;
+using ReviewLens.Application.Reviews;
 
 namespace ReviewLens.IntegrationTests.TestSupport;
 
@@ -79,6 +80,9 @@ public sealed class PostgresApiFactory() : ApiFactory(new Dictionary<string, str
         {
             services.RemoveAll<ITextEmbedder>();
             services.AddSingleton<ITextEmbedder, FakeTextEmbedder>();
+
+            // 資料庫測試不呼叫 LLM，結果才會固定。
+            services.RemoveAll<IReviewAdvisor>();
         });
     }
 }

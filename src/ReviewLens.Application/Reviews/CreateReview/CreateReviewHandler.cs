@@ -1,3 +1,4 @@
+using ReviewLens.Application.Knowledge;
 using ReviewLens.Domain.Common;
 using ReviewLens.Domain.Reviews;
 using DomainEvidence = ReviewLens.Domain.Reviews.EvidenceLevel;
@@ -6,15 +7,28 @@ using DomainSeverity = ReviewLens.Domain.Reviews.FindingSeverity;
 namespace ReviewLens.Application.Reviews.CreateReview;
 
 /// <summary>
-/// Use case：提交 C# 原始碼，以 Roslyn 靜態分析產生 Finding，並附上官方文件引用（計畫書 9）。
-/// 原始程式碼只用於分析，不保存也不執行。LLM 建議尚未接上（Phase 4b）。
+/// Use case：提交 C# 原始碼並產生 Review（計畫書 9）。
+/// <list type="number">
+/// <item>Roslyn 靜態分析 → RoslynConfirmed Finding，附官方文件引用。</item>
+/// <item>有設定 LLM 時，把程式碼、診斷與官方片段交給模型，取得摘要、改善建議與額外建議；驗證後才採用。</item>
+/// </list>
+/// 原始程式碼只用於分析，不保存也不執行。LLM 失敗時仍回傳 Roslyn 的結果。
 /// </summary>
+/// <param name="advisor">沒有設定 Ollama 時為 null，此時不提供 AI 建議。</param>
 public sealed class CreateReviewHandler(
     IReviewRepository repository,
     ICodeAnalyzer analyzer,
     GuidelineReferenceFinder referenceFinder,
-    TimeProvider timeProvider)
+    CitationVerifier citationVerifier,
+    TimeProvider timeProvider,
+    IReviewAdvisor? advisor = null)
 {
+    /// <summary>超過這個長度不送給 LLM（qwen2.5:3b 的 context 有限）。</summary>
+    public const int MaxCodeLengthForAdvice = 8000;
+
+    /// <summary>給 LLM 的官方片段上限（含診斷引用）。</summary>
+    public const int MaxEvidence = 6;
+
     public async Task<ReviewDetails> HandleAsync(CreateReviewCommand command, CancellationToken cancellationToken)
     {
         var review = CodeReview.Create(
@@ -27,25 +41,114 @@ public sealed class CreateReviewHandler(
         var analysis = await analyzer.AnalyzeAsync(command.FileName, command.Code, cancellationToken);
         var references = await referenceFinder.FindAsync(analysis.Diagnostics, cancellationToken);
 
-        var findings = analysis.Diagnostics
-            .Select(d => new ReviewFinding(
-                new LineRange(d.StartLine, d.EndLine),
-                d.Severity,
-                d.Category,
-                d.Message,
-                suggestion: null,
-                d.Id,
-                DomainEvidence.RoslynConfirmed,
-                references.ByDiagnosticId.GetValueOrDefault(d.Id, [])))
-            .ToList();
+        var labeled = analysis.Diagnostics.Select((d, i) => new LabeledDiagnostic($"D{i + 1}", d)).ToList();
+        var roslynFindings = labeled.Select(d => ToFinding(d.Diagnostic, references.ReferencesFor(d.Diagnostic.Id), suggestion: null)).ToList();
 
-        review.Complete(Summarize(analysis, references), modelName: null, findings, timeProvider.GetUtcNow());
+        var (findings, adviceSummary, modelName) = await AdviseAsync(command, labeled, roslynFindings, references, cancellationToken);
+
+        review.Complete(Summarize(analysis, references, adviceSummary), modelName, findings, timeProvider.GetUtcNow());
 
         await repository.AddAsync(review, cancellationToken);
         return ReviewMapper.ToDetails(review);
     }
 
-    internal static string Summarize(CodeAnalysisResult analysis, GuidelineReferences references)
+    private async Task<(IReadOnlyList<ReviewFinding> Findings, string AdviceSummary, string? ModelName)> AdviseAsync(
+        CreateReviewCommand command,
+        IReadOnlyList<LabeledDiagnostic> diagnostics,
+        IReadOnlyList<ReviewFinding> roslynFindings,
+        GuidelineReferences references,
+        CancellationToken cancellationToken)
+    {
+        if (advisor is null)
+        {
+            return (roslynFindings, "未設定 LLM，因此沒有 AI 建議。", null);
+        }
+
+        if (command.Code.Length > MaxCodeLengthForAdvice)
+        {
+            return (roslynFindings, $"程式碼超過 {MaxCodeLengthForAdvice:N0} 字元，未請 AI 提供建議。", null);
+        }
+
+        var evidence = await CollectEvidenceAsync(command.Code, references, cancellationToken);
+        var request = new ReviewAdviceRequest(command.FileName, command.Code, diagnostics, evidence);
+
+        ValidatedAdvice validated;
+        try
+        {
+            var advice = await advisor.AdviseAsync(request, cancellationToken);
+            if (!advisor.AllowsAdditionalFindings)
+            {
+                advice = advice with { Findings = [] };
+            }
+
+            var citationScores = await citationVerifier.ScoreAsync(advice, evidence, cancellationToken);
+            validated = ReviewAdviceValidator.Validate(advice, request, roslynFindings, citationScores);
+        }
+        catch (ReviewAdviceFormatException)
+        {
+            return (roslynFindings, $"AI（{advisor.ModelName}）回應格式錯誤，已略過 AI 建議。", null);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            return (roslynFindings, $"AI（{advisor.ModelName}）呼叫失敗（逾時或無法連線），已略過 AI 建議。", null);
+        }
+
+        // Roslyn 診斷保留原本的證據等級，只補上 AI 的改善建議。
+        var withSuggestions = diagnostics
+            .Select(d => ToFinding(
+                d.Diagnostic,
+                references.ReferencesFor(d.Diagnostic.Id),
+                validated.SuggestionsByDiagnosticLabel.GetValueOrDefault(d.Label)))
+            .ToList();
+
+        return ([.. withSuggestions, .. validated.Findings], DescribeAdvice(advisor.ModelName, validated), advisor.ModelName);
+    }
+
+    /// <summary>診斷引用的片段優先，再補上以程式碼檢索到的相關片段。</summary>
+    private async Task<IReadOnlyList<LabeledEvidence>> CollectEvidenceAsync(
+        string code, GuidelineReferences references, CancellationToken cancellationToken)
+    {
+        var related = await referenceFinder.FindRelatedAsync(code, topK: MaxEvidence, cancellationToken);
+
+        return references.ByDiagnosticId.Values.SelectMany(h => h)
+            .Concat(related)
+            .DistinctBy(h => h.ChunkId)
+            .Take(MaxEvidence)
+            .Select((hit, i) => new LabeledEvidence($"E{i + 1}", hit))
+            .ToList();
+    }
+
+    private static ReviewFinding ToFinding(CodeDiagnostic d, IReadOnlyList<FindingReference> references, string? suggestion) => new(
+        new LineRange(d.StartLine, d.EndLine),
+        d.Severity,
+        d.Category,
+        d.Message,
+        suggestion,
+        d.Id,
+        DomainEvidence.RoslynConfirmed,
+        references);
+
+    internal static string DescribeAdvice(string modelName, ValidatedAdvice advice)
+    {
+        var text = advice.Summary is null ? $"AI（{modelName}）沒有提供摘要。" : $"AI 摘要（{modelName}）：{advice.Summary}";
+
+        if (advice.Findings.Count > 0)
+        {
+            var supported = advice.Findings.Count(f => f.Evidence == DomainEvidence.GuidelineSupported);
+            text += $" AI 另提出 {advice.Findings.Count} 項建議（官方規範支持 {supported} 項、需要人工確認 {advice.Findings.Count - supported} 項）。";
+        }
+
+        var rejected = advice.Rejections;
+        if (rejected.RejectedFindings > 0 || rejected.InvalidEvidence > 0 || rejected.IrrelevantEvidence > 0)
+        {
+            text += $" 已排除不合規的 AI 內容：行號超出範圍 {rejected.InvalidLines} 項、與 Roslyn 重複 {rejected.Duplicates} 項、"
+                + $"不存在的引用 {rejected.InvalidEvidence} 個、與內容無關的引用 {rejected.IrrelevantEvidence} 個。";
+        }
+
+        return text;
+    }
+
+    internal static string Summarize(CodeAnalysisResult analysis, GuidelineReferences references, string adviceSummary)
     {
         var diagnostics = analysis.Diagnostics;
         var summary = diagnostics.Count == 0
@@ -62,7 +165,7 @@ public sealed class CreateReviewHandler(
             summary += $"有 {references.FailedLookups} 項規則的官方文件引用查詢失敗。";
         }
 
-        return summary + "尚未接上 LLM，因此沒有 AI 建議。";
+        return summary + adviceSummary;
 
         int Count(DomainSeverity severity) => diagnostics.Count(d => d.Severity == severity);
     }

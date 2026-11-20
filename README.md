@@ -10,7 +10,7 @@
 以 Microsoft 官方 .NET 文件為知識來源，結合 Roslyn 靜態分析與本機 LLM（Ollama）的 **C# AI Code Review 系統**。所有元件都可以在本機執行，程式碼不需要送到外部服務。
 
 > **開發狀態：Phase 1（環境與骨架）大部分完成。**
-> API、Swagger、PostgreSQL + pgvector（EF Core 儲存、bge-m3 語意檢索，Top-5 命中率 100%）、Roslyn 靜態分析（附官方文件引用）、Ollama、CI 都已就緒；LLM 產生 Review 建議尚未接上，所以目前的 Finding 只有 Roslyn 可以確認的診斷（依設計，不預填假資料）。詳見 [Roadmap](#roadmap)。
+> API、Swagger、PostgreSQL + pgvector（EF Core 儲存、bge-m3 語意檢索，Top-5 命中率 100%）、Roslyn 靜態分析（附官方文件引用）、本機 LLM（qwen2.5:3b）改善建議與摘要、CI 都已就緒；LLM 的輸出會先驗證行號與引用才採用（依設計，不預填假資料）。詳見 [Roadmap](#roadmap)。
 
 ---
 
@@ -50,7 +50,7 @@
 | 資料庫 | PostgreSQL 17 + [pgvector](https://github.com/pgvector/pgvector)（HNSW 索引、cosine 距離） | ✅ |
 | 資料存取 | EF Core 10 + Npgsql + Pgvector.EntityFrameworkCore（Migration） | ✅ |
 | Embedding | Ollama `bge-m3`（1024 維）+ Microsoft.Extensions.AI / OllamaSharp | ✅ |
-| 生成模型 | Ollama `qwen2.5:3b` | ⏳ Phase 4 |
+| 生成模型 | Ollama `qwen2.5:3b`（Microsoft.Extensions.AI，JSON Schema 結構化輸出） | ✅ 改善建議與摘要 |
 | 靜態分析 | Roslyn（Microsoft.CodeAnalysis.CSharp）+ 官方 CA 規則（Microsoft.CodeAnalysis.NetAnalyzers） | ✅ |
 | 測試 | xUnit、WebApplicationFactory | ✅ |
 | CI | GitHub Actions | ✅ |
@@ -120,7 +120,7 @@ ollama pull qwen2.5:3b   # 產生 Review 的模型
 ollama list              # 確認兩個模型都已下載
 ```
 
-- Ollama 預設在 `http://localhost:11434` 提供服務；Development 環境的設定在 `src/ReviewLens.Api/appsettings.Development.json` 的 `Ollama` 區段（`BaseUrl`、`EmbeddingModel`、`EmbeddingDimensions`、`ChatModel`）。
+- Ollama 預設在 `http://localhost:11434` 提供服務；Development 環境的設定在 `src/ReviewLens.Api/appsettings.Development.json` 的 `Ollama` 區段（`BaseUrl`、`EmbeddingModel`、`EmbeddingDimensions`、`ChatModel`、`AllowAdditionalFindings`；另可調整 `ChatContextLength`（預設 8192）、`MaxOutputTokens`（預設 1500）、`TimeoutSeconds`（預設 120））。
 - 沒有設定 `Ollama:BaseUrl` 時不會接上 Ollama，`/health` 會顯示 `NotConfigured`。
 
 ### 4. 啟動 API
@@ -202,7 +202,7 @@ docker compose down -v   # 刪除容器與資料
 
 | Method | Route | 說明 | 目前狀態 |
 | --- | --- | --- | --- |
-| `POST` | `/api/reviews` | 提交 C# 原始碼，以 Roslyn 分析並附官方文件引用（回傳 201 與 Location） | ✅ 尚無 LLM 建議 |
+| `POST` | `/api/reviews` | 提交 C# 原始碼，以 Roslyn 分析並附官方文件引用，再由 LLM 補上改善建議與摘要（回傳 201 與 Location） | ✅ |
 | `GET` | `/api/reviews/{id}` | 取得 Code Review，找不到回 404 | ✅ |
 | `POST` | `/api/knowledge/import` | 匯入 Markdown 文件到知識庫（切塊並產生向量） | ✅ |
 | `GET` | `/api/knowledge/search` | 查詢知識庫 Top-K 片段與來源（`mode`：`Vector`／`Keyword`／`Hybrid`） | ✅ |
@@ -222,18 +222,18 @@ curl -X POST http://localhost:5080/api/reviews \
   }'
 ```
 
-回應（節錄）：
+回應（節錄，實際由 qwen2.5:3b 產生，約 3～5 秒）：
 
 ```json
 {
-  "reviewId": "d5fd1884-2cde-4ba0-b860-b1c6682aa09a",
+  "reviewId": "c806391e-7d77-43c8-9f6a-d9949be2eef7",
   "fileName": "UserService.cs",
   "targetFramework": "net10.0",
   "status": "Completed",
-  "summary": "Roslyn 分析完成，共 3 項（Error 0、Warning 2、Info 1）。尚未接上 LLM，因此沒有 AI 建議。",
-  "modelName": null,
-  "createdAt": "2026-11-20T08:10:17.621069+00:00",
-  "completedAt": "2026-11-20T08:10:18.486527+00:00",
+  "summary": "Roslyn 分析完成，共 3 項（Error 0、Warning 2、Info 1）。AI 摘要（qwen2.5:3b）：這個檔案主要問題是類別名稱使用小寫首字母命名法，不符合命名規範，以及SaveUser方法應該回傳Task而不是async void。",
+  "modelName": "qwen2.5:3b",
+  "createdAt": "2026-11-20T08:34:50.402031+00:00",
+  "completedAt": "2026-11-20T08:34:53.09345+00:00",
   "findings": [
     {
       "startLine": 3,
@@ -241,7 +241,7 @@ curl -X POST http://localhost:5080/api/reviews \
       "severity": "Warning",
       "category": "Async",
       "message": "Method 'SaveUser' is async void; return Task instead unless it is an event handler",
-      "suggestion": null,
+      "suggestion": "將 SaveUser 方法改為回傳 Task，除非它是事件處理常式。",
       "diagnosticId": "RL0001",
       "source": "RoslynConfirmed",
       "references": [
@@ -253,7 +253,7 @@ curl -X POST http://localhost:5080/api/reviews \
       ]
     },
     {
-      "...": "其餘 2 項：RL1002（類別名稱 userService）、CA2007（ConfigureAwait）"
+      "...": "其餘 2 項：RL1002（類別名稱 userService）、CA2007（ConfigureAwait），同樣附有 suggestion 與官方引用"
     }
   ]
 }
@@ -272,6 +272,25 @@ curl -X POST http://localhost:5080/api/reviews \
 
 - 引用的找法：由規則編號決定文件（白名單的 `ruleId`，或 RL 規則指定的設計指南），再在這幾份文件內檢索最相關的段落。沒有對應文件的診斷（例如 CS 編譯器警告）不附引用。
 - 新版 C# 編譯器已不再回報 CS1998（async 方法沒有 await），因此這類情況不會出現在結果中。
+
+#### LLM 改善建議與摘要
+
+設定 Ollama 時，Roslyn 分析完成後會把「加上行號的程式碼、診斷（D1、D2…）、官方文件片段（E1、E2…）」交給 `qwen2.5:3b`，取得摘要與每個診斷的改善建議（`suggestion`），`modelName` 記錄使用的模型。模型的輸出不直接採用：
+
+| 檢查 | 做法 |
+| --- | --- |
+| 格式 | Ollama 結構化輸出，JSON Schema 依診斷數量產生：建議數量必須等於診斷數、代號只能是 D1～DN |
+| 長度 | 輸出上限 1,500 token（避免結構化輸出偶爾不停輸出空白而逾時）；程式碼超過 8,000 字元不送給模型 |
+| 用語 | 模型常混用中國大陸用語，輸出後統一換成台灣用語 |
+| 失敗 | 逾時、連不上或格式錯誤時，仍回傳 Roslyn 的結果，並在 `summary` 註明 |
+
+另外可以讓模型提出 Roslyn 以外的額外問題（`Ollama:AllowAdditionalFindings`，**預設關閉**）。開啟後，每項額外問題還要通過以下驗證：
+
+- 行號必須在程式碼範圍內，且不能與 Roslyn 診斷的行重疊（避免把診斷換句話說再提一次）。
+- 引用的 E 代號必須真的存在，且建議內容與片段的 bge-m3 相似度至少 0.47（以 11 組配對校正）；通過的歸為 `GuidelineSupported`，沒有有效引用的歸為 `NeedsHumanReview`。
+- 嚴重程度最高只到 Warning（官方建議不等於編譯錯誤）。
+
+> 為什麼預設關閉：實測 qwen2.5:3b 會虛構程式碼中不存在的問題（例如宣稱沒有 `async void` 的程式碼有 `async void`）、照抄 Prompt 範例，引用檢查只能確認「引用和建議講的是同一件事」，無法確認「問題真的存在」。換用較大的模型（例如 `qwen2.5:7b`）後再評估是否開啟。改善建議本身仍可能有錯，請把它當成參考。
 - 驗證失敗時回傳 400，格式為 ProblemDetails：
 
 ```json
@@ -346,7 +365,7 @@ flowchart TB
 
     subgraph INF["ReviewLens.Infrastructure"]
         direction LR
-        D1["Reviews<br/>RoslynCodeAnalyzer · ReviewLensRules<br/>PostgresReviewRepository<br/>InMemoryReviewRepository"]
+        D1["Reviews<br/>RoslynCodeAnalyzer · ReviewLensRules<br/>OllamaReviewAdvisor<br/>PostgresReviewRepository<br/>InMemoryReviewRepository"]
         D2["Knowledge<br/>PostgresKnowledgeRepository<br/>PostgresKnowledgeRetriever<br/>MarkdownHeadingChunker<br/>OllamaTextEmbedder"]
         D3["Database<br/>ReviewLensDbContext · Migrations<br/>PostgresHealthCheck"]
         D4["Ollama<br/>OllamaHealthCheck"]
@@ -409,19 +428,19 @@ flowchart TB
 dotnet test
 ```
 
-目前共 156 個測試：
+目前共 185 個測試：
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 101 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則、語法錯誤、缺少參考）、建立 Review 與引用 |
-| `ReviewLens.IntegrationTests` | 55 | 所有 API、驗證錯誤（含白名單與檢索模式）、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、bge-m3 Embedding |
+| `ReviewLens.UnitTests` | 128 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則、語法錯誤、缺少參考）、建立 Review 與引用、LLM 回應驗證（行號、引用、重複、嚴重程度、逾時與格式錯誤）、JSON Schema 與 Prompt |
+| `ReviewLens.IntegrationTests` | 57 | 所有 API、驗證錯誤（含白名單與檢索模式）、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、連不上 Ollama 時的 Review、bge-m3 與 qwen2.5 |
 
 有些測試需要外部服務，偵測不到時會自動略過：
 
 | 標記 | 數量 | 需要 | 說明 |
 | --- | --- | --- | --- |
 | `[PostgresFact]` | 8 | `docker compose up -d` | 使用獨立的 `reviewlens_test` 資料庫，每次執行都會重建；以假的向量產生器取代 Ollama。CI 會啟動 PostgreSQL 並設定 `REVIEWLENS_TEST_POSTGRES`，此時連不上會直接失敗，不會略過 |
-| `[OllamaFact]` | 4 | 本機 Ollama | 實際呼叫 bge-m3；CI 上沒有 Ollama，會顯示為「略過」。可用 `REVIEWLENS_TEST_OLLAMA_URL` 指定其他位址 |
+| `[OllamaFact]` | 5 | 本機 Ollama | 實際呼叫 bge-m3 與 qwen2.5:3b；CI 上沒有 Ollama，會顯示為「略過」。可用 `REVIEWLENS_TEST_OLLAMA_URL` 指定其他位址 |
 
 ### Smoke Test
 
@@ -464,7 +483,7 @@ flowchart LR
 | Phase 1 | 專案骨架、FastEndpoints、Swagger、PostgreSQL + pgvector、CI、Ollama 安裝 | ✅ 完成 |
 | Phase 2 | 官方文件索引：白名單、Markdown 切塊、Embedding、EF Core Migration、去重 | ✅ 完成（21 份文件） |
 | Phase 3 | RAG 檢索：Query Embedding、pgvector Top-K、Metadata 篩選、檢索評估 | 🟡 向量／全文／混合檢索與評估已完成（Top-5 100%）；待 Metadata 篩選 |
-| Phase 4 | Roslyn 分析 + Ollama 產生 Review、JSON 驗證、引用檢查 | 🟡 Roslyn 分析與官方引用已完成；待 LLM 建議 |
+| Phase 4 | Roslyn 分析 + Ollama 產生 Review、JSON 驗證、引用檢查 | ✅ 完成（額外問題預設關閉，待較大模型評估） |
 | Phase 5 | 測試補強、效能量測、文件與示範資料 | 🟡 進行中 |
 
 ## 知識來源與授權
