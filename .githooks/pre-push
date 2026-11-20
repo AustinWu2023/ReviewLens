@@ -1,0 +1,18 @@
+#!/bin/sh
+# 阻擋直接 push 到受保護分支；請改用 Pull Request 合併。
+# 緊急情況可用 `git push --no-verify` 繞過。
+
+protected="refs/heads/main refs/heads/develop"
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  for p in $protected; do
+    if [ "$remote_ref" = "$p" ]; then
+      branch=${p#refs/heads/}
+      echo "✋ 禁止直接 push 到 '$branch'。" >&2
+      echo "   請推到功能分支，再開 Pull Request 合併進 '$branch'。" >&2
+      exit 1
+    fi
+  done
+done
+
+exit 0
