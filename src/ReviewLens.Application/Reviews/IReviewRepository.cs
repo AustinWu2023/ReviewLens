@@ -6,5 +6,5 @@ public interface IReviewRepository
 {
     Task AddAsync(CodeReview review, CancellationToken cancellationToken);
 
-    Task<CodeReview?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+    Task<CodeReview?> GetByIdAsync(ReviewId id, CancellationToken cancellationToken);
 }

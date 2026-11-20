@@ -1,4 +1,27 @@
+using ReviewLens.Domain.Common;
+
 namespace ReviewLens.Domain.Knowledge;
 
-/// <summary>官方文件的切塊片段。Embedding 會在接上 pgvector 後加入。</summary>
-public sealed record KnowledgeChunk(Guid Id, Guid DocumentId, int ChunkIndex, string? Heading, string Content);
+/// <summary>官方文件的切塊片段（KnowledgeDocument 內的 Entity），只能由 KnowledgeDocument 建立。</summary>
+public sealed class KnowledgeChunk : Entity<KnowledgeChunkId>
+{
+    internal KnowledgeChunk(KnowledgeChunkId id, KnowledgeDocumentId documentId, int chunkIndex, string? heading, string content)
+        : base(id)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(chunkIndex);
+        ArgumentException.ThrowIfNullOrWhiteSpace(content);
+
+        DocumentId = documentId;
+        ChunkIndex = chunkIndex;
+        Heading = heading;
+        Content = content;
+    }
+
+    public KnowledgeDocumentId DocumentId { get; }
+
+    public int ChunkIndex { get; }
+
+    public string? Heading { get; }
+
+    public string Content { get; }
+}

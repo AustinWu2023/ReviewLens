@@ -12,7 +12,7 @@ namespace ReviewLens.Infrastructure.Knowledge;
 public sealed class InMemoryKnowledgeStore : IKnowledgeRepository, IKnowledgeRetriever
 {
     private readonly Lock _gate = new();
-    private readonly Dictionary<Guid, KnowledgeDocument> _documents = [];
+    private readonly Dictionary<KnowledgeDocumentId, KnowledgeDocument> _documents = [];
 
     public string Mode => "InMemoryKeyword";
 
@@ -20,8 +20,13 @@ public sealed class InMemoryKnowledgeStore : IKnowledgeRepository, IKnowledgeRet
     {
         lock (_gate)
         {
+            if (!Uri.TryCreate(sourceUrl, UriKind.Absolute, out var uri))
+            {
+                return Task.FromResult<KnowledgeDocument?>(null);
+            }
+
             var match = _documents.Values.FirstOrDefault(d =>
-                string.Equals(d.SourceUrl, sourceUrl, StringComparison.OrdinalIgnoreCase) &&
+                d.SourceUrl == uri &&
                 string.Equals(d.SourceRevision, sourceRevision, StringComparison.Ordinal));
             return Task.FromResult(match);
         }
@@ -64,13 +69,13 @@ public sealed class InMemoryKnowledgeStore : IKnowledgeRepository, IKnowledgeRet
                 var matched = queryTokens.Count(chunkTokens.Contains);
                 var score = Math.Round((double)matched / queryTokens.Count, 4);
                 return new KnowledgeSearchHit(
-                    x.chunk.Id,
-                    x.document.Id,
+                    x.chunk.Id.Value,
+                    x.document.Id.Value,
                     x.document.Title,
                     x.chunk.Heading,
                     x.chunk.Content,
-                    x.document.SourceUrl,
-                    x.document.RuleId,
+                    x.document.SourceUrl.OriginalString,
+                    x.document.RuleId?.Value,
                     score);
             })
             .Where(hit => hit.Score > 0)

@@ -1,67 +1,77 @@
+using ReviewLens.Domain.Common;
+
 namespace ReviewLens.Domain.Knowledge;
 
-/// <summary>匯入的官方文件與其切塊。</summary>
-public sealed class KnowledgeDocument
+/// <summary>匯入的官方文件（Aggregate Root），擁有其切塊片段。</summary>
+public sealed class KnowledgeDocument : Entity<KnowledgeDocumentId>
 {
     private readonly List<KnowledgeChunk> _chunks = [];
 
-    private KnowledgeDocument(Guid id) => Id = id;
+    private KnowledgeDocument(KnowledgeDocumentId id, string title, Uri sourceUrl, ContentHash contentHash, DateTimeOffset importedAt)
+        : base(id)
+    {
+        Title = title;
+        SourceUrl = sourceUrl;
+        ContentHash = contentHash;
+        ImportedAt = importedAt;
+    }
 
-    public Guid Id { get; }
+    public string Title { get; }
 
-    public required string Title { get; init; }
+    public Uri SourceUrl { get; }
 
-    public required string SourceUrl { get; init; }
-
-    public string? SourcePath { get; init; }
+    public string? SourcePath { get; private init; }
 
     /// <summary>Git commit 或版本識別。</summary>
-    public string? SourceRevision { get; init; }
+    public string? SourceRevision { get; private init; }
 
-    public string? Category { get; init; }
+    public string? Category { get; private init; }
 
-    /// <summary>CAxxxx / IDExxxx 規則代碼。</summary>
-    public string? RuleId { get; init; }
+    public RuleId? RuleId { get; private init; }
 
-    public string? TargetFramework { get; init; }
+    public string? TargetFramework { get; private init; }
 
-    public required string ContentHash { get; init; }
+    public ContentHash ContentHash { get; }
 
-    public required DateTimeOffset ImportedAt { get; init; }
+    public DateTimeOffset ImportedAt { get; }
 
     public IReadOnlyList<KnowledgeChunk> Chunks => _chunks;
 
     public static KnowledgeDocument Create(
         string title,
         string sourceUrl,
-        string contentHash,
+        ContentHash contentHash,
         DateTimeOffset importedAt,
-        IEnumerable<(string? Heading, string Content)> chunks,
         string? sourcePath = null,
         string? sourceRevision = null,
         string? category = null,
-        string? ruleId = null,
+        RuleId? ruleId = null,
         string? targetFramework = null)
     {
-        var document = new KnowledgeDocument(Guid.NewGuid())
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        ArgumentNullException.ThrowIfNull(contentHash);
+
+        if (!Uri.TryCreate(sourceUrl, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
         {
-            Title = title,
-            SourceUrl = sourceUrl,
+            throw new DomainException("來源必須是完整的 http(s) URL。");
+        }
+
+        return new KnowledgeDocument(KnowledgeDocumentId.New(), title, uri, contentHash, importedAt)
+        {
             SourcePath = sourcePath,
             SourceRevision = sourceRevision,
             Category = category,
             RuleId = ruleId,
             TargetFramework = targetFramework,
-            ContentHash = contentHash,
-            ImportedAt = importedAt,
         };
+    }
 
-        var index = 0;
-        foreach (var (heading, content) in chunks)
-        {
-            document._chunks.Add(new KnowledgeChunk(Guid.NewGuid(), document.Id, index++, heading, content));
-        }
-
-        return document;
+    /// <summary>新增一個切塊片段；順序依呼叫順序編號。</summary>
+    public KnowledgeChunk AddChunk(string? heading, string content)
+    {
+        var chunk = new KnowledgeChunk(KnowledgeChunkId.New(), Id, _chunks.Count, heading, content);
+        _chunks.Add(chunk);
+        return chunk;
     }
 }

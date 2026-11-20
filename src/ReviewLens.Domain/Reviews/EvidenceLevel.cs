@@ -1,7 +1,7 @@
 namespace ReviewLens.Domain.Reviews;
 
-/// <summary>Review 結果的依據分類（計畫書 9.2）。</summary>
-public enum FindingSource
+/// <summary>Finding 有多少證據支持（計畫書 9.2）。</summary>
+public enum EvidenceLevel
 {
     /// <summary>Roslyn 有明確診斷。</summary>
     RoslynConfirmed,

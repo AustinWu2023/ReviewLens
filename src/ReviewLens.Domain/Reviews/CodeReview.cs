@@ -1,29 +1,31 @@
+using ReviewLens.Domain.Common;
+
 namespace ReviewLens.Domain.Reviews;
 
-/// <summary>一次 Code Review 請求與其結果。不保存原始程式碼，只保存雜湊。</summary>
-public sealed class CodeReview
+/// <summary>
+/// 一次 Code Review（Aggregate Root）。不保存原始程式碼，只保存雜湊。
+/// 狀態只能 Pending → Completed 或 Pending → Failed。
+/// </summary>
+public sealed class CodeReview : Entity<ReviewId>
 {
     private readonly List<ReviewFinding> _findings = [];
 
-    private CodeReview(Guid id, string fileName, string? targetFramework, string inputHash, DateTimeOffset createdAt)
+    private CodeReview(ReviewId id, SourceFileName fileName, string? targetFramework, ContentHash inputHash, DateTimeOffset createdAt, string summary)
+        : base(id)
     {
-        Id = id;
         FileName = fileName;
         TargetFramework = targetFramework;
         InputHash = inputHash;
         CreatedAt = createdAt;
+        Summary = summary;
         Status = ReviewStatus.Pending;
-        Summary = string.Empty;
     }
 
-    public Guid Id { get; }
-
-    public string FileName { get; }
+    public SourceFileName FileName { get; }
 
     public string? TargetFramework { get; }
 
-    /// <summary>輸入程式碼的 SHA-256（十六進位）。</summary>
-    public string InputHash { get; }
+    public ContentHash InputHash { get; }
 
     public ReviewStatus Status { get; private set; }
 
@@ -38,23 +40,29 @@ public sealed class CodeReview
 
     public IReadOnlyList<ReviewFinding> Findings => _findings;
 
-    public static CodeReview Create(string fileName, string? targetFramework, string inputHash, DateTimeOffset createdAt)
+    /// <summary>建立一筆 Pending 的 Review。</summary>
+    /// <param name="summary">目前狀態的說明，例如「分析引擎尚未接上」。</param>
+    public static CodeReview Create(
+        SourceFileName fileName,
+        string? targetFramework,
+        ContentHash inputHash,
+        DateTimeOffset createdAt,
+        string summary)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
-        ArgumentException.ThrowIfNullOrWhiteSpace(inputHash);
+        ArgumentNullException.ThrowIfNull(fileName);
+        ArgumentNullException.ThrowIfNull(inputHash);
+        ArgumentException.ThrowIfNullOrWhiteSpace(summary);
 
-        return new CodeReview(Guid.NewGuid(), fileName, targetFramework, inputHash, createdAt);
-    }
-
-    public void MarkPending(string summary)
-    {
-        Status = ReviewStatus.Pending;
-        Summary = summary;
+        return new CodeReview(ReviewId.New(), fileName, targetFramework, inputHash, createdAt, summary);
     }
 
     public void Complete(string summary, string? modelName, IEnumerable<ReviewFinding> findings, DateTimeOffset completedAt)
     {
-        _findings.Clear();
+        EnsurePending(nameof(Complete));
+        EnsureNotBeforeCreation(completedAt);
+        ArgumentException.ThrowIfNullOrWhiteSpace(summary);
+        ArgumentNullException.ThrowIfNull(findings);
+
         _findings.AddRange(findings);
         Summary = summary;
         ModelName = modelName;
@@ -62,10 +70,30 @@ public sealed class CodeReview
         CompletedAt = completedAt;
     }
 
-    public void Fail(string reason, DateTimeOffset completedAt)
+    public void Fail(string reason, DateTimeOffset failedAt)
     {
+        EnsurePending(nameof(Fail));
+        EnsureNotBeforeCreation(failedAt);
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+
         Summary = reason;
         Status = ReviewStatus.Failed;
-        CompletedAt = completedAt;
+        CompletedAt = failedAt;
+    }
+
+    private void EnsurePending(string operation)
+    {
+        if (Status != ReviewStatus.Pending)
+        {
+            throw new DomainException($"只有 Pending 的 Review 可以執行 {operation}，目前狀態為 {Status}。");
+        }
+    }
+
+    private void EnsureNotBeforeCreation(DateTimeOffset time)
+    {
+        if (time < CreatedAt)
+        {
+            throw new DomainException("完成時間不可早於建立時間。");
+        }
     }
 }
