@@ -1,0 +1,6 @@
+@ReviewLens.Api_HostAddress = http://localhost:0
+
+GET {{ReviewLens.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
