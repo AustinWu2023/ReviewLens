@@ -1,0 +1,18 @@
+namespace ReviewLens.Application.Knowledge;
+
+/// <summary>允許匯入的官方文件白名單（計畫書 6.2）。</summary>
+public interface IKnowledgeSourceCatalog
+{
+    /// <summary>白名單固定的 dotnet/docs commit。</summary>
+    string Revision { get; }
+
+    /// <summary>依 Repository 路徑找出白名單項目；不在白名單時回傳 null。</summary>
+    KnowledgeSource? Find(string sourcePath);
+}
+
+/// <summary>白名單內的一份文件。</summary>
+/// <param name="Path">dotnet/docs Repository 內的路徑。</param>
+/// <param name="LearnUrl">引用用的 Learn 網址。</param>
+/// <param name="Category">分類，例如 Naming、Async。</param>
+/// <param name="RuleId">對應的 CAxxxx / IDExxxx 規則編號，可為 null。</param>
+public sealed record KnowledgeSource(string Path, string LearnUrl, string Category, string? RuleId);

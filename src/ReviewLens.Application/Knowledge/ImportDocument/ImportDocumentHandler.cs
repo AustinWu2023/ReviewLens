@@ -8,11 +8,14 @@ namespace ReviewLens.Application.Knowledge.ImportDocument;
 public sealed class ImportDocumentHandler(
     IKnowledgeRepository repository,
     IDocumentChunker chunker,
+    IKnowledgeSourceCatalog catalog,
     TimeProvider timeProvider,
     ITextEmbedder? embedder = null)
 {
     public async Task<ImportDocumentResult> HandleAsync(ImportDocumentCommand command, CancellationToken cancellationToken)
     {
+        EnsureAllowed(command);
+
         var hash = ContentHash.Compute(command.Content);
         var document = KnowledgeDocument.Create(
             command.Title,
@@ -55,6 +58,20 @@ public sealed class ImportDocumentHandler(
         var texts = document.Chunks.Select(c => EmbeddingText(document.Title, c.Heading, c.Content)).ToList();
         var vectors = await embedder.EmbedAsync(texts, cancellationToken);
         return new ChunkEmbeddings(embedder.ModelName, vectors);
+    }
+
+    /// <summary>只接受白名單內的文件，且引用網址必須與白名單記錄一致（計畫書 6.4）。</summary>
+    private void EnsureAllowed(ImportDocumentCommand command)
+    {
+        var source = catalog.Find(command.SourcePath)
+            ?? throw new KnowledgeSourceNotAllowedException(
+                nameof(command.SourcePath), $"{command.SourcePath} 不在白名單內（datasets/microsoft-docs/sources.json）。");
+
+        if (!string.Equals(source.LearnUrl, command.SourceUrl, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new KnowledgeSourceNotAllowedException(
+                nameof(command.SourceUrl), $"sourceUrl 必須是白名單記錄的網址：{source.LearnUrl}");
+        }
     }
 
     internal static string EmbeddingText(string title, string? heading, string content) =>

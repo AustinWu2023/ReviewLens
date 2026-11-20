@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Smoke test：對已啟動的 ReviewLens API 執行基本檢查，確認實際部署的組合能正常運作。
-# 需要：curl、jq；API 與 PostgreSQL 必須已啟動。
+# 需要：curl、jq；API 與 PostgreSQL 必須已啟動，並已執行 scripts/fetch-docs.sh 下載白名單文件。
 # 用法：scripts/smoke-test.sh [BASE_URL]   （預設 http://localhost:5080）
 set -euo pipefail
 
 BASE_URL="${1:-http://localhost:5080}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STATUS=""
 BODY=""
 
@@ -64,14 +65,19 @@ request POST /api/reviews '{"fileName":"../evil.txt","code":""}'
 expect_status 400 "POST /api/reviews（不合法輸入）"
 pass "不合法輸入回傳 400"
 
-# 5. 匯入文件並查詢知識庫
-SOURCE_URL="https://learn.microsoft.com/dotnet/smoke-test/$(date +%s)"
-request POST /api/knowledge/import "{\"title\":\"Smoke Test\",\"sourceUrl\":\"$SOURCE_URL\",\"content\":\"# Smoke\\n\\n## Async void\\n\\nAvoid async void methods except for event handlers.\"}"
-expect_status 200 "POST /api/knowledge/import"
-expect_json '.outcome == "Imported"' "匯入結果不是 Imported"
-request GET "/api/knowledge/search?query=async%20void&topK=5"
+# 5. 匯入白名單內的官方文件並查詢知識庫（可重複執行：內容沒變的文件回傳 Unchanged）
+"$ROOT/scripts/import-docs.sh" "$BASE_URL" >/dev/null || fail "匯入官方文件失敗（請先執行 scripts/fetch-docs.sh）"
+pass "匯入 $(jq '.documents | length' "$ROOT/datasets/microsoft-docs/sources.json") 份官方文件"
+
+CA2007_URL="https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2007"
+request GET "/api/knowledge/search?query=ConfigureAwait&topK=5"
 expect_status 200 "GET /api/knowledge/search"
-expect_json "[.results[].sourceUrl] | index(\"$SOURCE_URL\") != null" "查詢結果沒有剛匯入的文件"
-pass "匯入文件並查詢知識庫"
+expect_json "[.results[].sourceUrl] | index(\"$CA2007_URL\") != null" "查詢 ConfigureAwait 沒有找到 CA2007"
+pass "查詢知識庫（$(jq -r '.retrievalMode' <<<"$BODY")）：ConfigureAwait → CA2007"
+
+# 6. 不在白名單內的文件會被拒絕
+request POST /api/knowledge/import '{"title":"x","sourceUrl":"https://learn.microsoft.com/dotnet/x","content":"# x","sourcePath":"docs/not-in-whitelist.md","sourceRevision":"x"}'
+expect_status 400 "POST /api/knowledge/import（不在白名單）"
+pass "不在白名單內的文件回傳 400"
 
 echo "Smoke test 全部通過"

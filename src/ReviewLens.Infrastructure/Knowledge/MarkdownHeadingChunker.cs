@@ -5,7 +5,8 @@ namespace ReviewLens.Infrastructure.Knowledge;
 
 /// <summary>
 /// 依 H2 / H3 標題切塊；過長的章節再依長度切分並保留重疊（計畫書 6.2）。
-/// 會略過 YAML front matter 與 H1 文件標題，且不把程式碼區塊內的 # 當成標題。
+/// 會略過 YAML front matter 與 H1 文件標題、清除 DocFX 語法（<see cref="DocFxMarkdownCleaner"/>），
+/// 且不把程式碼區塊內的 # 當成標題。
 /// </summary>
 public sealed class MarkdownHeadingChunker : IDocumentChunker
 {
@@ -14,7 +15,7 @@ public sealed class MarkdownHeadingChunker : IDocumentChunker
 
     public IReadOnlyList<DocumentChunk> Chunk(string markdown)
     {
-        var lines = StripFrontMatter(markdown.ReplaceLineEndings("\n")).Split('\n');
+        var lines = DocFxMarkdownCleaner.Clean(StripFrontMatter(markdown.ReplaceLineEndings("\n"))).Split('\n');
         var sections = new List<DocumentChunk>();
         var buffer = new StringBuilder();
         string? heading = null;

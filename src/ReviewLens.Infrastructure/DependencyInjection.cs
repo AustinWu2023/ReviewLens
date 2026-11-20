@@ -24,6 +24,7 @@ public static class DependencyInjection
 {
     public const string ConnectionStringName = "ReviewLens";
     public const string MigrateOnStartupKey = "Database:MigrateOnStartup";
+    public const string SourcesFileKey = "Knowledge:SourcesFile";
     public const string PostgresHealthCheckName = "PostgreSQL";
     public const string OllamaHealthCheckName = "Ollama";
 
@@ -31,6 +32,8 @@ public static class DependencyInjection
     {
         services.AddHealthChecks();
         services.AddSingleton<IDocumentChunker, MarkdownHeadingChunker>();
+        services.AddSingleton<IKnowledgeSourceCatalog>(_ =>
+            JsonKnowledgeSourceCatalog.Load(configuration[SourcesFileKey] ?? JsonKnowledgeSourceCatalog.DefaultPath));
 
         var connectionString = configuration.GetConnectionString(ConnectionStringName);
         var hasDatabase = !string.IsNullOrWhiteSpace(connectionString);

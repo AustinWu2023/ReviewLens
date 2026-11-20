@@ -8,13 +8,15 @@ namespace ReviewLens.UnitTests.Knowledge;
 public sealed class ImportDocumentHandlerTests
 {
     private const string Url = "https://learn.microsoft.com/dotnet/csharp/async";
+
+    private static readonly FakeCatalog Catalog = new(new KnowledgeSource("docs/async.md", Url, "Async", null));
     private const string Markdown = "# Async\n\n## Avoid async void\n\nUse async Task.\n\n## Naming\n\nUse PascalCase.";
 
     [Fact]
     public async Task Reimport_SamePathWithNewRevisionAndContent_ReplacesDocument()
     {
         var store = new InMemoryKnowledgeStore();
-        var handler = new ImportDocumentHandler(store, new MarkdownHeadingChunker(), TimeProvider.System);
+        var handler = new ImportDocumentHandler(store, new MarkdownHeadingChunker(), Catalog, TimeProvider.System);
 
         var first = await handler.HandleAsync(Command(revision: "a", content: Markdown), CancellationToken.None);
         var second = await handler.HandleAsync(Command(revision: "b", content: Markdown + "\n\nMore."), CancellationToken.None);
@@ -30,7 +32,7 @@ public sealed class ImportDocumentHandlerTests
     public async Task Reimport_SameContentWithNewRevision_IsUnchanged()
     {
         var store = new InMemoryKnowledgeStore();
-        var handler = new ImportDocumentHandler(store, new MarkdownHeadingChunker(), TimeProvider.System);
+        var handler = new ImportDocumentHandler(store, new MarkdownHeadingChunker(), Catalog, TimeProvider.System);
 
         var first = await handler.HandleAsync(Command(revision: "a", content: Markdown), CancellationToken.None);
         var second = await handler.HandleAsync(Command(revision: "b", content: Markdown), CancellationToken.None);
@@ -44,7 +46,7 @@ public sealed class ImportDocumentHandlerTests
     {
         var repository = new RecordingRepository();
         var embedder = new RecordingEmbedder();
-        var handler = new ImportDocumentHandler(repository, new MarkdownHeadingChunker(), TimeProvider.System, embedder);
+        var handler = new ImportDocumentHandler(repository, new MarkdownHeadingChunker(), Catalog, TimeProvider.System, embedder);
 
         var result = await handler.HandleAsync(Command(revision: "a", content: Markdown), CancellationToken.None);
 
@@ -58,7 +60,7 @@ public sealed class ImportDocumentHandlerTests
     public async Task Import_WithoutEmbedder_SavesWithoutVectors()
     {
         var repository = new RecordingRepository();
-        var handler = new ImportDocumentHandler(repository, new MarkdownHeadingChunker(), TimeProvider.System);
+        var handler = new ImportDocumentHandler(repository, new MarkdownHeadingChunker(), Catalog, TimeProvider.System);
 
         await handler.HandleAsync(Command(revision: "a", content: Markdown), CancellationToken.None);
 
@@ -66,8 +68,37 @@ public sealed class ImportDocumentHandlerTests
         Assert.Null(repository.Embeddings);
     }
 
+    [Fact]
+    public async Task Import_PathNotInWhitelist_IsRejected()
+    {
+        var handler = new ImportDocumentHandler(new RecordingRepository(), new MarkdownHeadingChunker(), Catalog, TimeProvider.System);
+
+        var ex = await Assert.ThrowsAsync<KnowledgeSourceNotAllowedException>(() =>
+            handler.HandleAsync(Command("a", Markdown) with { SourcePath = "docs/other.md" }, CancellationToken.None));
+        Assert.Equal(nameof(ImportDocumentCommand.SourcePath), ex.Field);
+    }
+
+    [Fact]
+    public async Task Import_UrlDifferentFromWhitelist_IsRejected()
+    {
+        var repository = new RecordingRepository();
+        var handler = new ImportDocumentHandler(repository, new MarkdownHeadingChunker(), Catalog, TimeProvider.System);
+
+        var ex = await Assert.ThrowsAsync<KnowledgeSourceNotAllowedException>(() =>
+            handler.HandleAsync(Command("a", Markdown) with { SourceUrl = "https://example.com/async" }, CancellationToken.None));
+        Assert.Equal(nameof(ImportDocumentCommand.SourceUrl), ex.Field);
+        Assert.False(repository.Saved);
+    }
+
     private static ImportDocumentCommand Command(string revision, string content) =>
         new("Async", Url, content, "docs/async.md", revision, null, null, null);
+
+    private sealed class FakeCatalog(params KnowledgeSource[] sources) : IKnowledgeSourceCatalog
+    {
+        public string Revision => "test";
+
+        public KnowledgeSource? Find(string sourcePath) => sources.FirstOrDefault(s => s.Path == sourcePath);
+    }
 
     private sealed class RecordingRepository : IKnowledgeRepository
     {
