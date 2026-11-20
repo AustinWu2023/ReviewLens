@@ -28,6 +28,6 @@ public sealed class GetReviewEndpoint(ReviewService reviewService) : Endpoint<Ge
             return;
         }
 
-        await Send.OkAsync(ReviewResponse.From(review), ct);
+        await Send.OkAsync(ReviewResponseMapper.ToResponse(review), ct);
     }
 }

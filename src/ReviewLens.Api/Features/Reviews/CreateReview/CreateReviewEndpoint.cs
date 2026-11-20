@@ -15,12 +15,10 @@ public sealed class CreateReviewEndpoint(ReviewService reviewService) : Endpoint
         {
             s.Summary = "提交 C# 原始碼，建立 Code Review";
             s.Description = "目前分析引擎（Roslyn、知識庫檢索、Ollama）尚未接上，Review 會維持 Pending 且不產生 Finding。";
-            s.ExampleRequest = new CreateReviewRequest
-            {
-                FileName = "UserService.cs",
-                Code = "public class userService { public async void SaveUser() {} }",
-                TargetFramework = "net10.0",
-            };
+            s.ExampleRequest = new CreateReviewRequest(
+                "UserService.cs",
+                "public class userService { public async void SaveUser() {} }",
+                "net10.0");
             s.Responses[201] = "已建立 Review";
             s.Responses[400] = "輸入驗證失敗";
         });
@@ -33,7 +31,7 @@ public sealed class CreateReviewEndpoint(ReviewService reviewService) : Endpoint
 
         await Send.CreatedAtAsync<GetReviewEndpoint>(
             new { id = review.Id },
-            ReviewResponse.From(review),
+            ReviewResponseMapper.ToResponse(review),
             cancellation: ct);
     }
 }

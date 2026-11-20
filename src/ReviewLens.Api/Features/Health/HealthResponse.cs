@@ -1,26 +1,23 @@
 namespace ReviewLens.Api.Features.Health;
 
-public sealed class HealthResponse
-{
-    /// <summary>Healthy / Degraded / Unhealthy。</summary>
-    public string Status { get; init; } = string.Empty;
+/// <summary>健康檢查結果。</summary>
+/// <param name="Status">Healthy / Degraded / Unhealthy。</param>
+/// <param name="Version">應用程式版本。</param>
+/// <param name="Timestamp">檢查時間（UTC）。</param>
+/// <param name="Dependencies">外部相依服務狀態。</param>
+public sealed record HealthResponse(
+    string Status,
+    string Version,
+    DateTimeOffset Timestamp,
+    IReadOnlyDictionary<string, DependencyHealth> Dependencies);
 
-    public string Version { get; init; } = string.Empty;
-
-    public DateTimeOffset Timestamp { get; init; }
-
-    /// <summary>外部相依服務狀態。</summary>
-    public IReadOnlyDictionary<string, DependencyHealth> Dependencies { get; init; } = new Dictionary<string, DependencyHealth>();
-}
-
-public sealed class DependencyHealth
-{
-    /// <summary>Healthy / Degraded / Unhealthy / NotConfigured。</summary>
-    public string Status { get; init; } = string.Empty;
-
-    public string? Description { get; init; }
-
-    public double? DurationMs { get; init; }
-
-    public IReadOnlyDictionary<string, object>? Data { get; init; }
-}
+/// <summary>單一相依服務的狀態。</summary>
+/// <param name="Status">Healthy / Degraded / Unhealthy / NotConfigured。</param>
+/// <param name="Description">狀態說明。</param>
+/// <param name="DurationMs">檢查耗時（毫秒）。</param>
+/// <param name="Data">附加資訊，例如伺服器版本。</param>
+public sealed record DependencyHealth(
+    string Status,
+    string? Description = null,
+    double? DurationMs = null,
+    IReadOnlyDictionary<string, string>? Data = null);

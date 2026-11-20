@@ -1,0 +1,25 @@
+namespace ReviewLens.Api.Features.Reviews;
+
+// API 對外契約的 enum。與 Application / Domain 分開定義，
+// 內層改名或新增值時不會意外改變 API 格式；對應關係集中在 ReviewResponseMapper。
+
+public enum ReviewStatus
+{
+    Pending,
+    Completed,
+    Failed,
+}
+
+public enum FindingSeverity
+{
+    Info,
+    Warning,
+    Error,
+}
+
+public enum FindingSource
+{
+    RoslynConfirmed,
+    GuidelineSupported,
+    NeedsHumanReview,
+}
