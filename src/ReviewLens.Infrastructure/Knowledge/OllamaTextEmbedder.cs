@@ -10,6 +10,8 @@ public sealed class OllamaTextEmbedder(IEmbeddingGenerator<string, Embedding<flo
 {
     public int Dimensions => options.EmbeddingDimensions;
 
+    public string ModelName => options.EmbeddingModel;
+
     public async Task<IReadOnlyList<ReadOnlyMemory<float>>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken)
     {
         if (texts.Count == 0)

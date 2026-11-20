@@ -1,0 +1,103 @@
+using ReviewLens.Application.Knowledge;
+using ReviewLens.Application.Knowledge.ImportDocument;
+using ReviewLens.Domain.Knowledge;
+using ReviewLens.Infrastructure.Knowledge;
+
+namespace ReviewLens.UnitTests.Knowledge;
+
+public sealed class ImportDocumentHandlerTests
+{
+    private const string Url = "https://learn.microsoft.com/dotnet/csharp/async";
+    private const string Markdown = "# Async\n\n## Avoid async void\n\nUse async Task.\n\n## Naming\n\nUse PascalCase.";
+
+    [Fact]
+    public async Task Reimport_SamePathWithNewRevisionAndContent_ReplacesDocument()
+    {
+        var store = new InMemoryKnowledgeStore();
+        var handler = new ImportDocumentHandler(store, new MarkdownHeadingChunker(), TimeProvider.System);
+
+        var first = await handler.HandleAsync(Command(revision: "a", content: Markdown), CancellationToken.None);
+        var second = await handler.HandleAsync(Command(revision: "b", content: Markdown + "\n\nMore."), CancellationToken.None);
+
+        Assert.Equal(ImportOutcome.Imported, first.Outcome);
+        Assert.Equal(ImportOutcome.Updated, second.Outcome);
+        var stored = await store.FindBySourceKeyAsync("docs/async.md", CancellationToken.None);
+        Assert.Equal(second.DocumentId, stored!.Id.Value);
+        Assert.Equal("b", stored.SourceRevision);
+    }
+
+    [Fact]
+    public async Task Reimport_SameContentWithNewRevision_IsUnchanged()
+    {
+        var store = new InMemoryKnowledgeStore();
+        var handler = new ImportDocumentHandler(store, new MarkdownHeadingChunker(), TimeProvider.System);
+
+        var first = await handler.HandleAsync(Command(revision: "a", content: Markdown), CancellationToken.None);
+        var second = await handler.HandleAsync(Command(revision: "b", content: Markdown), CancellationToken.None);
+
+        Assert.Equal(ImportOutcome.Unchanged, second.Outcome);
+        Assert.Equal(first.DocumentId, second.DocumentId);
+    }
+
+    [Fact]
+    public async Task Import_WithEmbedder_PassesOneVectorPerChunk_WithTitleAndHeading()
+    {
+        var repository = new RecordingRepository();
+        var embedder = new RecordingEmbedder();
+        var handler = new ImportDocumentHandler(repository, new MarkdownHeadingChunker(), TimeProvider.System, embedder);
+
+        var result = await handler.HandleAsync(Command(revision: "a", content: Markdown), CancellationToken.None);
+
+        Assert.Equal(2, result.ChunkCount);
+        Assert.Equal("recording-model", repository.Embeddings!.Model);
+        Assert.Equal(2, repository.Embeddings.Vectors.Count);
+        Assert.StartsWith("Async - Avoid async void\n\n", embedder.Texts[0]);
+    }
+
+    [Fact]
+    public async Task Import_WithoutEmbedder_SavesWithoutVectors()
+    {
+        var repository = new RecordingRepository();
+        var handler = new ImportDocumentHandler(repository, new MarkdownHeadingChunker(), TimeProvider.System);
+
+        await handler.HandleAsync(Command(revision: "a", content: Markdown), CancellationToken.None);
+
+        Assert.True(repository.Saved);
+        Assert.Null(repository.Embeddings);
+    }
+
+    private static ImportDocumentCommand Command(string revision, string content) =>
+        new("Async", Url, content, "docs/async.md", revision, null, null, null);
+
+    private sealed class RecordingRepository : IKnowledgeRepository
+    {
+        public bool Saved { get; private set; }
+
+        public ChunkEmbeddings? Embeddings { get; private set; }
+
+        public Task<KnowledgeDocument?> FindBySourceKeyAsync(string sourceKey, CancellationToken cancellationToken) =>
+            Task.FromResult<KnowledgeDocument?>(null);
+
+        public Task SaveAsync(KnowledgeDocument document, KnowledgeDocument? replaces, ChunkEmbeddings? embeddings, CancellationToken cancellationToken)
+        {
+            Saved = true;
+            Embeddings = embeddings;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class RecordingEmbedder : ITextEmbedder
+    {
+        public List<string> Texts { get; } = [];
+
+        public int Dimensions => 3;
+
+        public string ModelName => "recording-model";
+
+        public Task<IReadOnlyList<ReadOnlyMemory<float>>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken)
+        {
+            Texts.AddRange(texts);
+            return Task.FromResult<IReadOnlyList<ReadOnlyMemory<float>>>(texts.Select(_ => new ReadOnlyMemory<float>([1f, 0f, 0f])).ToList());
+        }
+    }
+}

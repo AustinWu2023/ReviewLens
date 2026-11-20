@@ -24,6 +24,7 @@ Content-Type: application/json
 {
   "title": "Naming Guidelines",
   "sourceUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/naming-guidelines",
+  "sourcePath": "docs/standard/design-guidelines/naming-guidelines.md",
   "sourceRevision": "main",
   "category": "Naming",
   "content": "# Naming Guidelines\n\n## Capitalization conventions\n\nUse PascalCase for type names, including class names.\n\n## General naming conventions\n\nChoose easily readable identifier names."

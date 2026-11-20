@@ -1,0 +1,110 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Pgvector;
+using ReviewLens.IntegrationTests.TestSupport;
+
+namespace ReviewLens.IntegrationTests.Knowledge;
+
+[Collection(PostgresCollection.Name)]
+public sealed class KnowledgePersistenceTests(PostgresDatabaseFixture database) : IAsyncLifetime
+{
+    private const string SourcePath = "docs/csharp/asynchronous-programming/async-scenarios.md";
+
+    private const string Markdown = """
+        # Asynchronous programming
+
+        ## Avoid async void
+
+        Async void methods should only be used for event handlers because exceptions cannot be caught by the caller.
+
+        ## Naming conventions
+
+        Use PascalCase for public members and camelCase for method parameters.
+        """;
+
+    public Task InitializeAsync() => PostgresFactAttribute.Available ? database.ResetAsync() : Task.CompletedTask;
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    [PostgresFact]
+    public async Task Import_StoresChunksWithEmbeddings()
+    {
+        await using var factory = new PostgresApiFactory();
+        var result = await ImportAsync(factory.CreateClient(), "rev-1", Markdown);
+
+        Assert.Equal("Imported", result.GetProperty("outcome").GetString());
+
+        await using var db = PostgresDatabaseFixture.CreateDbContext();
+        var chunks = await db.KnowledgeChunks
+            .Select(c => new
+            {
+                c.Heading,
+                Embedding = EF.Property<Vector?>(c, "Embedding"),
+                Model = EF.Property<string?>(c, "EmbeddingModel"),
+            })
+            .ToListAsync();
+
+        Assert.Equal(result.GetProperty("chunkCount").GetInt32(), chunks.Count);
+        Assert.All(chunks, c =>
+        {
+            Assert.Equal(1024, c.Embedding!.ToArray().Length);
+            Assert.Equal(FakeTextEmbedder.Model, c.Model);
+        });
+    }
+
+    [PostgresFact]
+    public async Task Reimport_SamePathWithNewRevision_ReplacesOldDocument()
+    {
+        await using var factory = new PostgresApiFactory();
+        var client = factory.CreateClient();
+
+        var first = await ImportAsync(client, "rev-1", Markdown);
+        var updated = await ImportAsync(client, "rev-2", Markdown + "\n\nUpdated paragraph.");
+        var again = await ImportAsync(client, "rev-2", Markdown + "\n\nUpdated paragraph.");
+
+        Assert.Equal("Imported", first.GetProperty("outcome").GetString());
+        Assert.Equal("Updated", updated.GetProperty("outcome").GetString());
+        Assert.Equal("Unchanged", again.GetProperty("outcome").GetString());
+
+        await using var db = PostgresDatabaseFixture.CreateDbContext();
+        var documents = await db.KnowledgeDocuments.Include(d => d.Chunks).ToListAsync();
+        var document = Assert.Single(documents);
+        Assert.Equal("rev-2", document.SourceRevision);
+        Assert.Equal(updated.GetProperty("documentId").GetGuid(), document.Id.Value);
+        Assert.Equal(await db.KnowledgeChunks.CountAsync(), document.Chunks.Count); // 舊版的切塊也一起刪除
+    }
+
+    [PostgresFact]
+    public async Task Search_UsesPgVector_AndRanksMostRelevantChunkFirst()
+    {
+        await using var factory = new PostgresApiFactory();
+        var client = factory.CreateClient();
+        await ImportAsync(client, "rev-1", Markdown);
+
+        var response = await client.GetAsync("/api/knowledge/search?query=async%20void%20event%20handlers%20exceptions&topK=5");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("PgVector", json.GetProperty("retrievalMode").GetString());
+        var results = json.GetProperty("results").EnumerateArray().ToList();
+        Assert.Equal(2, results.Count);
+        Assert.Equal("Avoid async void", results[0].GetProperty("heading").GetString());
+        Assert.True(results[0].GetProperty("score").GetDouble() > results[1].GetProperty("score").GetDouble());
+    }
+
+    private static async Task<JsonElement> ImportAsync(HttpClient client, string revision, string content)
+    {
+        var response = await client.PostAsJsonAsync("/api/knowledge/import", new
+        {
+            title = "Asynchronous programming",
+            sourceUrl = "https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios",
+            content,
+            sourcePath = SourcePath,
+            sourceRevision = revision,
+        });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+}

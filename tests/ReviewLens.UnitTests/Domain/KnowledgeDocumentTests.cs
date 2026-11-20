@@ -33,6 +33,28 @@ public sealed class KnowledgeDocumentTests
         Assert.Throws<DomainException>(() => NewDocument(url));
 
     [Fact]
+    public void SourceKey_UsesSourcePath_WhenProvided_AndIgnoresRevision()
+    {
+        var v1 = KnowledgeDocument.Create("A", "https://learn.microsoft.com/a", ContentHash.Compute("1"), DateTimeOffset.UnixEpoch, " docs/a.md ", "rev-1");
+        var v2 = KnowledgeDocument.Create("A", "https://learn.microsoft.com/a-renamed", ContentHash.Compute("2"), DateTimeOffset.UnixEpoch, "docs/a.md", "rev-2");
+
+        Assert.Equal("docs/a.md", v1.SourcePath);
+        Assert.Equal(v1.SourceKey, v2.SourceKey);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void SourceKey_FallsBackToSourceUrl_WithoutSourcePath(string? sourcePath)
+    {
+        var document = KnowledgeDocument.Create("A", "https://learn.microsoft.com/a", ContentHash.Compute("1"), DateTimeOffset.UnixEpoch, sourcePath);
+
+        Assert.Null(document.SourcePath);
+        Assert.Equal("https://learn.microsoft.com/a", document.SourceKey);
+    }
+
+    [Fact]
     public void KnowledgeChunk_CannotBeCreatedOutsideTheAggregate()
     {
         var constructors = typeof(KnowledgeChunk).GetConstructors();

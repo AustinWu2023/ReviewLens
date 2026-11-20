@@ -6,8 +6,8 @@ using ReviewLens.Domain.Knowledge;
 namespace ReviewLens.Infrastructure.Knowledge;
 
 /// <summary>
-/// 暫時性的知識庫：以記憶體保存文件，用關鍵字比對做檢索（英文以單字、中日韓文字以雙字切詞）。
-/// 之後由 bge-m3 Embedding + pgvector 的實作取代。
+/// 記憶體版本的知識庫：以記憶體保存文件，用關鍵字比對做檢索（英文以單字、中日韓文字以雙字切詞）。
+/// 沒有同時設定 PostgreSQL 與 Ollama 時使用（例如測試環境）；兩者都設定時改用 pgvector。
 /// </summary>
 public sealed class InMemoryKnowledgeStore : IKnowledgeRepository, IKnowledgeRetriever
 {
@@ -16,23 +16,17 @@ public sealed class InMemoryKnowledgeStore : IKnowledgeRepository, IKnowledgeRet
 
     public string Mode => "InMemoryKeyword";
 
-    public Task<KnowledgeDocument?> FindBySourceAsync(string sourceUrl, string? sourceRevision, CancellationToken cancellationToken)
+    public Task<KnowledgeDocument?> FindBySourceKeyAsync(string sourceKey, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
-            if (!Uri.TryCreate(sourceUrl, UriKind.Absolute, out var uri))
-            {
-                return Task.FromResult<KnowledgeDocument?>(null);
-            }
-
-            var match = _documents.Values.FirstOrDefault(d =>
-                d.SourceUrl == uri &&
-                string.Equals(d.SourceRevision, sourceRevision, StringComparison.Ordinal));
+            var match = _documents.Values.FirstOrDefault(d => string.Equals(d.SourceKey, sourceKey, StringComparison.Ordinal));
             return Task.FromResult(match);
         }
     }
 
-    public Task SaveAsync(KnowledgeDocument document, KnowledgeDocument? replaces, CancellationToken cancellationToken)
+    /// <remarks>記憶體版本只做關鍵字比對，不保存向量。</remarks>
+    public Task SaveAsync(KnowledgeDocument document, KnowledgeDocument? replaces, ChunkEmbeddings? embeddings, CancellationToken cancellationToken)
     {
         lock (_gate)
         {

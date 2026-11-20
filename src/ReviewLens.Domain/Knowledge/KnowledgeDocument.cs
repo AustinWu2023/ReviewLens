@@ -10,6 +10,7 @@ public sealed class KnowledgeDocument : Entity<KnowledgeDocumentId>
     private KnowledgeDocument(KnowledgeDocumentId id, string title, Uri sourceUrl, ContentHash contentHash, DateTimeOffset importedAt)
         : base(id)
     {
+        SourceKey = sourceUrl.AbsoluteUri;
         Title = title;
         SourceUrl = sourceUrl;
         ContentHash = contentHash;
@@ -21,6 +22,12 @@ public sealed class KnowledgeDocument : Entity<KnowledgeDocumentId>
     public Uri SourceUrl { get; }
 
     public string? SourcePath { get; private init; }
+
+    /// <summary>
+    /// 判斷「是否為同一份文件」的鍵：有 Repository 路徑時用路徑，否則用來源 URL。
+    /// 版本（<see cref="SourceRevision"/>）不在鍵內，同一路徑的新版本會取代舊版。
+    /// </summary>
+    public string SourceKey { get; private init; }
 
     /// <summary>Git commit 或版本識別。</summary>
     public string? SourceRevision { get; private init; }
@@ -57,9 +64,12 @@ public sealed class KnowledgeDocument : Entity<KnowledgeDocumentId>
             throw new DomainException("來源必須是完整的 http(s) URL。");
         }
 
+        sourcePath = string.IsNullOrWhiteSpace(sourcePath) ? null : sourcePath.Trim();
+
         return new KnowledgeDocument(KnowledgeDocumentId.New(), title, uri, contentHash, importedAt)
         {
             SourcePath = sourcePath,
+            SourceKey = sourcePath ?? uri.AbsoluteUri,
             SourceRevision = sourceRevision,
             Category = category,
             RuleId = ruleId,

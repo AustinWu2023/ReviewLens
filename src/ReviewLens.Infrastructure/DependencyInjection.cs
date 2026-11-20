@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,63 +13,74 @@ using ReviewLens.Infrastructure.Reviews;
 
 namespace ReviewLens.Infrastructure;
 
+/// <summary>
+/// 依設定決定儲存方式：
+/// <list type="bullet">
+/// <item>Reviews：有 PostgreSQL 連線字串時存進資料庫，否則存在記憶體。</item>
+/// <item>Knowledge：PostgreSQL 與 Ollama 都有設定時使用 pgvector 語意檢索，否則使用記憶體 + 關鍵字比對。</item>
+/// </list>
+/// </summary>
 public static class DependencyInjection
 {
     public const string ConnectionStringName = "ReviewLens";
+    public const string MigrateOnStartupKey = "Database:MigrateOnStartup";
     public const string PostgresHealthCheckName = "PostgreSQL";
     public const string OllamaHealthCheckName = "Ollama";
 
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration) =>
-        services
-            .AddReviews()
-            .AddKnowledge()
-            .AddDatabase(configuration)
-            .AddOllama(configuration);
-
-    private static IServiceCollection AddReviews(this IServiceCollection services)
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        // 暫時使用記憶體儲存；接上 PostgreSQL 後替換這裡的註冊即可。
-        services.AddSingleton<IReviewRepository, InMemoryReviewRepository>();
-        return services;
-    }
-
-    private static IServiceCollection AddKnowledge(this IServiceCollection services)
-    {
+        services.AddHealthChecks();
         services.AddSingleton<IDocumentChunker, MarkdownHeadingChunker>();
 
-        // 暫時使用記憶體儲存與關鍵字檢索；接上 bge-m3 + pgvector 後替換這裡的註冊即可。
-        services.AddSingleton<InMemoryKnowledgeStore>();
-        services.AddSingleton<IKnowledgeRepository>(sp => sp.GetRequiredService<InMemoryKnowledgeStore>());
-        services.AddSingleton<IKnowledgeRetriever>(sp => sp.GetRequiredService<InMemoryKnowledgeStore>());
-        return services;
-    }
-
-    private static IServiceCollection AddDatabase(this IServiceCollection services, IConfiguration configuration)
-    {
-        var healthChecks = services.AddHealthChecks();
-
-        // 沒有設定連線字串時不註冊，/health 會顯示 NotConfigured。
         var connectionString = configuration.GetConnectionString(ConnectionStringName);
-        if (!string.IsNullOrWhiteSpace(connectionString))
+        var hasDatabase = !string.IsNullOrWhiteSpace(connectionString);
+        var ollamaOptions = configuration.GetSection(OllamaOptions.SectionName).Get<OllamaOptions>();
+        var hasOllama = !string.IsNullOrWhiteSpace(ollamaOptions?.BaseUrl);
+
+        if (hasDatabase)
         {
-            services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
-            healthChecks.AddCheck<PostgresHealthCheck>(PostgresHealthCheckName, timeout: TimeSpan.FromSeconds(5));
+            services.AddDatabase(connectionString!);
         }
 
+        if (hasOllama)
+        {
+            services.AddOllama(ollamaOptions!);
+        }
+
+        services.AddReviews(hasDatabase);
+        services.AddKnowledge(hasDatabase && hasOllama, ollamaOptions);
         return services;
     }
 
-    private static IServiceCollection AddOllama(this IServiceCollection services, IConfiguration configuration)
+    /// <summary>設定 <c>Database:MigrateOnStartup=true</c> 時，啟動前套用尚未執行的 Migration。</summary>
+    public static async Task MigrateDatabaseAsync(this IServiceProvider services, IConfiguration configuration, CancellationToken cancellationToken = default)
     {
-        var healthChecks = services.AddHealthChecks();
-
-        // 沒有設定 Ollama:BaseUrl 時不註冊，/health 會顯示 NotConfigured。
-        var options = configuration.GetSection(OllamaOptions.SectionName).Get<OllamaOptions>();
-        if (string.IsNullOrWhiteSpace(options?.BaseUrl))
+        if (!configuration.GetValue<bool>(MigrateOnStartupKey) ||
+            string.IsNullOrWhiteSpace(configuration.GetConnectionString(ConnectionStringName)))
         {
-            return services;
+            return;
         }
 
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ReviewLensDbContext>();
+        await db.Database.MigrateAsync(cancellationToken);
+
+        // 新建立的 vector 型別需要重新載入，同一個連線池才認得。
+        var dataSource = scope.ServiceProvider.GetRequiredService<NpgsqlDataSource>();
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await connection.ReloadTypesAsync(cancellationToken);
+    }
+
+    private static void AddDatabase(this IServiceCollection services, string connectionString)
+    {
+        services.AddSingleton(_ => ReviewLensDbContextOptions.CreateDataSource(connectionString));
+        services.AddDbContext<ReviewLensDbContext>((sp, options) =>
+            ReviewLensDbContextOptions.Configure(options, sp.GetRequiredService<NpgsqlDataSource>()));
+        services.AddHealthChecks().AddCheck<PostgresHealthCheck>(PostgresHealthCheckName, timeout: TimeSpan.FromSeconds(5));
+    }
+
+    private static void AddOllama(this IServiceCollection services, OllamaOptions options)
+    {
         if (!Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var baseUri))
         {
             throw new InvalidOperationException($"Ollama:BaseUrl 不是有效的網址：{options.BaseUrl}");
@@ -83,8 +95,39 @@ public static class DependencyInjection
         services.AddSingleton<IOllamaApiClient>(sp => sp.GetRequiredService<OllamaApiClient>());
         services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(sp => sp.GetRequiredService<OllamaApiClient>());
         services.AddSingleton<ITextEmbedder, OllamaTextEmbedder>();
+        services.AddHealthChecks().AddCheck<OllamaHealthCheck>(OllamaHealthCheckName, timeout: TimeSpan.FromSeconds(5));
+    }
 
-        healthChecks.AddCheck<OllamaHealthCheck>(OllamaHealthCheckName, timeout: TimeSpan.FromSeconds(5));
-        return services;
+    private static void AddReviews(this IServiceCollection services, bool useDatabase)
+    {
+        if (useDatabase)
+        {
+            services.AddScoped<IReviewRepository, PostgresReviewRepository>();
+        }
+        else
+        {
+            services.AddSingleton<IReviewRepository, InMemoryReviewRepository>();
+        }
+    }
+
+    private static void AddKnowledge(this IServiceCollection services, bool useVectorStore, OllamaOptions? ollamaOptions)
+    {
+        if (useVectorStore)
+        {
+            // 資料表的向量欄位維度固定，模型輸出不同維度時要先改 Migration。
+            if (ollamaOptions!.EmbeddingDimensions != KnowledgeChunkConfiguration.EmbeddingDimensions)
+            {
+                throw new InvalidOperationException(
+                    $"Ollama:EmbeddingDimensions（{ollamaOptions.EmbeddingDimensions}）與資料表的 vector({KnowledgeChunkConfiguration.EmbeddingDimensions}) 不一致。");
+            }
+
+            services.AddScoped<IKnowledgeRepository, PostgresKnowledgeRepository>();
+            services.AddScoped<IKnowledgeRetriever, PgVectorKnowledgeRetriever>();
+            return;
+        }
+
+        services.AddSingleton<InMemoryKnowledgeStore>();
+        services.AddSingleton<IKnowledgeRepository>(sp => sp.GetRequiredService<InMemoryKnowledgeStore>());
+        services.AddSingleton<IKnowledgeRetriever>(sp => sp.GetRequiredService<InMemoryKnowledgeStore>());
     }
 }
