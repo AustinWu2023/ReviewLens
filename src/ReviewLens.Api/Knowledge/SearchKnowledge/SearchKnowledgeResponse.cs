@@ -2,7 +2,7 @@ namespace ReviewLens.Api.Knowledge.SearchKnowledge;
 
 /// <summary>知識庫查詢結果。</summary>
 /// <param name="Query">原始查詢。</param>
-/// <param name="RetrievalMode">檢索模式。目前為 InMemoryKeyword（關鍵字比對），接上 pgvector 後改為向量檢索。</param>
+/// <param name="RetrievalMode">檢索模式：PgVector（語意檢索）或 InMemoryKeyword（關鍵字比對）。</param>
 /// <param name="Results">依分數排序的片段。</param>
 public sealed record SearchKnowledgeResponse(string Query, string RetrievalMode, IReadOnlyList<KnowledgeSearchResult> Results);
 

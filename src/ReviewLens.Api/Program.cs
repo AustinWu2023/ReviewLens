@@ -22,7 +22,7 @@ builder.Services
         {
             settings.Title = "ReviewLens API";
             settings.Version = "v1";
-            settings.Description = "以 Microsoft 官方 .NET 文件為知識來源的 AI Code Review API。目前功能資料存在記憶體中；PostgreSQL 與 Ollama 目前只接上健康檢查，尚未接上 Roslyn。";
+            settings.Description = "以 Microsoft 官方 .NET 文件為知識來源的 AI Code Review API。設定 PostgreSQL 時 Review 與知識庫存進資料庫，知識庫以 bge-m3 + pgvector 做語意檢索（需要 Ollama）；未設定時存在記憶體。尚未接上 Roslyn 與 LLM 產生 Review。";
         };
     });
 
@@ -38,7 +38,10 @@ app.UseFastEndpoints(config =>
 
 app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 
-app.Run();
+// Development 與 CI Smoke Test 設定 Database:MigrateOnStartup=true，啟動時自動建立 / 更新資料表。
+await app.Services.MigrateDatabaseAsync(app.Configuration);
+
+await app.RunAsync();
 
 /// <summary>供整合測試的 WebApplicationFactory 使用。</summary>
 public partial class Program;

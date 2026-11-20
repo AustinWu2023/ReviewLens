@@ -13,7 +13,7 @@ public sealed class GetReviewEndpoint(GetReviewHandler handler) : Endpoint<GetRe
         Summary(s =>
         {
             s.Summary = "取得 Code Review 結果";
-            s.Description = "目前資料存在記憶體中，API 重啟後會清空。";
+            s.Description = "設定 PostgreSQL 時從資料庫讀取；未設定時存在記憶體，API 重啟後會清空。";
             s.Responses[200] = "Review 結果";
             s.Responses[404] = "找不到該 Review";
         });

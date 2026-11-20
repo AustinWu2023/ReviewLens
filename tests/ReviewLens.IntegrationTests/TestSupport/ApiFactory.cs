@@ -1,5 +1,9 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using ReviewLens.Application.Knowledge;
 
 namespace ReviewLens.IntegrationTests.TestSupport;
 
@@ -53,5 +57,28 @@ public sealed class LocalOllamaApiFactory(string? chatModel = null) : ApiFactory
         }
 
         return settings;
+    }
+}
+
+/// <summary>
+/// 連線 reviewlens_test 資料庫（由 <see cref="PostgresDatabaseFixture"/> 建立）。
+/// 以 <see cref="FakeTextEmbedder"/> 取代 Ollama，所以知識庫會使用 pgvector，但不需要啟動 Ollama。
+/// </summary>
+public sealed class PostgresApiFactory() : ApiFactory(new Dictionary<string, string>
+{
+    ["ConnectionStrings:ReviewLens"] = PostgresFactAttribute.ConnectionString,
+
+    // 需要設定 Ollama 才會啟用 pgvector；實際的 ITextEmbedder 會在下面換成假的。
+    ["Ollama:BaseUrl"] = "http://127.0.0.1:1",
+})
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ITextEmbedder>();
+            services.AddSingleton<ITextEmbedder, FakeTextEmbedder>();
+        });
     }
 }

@@ -10,7 +10,7 @@
 以 Microsoft 官方 .NET 文件為知識來源，結合 Roslyn 靜態分析與本機 LLM（Ollama）的 **C# AI Code Review 系統**。所有元件都可以在本機執行，程式碼不需要送到外部服務。
 
 > **開發狀態：Phase 1（環境與骨架）大部分完成。**
-> API、Swagger、PostgreSQL + pgvector、Ollama（健康檢查與 Embedding）、CI 都已就緒；應用程式資料目前暫存在記憶體，Roslyn 與 LLM 產生 Review 尚未接上，所以 Code Review 目前**不會產生任何審查結果**（依設計，不預填假資料）。詳見 [Roadmap](#roadmap)。
+> API、Swagger、PostgreSQL + pgvector（EF Core 儲存、bge-m3 語意檢索）、Ollama、CI 都已就緒；Roslyn 與 LLM 產生 Review 尚未接上，所以 Code Review 目前**不會產生任何審查結果**（依設計，不預填假資料）。詳見 [Roadmap](#roadmap)。
 
 ---
 
@@ -47,9 +47,9 @@
 | Framework | .NET 10 / C# 14 | ✅ |
 | API | ASP.NET Core + [FastEndpoints](https://fast-endpoints.com/) 9 | ✅ |
 | API 文件 | FastEndpoints Swagger（NSwag） | ✅ |
-| 資料庫 | PostgreSQL 17 + [pgvector](https://github.com/pgvector/pgvector) | ✅ 已啟動，尚未建立資料表 |
-| 資料存取 | EF Core 10 + Npgsql | ⏳ Phase 2 |
-| Embedding | Ollama `bge-m3`（1024 維）+ Microsoft.Extensions.AI / OllamaSharp | ✅ 已接上，尚未用於檢索 |
+| 資料庫 | PostgreSQL 17 + [pgvector](https://github.com/pgvector/pgvector)（HNSW 索引、cosine 距離） | ✅ |
+| 資料存取 | EF Core 10 + Npgsql + Pgvector.EntityFrameworkCore（Migration） | ✅ |
+| Embedding | Ollama `bge-m3`（1024 維）+ Microsoft.Extensions.AI / OllamaSharp | ✅ |
 | 生成模型 | Ollama `qwen2.5:3b` | ⏳ Phase 4 |
 | 靜態分析 | Roslyn（Microsoft.CodeAnalysis.CSharp） | ⏳ Phase 4 |
 | 測試 | xUnit、WebApplicationFactory | ✅ |
@@ -68,7 +68,7 @@ flowchart TB
     API[ReviewLens.Api<br/>FastEndpoints、Request/Response、驗證]
     APP[ReviewLens.Application<br/>Use Case Handler、結果 DTO、介面]
     DOM[ReviewLens.Domain<br/>Aggregate、Entity、Value Object]
-    INF[ReviewLens.Infrastructure<br/>儲存、Markdown 切塊、PostgreSQL、Ollama]
+    INF[ReviewLens.Infrastructure<br/>EF Core + pgvector、Markdown 切塊、Ollama]
     API --> APP
     APP --> DOM
     INF --> APP
@@ -109,6 +109,7 @@ docker compose ps        # 狀態應為 healthy
 
 - 只允許本機（`127.0.0.1:5432`）連線，不對外開放。
 - 資料庫第一次初始化時會自動執行 `CREATE EXTENSION vector`。
+- 資料表由 EF Core Migration 建立；Development 環境設定了 `Database:MigrateOnStartup=true`，啟動 API 時會自動套用，不需要手動執行。
 - 預設密碼僅供本機開發；要修改時，把 [`.env.example`](.env.example) 複製為 `.env` 再編輯（`.env` 不會進版控），並同步修改 `src/ReviewLens.Api/appsettings.Development.json` 的連線字串。
 
 ### 3. 啟動 Ollama（選用）
@@ -147,6 +148,29 @@ PostgreSQL 與 Ollama 都正常時回傳 `"status": "Healthy"`：
 
 > 不啟動 PostgreSQL 或 Ollama 也可以使用其他 API，只是 `/health` 會回報該服務 Unhealthy。
 
+依設定決定資料存在哪裡：
+
+| 設定 | Code Review | 知識庫 | `retrievalMode` |
+| --- | --- | --- | --- |
+| PostgreSQL + Ollama（Development 預設） | PostgreSQL | PostgreSQL + pgvector，以 bge-m3 做語意檢索 | `PgVector` |
+| 只有 PostgreSQL | PostgreSQL | 記憶體，關鍵字比對 | `InMemoryKeyword` |
+| 都沒有（例如測試環境） | 記憶體 | 記憶體，關鍵字比對 | `InMemoryKeyword` |
+
+> 記憶體中的資料在 API 重啟後會清空。
+
+### 資料庫 Migration
+
+修改 EF Core 對應設定後，用專案內建的 dotnet-ef 工具（版本記錄在 [`dotnet-tools.json`](dotnet-tools.json)）新增 Migration：
+
+```bash
+dotnet tool restore
+dotnet ef migrations add <名稱> \
+  --project src/ReviewLens.Infrastructure \
+  --output-dir Database/Migrations
+```
+
+不需要啟動 API；連線字串預設使用 `docker-compose.yml` 的本機設定，可用環境變數 `ConnectionStrings__ReviewLens` 覆寫。CI 會檢查 Migration 是否與目前的對應設定一致，忘記新增 Migration 時會失敗。
+
 ### 停止
 
 ```bash
@@ -159,12 +183,12 @@ docker compose down -v   # 刪除容器與資料
 | Method | Route | 說明 | 目前狀態 |
 | --- | --- | --- | --- |
 | `POST` | `/api/reviews` | 提交 C# 原始碼，建立 Code Review（回傳 201 與 Location） | 尚不產生審查結果 |
-| `GET` | `/api/reviews/{id}` | 取得 Code Review，找不到回 404 | 資料存在記憶體 |
-| `POST` | `/api/knowledge/import` | 匯入 Markdown 文件到知識庫 | 資料存在記憶體 |
-| `GET` | `/api/knowledge/search` | 查詢知識庫 Top-K 片段與來源 | 暫用關鍵字比對 |
+| `GET` | `/api/reviews/{id}` | 取得 Code Review，找不到回 404 | ✅ |
+| `POST` | `/api/knowledge/import` | 匯入 Markdown 文件到知識庫（切塊並產生向量） | ✅ |
+| `GET` | `/api/knowledge/search` | 查詢知識庫 Top-K 片段與來源 | ✅ 語意檢索（尚未結合關鍵字） |
 | `GET` | `/health` | 回報 PostgreSQL（含 pgvector）與 Ollama（含模型）狀態 | ✅ |
 
-> 目前資料存在記憶體，**API 重啟後會清空**。
+> 資料存在哪裡依設定而定，見[啟動 API](#4-啟動-api)。
 
 ### 建立 Code Review
 
@@ -213,6 +237,7 @@ curl -X POST http://localhost:5080/api/knowledge/import \
   -d '{
     "title": "Naming Guidelines",
     "sourceUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/naming-guidelines",
+    "sourcePath": "docs/standard/design-guidelines/naming-guidelines.md",
     "sourceRevision": "main",
     "category": "Naming",
     "content": "# Naming Guidelines\n\n## Capitalization conventions\n\nUse PascalCase for type names, including class names."
@@ -221,8 +246,11 @@ curl -X POST http://localhost:5080/api/knowledge/import \
 curl "http://localhost:5080/api/knowledge/search?query=class%20name%20PascalCase&topK=5"
 ```
 
-- 匯入時依 H2/H3 標題切塊；同一份文件內容沒變時回傳 `"outcome": "Unchanged"`，不會重複累積。
-- 查詢結果包含片段內容、章節、來源網址與分數；`retrievalMode` 目前為 `InMemoryKeyword`，接上 pgvector 後改為向量檢索。
+- 匯入時依 H2/H3 標題切塊，並用 bge-m3 為每個片段產生向量。
+- 以 `sourcePath` 判斷是否為同一份文件（沒有提供時改用 `sourceUrl`），`sourceRevision` 只是版本資訊：
+  - 內容沒變：回傳 `"outcome": "Unchanged"`，不會重複累積。
+  - 內容有變（例如新的 commit）：取代舊版並回傳 `"outcome": "Updated"`，舊版的片段會一起刪除。
+- 查詢結果包含片段內容、章節、來源網址與分數；`retrievalMode` 為 `PgVector` 時，`score` 是 cosine 相似度（越接近 1 越相似）。
 
 更多範例可以直接在 Rider / VS Code 執行 [`src/ReviewLens.Api/ReviewLens.Api.http`](src/ReviewLens.Api/ReviewLens.Api.http)。
 
@@ -242,9 +270,9 @@ flowchart TB
 
     subgraph INF["ReviewLens.Infrastructure"]
         direction LR
-        D1["Reviews<br/>InMemoryReviewRepository"]
-        D2["Knowledge<br/>InMemoryKnowledgeStore<br/>MarkdownHeadingChunker<br/>OllamaTextEmbedder"]
-        D3["Database<br/>PostgresHealthCheck"]
+        D1["Reviews<br/>PostgresReviewRepository<br/>InMemoryReviewRepository"]
+        D2["Knowledge<br/>PostgresKnowledgeRepository<br/>PgVectorKnowledgeRetriever<br/>MarkdownHeadingChunker<br/>OllamaTextEmbedder"]
+        D3["Database<br/>ReviewLensDbContext · Migrations<br/>PostgresHealthCheck"]
         D4["Ollama<br/>OllamaHealthCheck"]
         D1 ~~~ D2 ~~~ D3 ~~~ D4
     end
@@ -293,6 +321,7 @@ flowchart TB
 | [`Directory.Packages.props`](Directory.Packages.props) | 集中管理 NuGet 套件版本 |
 | [`global.json`](global.json) | 鎖定 .NET SDK 版本 |
 | [`nuget.config`](nuget.config) | 只使用 nuget.org |
+| [`dotnet-tools.json`](dotnet-tools.json) | 專案使用的 .NET 工具（dotnet-ef），執行 `dotnet tool restore` 安裝 |
 | [`.env.example`](.env.example) | 環境變數範本（複製為 `.env` 使用） |
 
 ## 測試
@@ -301,14 +330,19 @@ flowchart TB
 dotnet test
 ```
 
-目前共 86 個測試，不需要啟動資料庫：
+目前共 99 個測試：
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 48 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查 |
-| `ReviewLens.IntegrationTests` | 38 | 所有 API、驗證錯誤、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、bge-m3 Embedding |
+| `ReviewLens.UnitTests` | 56 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重 |
+| `ReviewLens.IntegrationTests` | 43 | 所有 API、驗證錯誤、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存與 pgvector 檢索、bge-m3 Embedding |
 
-其中 4 個測試會呼叫本機 Ollama（標記為 `[OllamaFact]`），偵測不到 Ollama 時會自動略過，所以 CI 上會顯示為「略過」。要指定其他位址時，設定環境變數 `REVIEWLENS_TEST_OLLAMA_URL`。
+有些測試需要外部服務，偵測不到時會自動略過：
+
+| 標記 | 數量 | 需要 | 說明 |
+| --- | --- | --- | --- |
+| `[PostgresFact]` | 5 | `docker compose up -d` | 使用獨立的 `reviewlens_test` 資料庫，每次執行都會重建；以假的向量產生器取代 Ollama。CI 會啟動 PostgreSQL 並設定 `REVIEWLENS_TEST_POSTGRES`，此時連不上會直接失敗，不會略過 |
+| `[OllamaFact]` | 4 | 本機 Ollama | 實際呼叫 bge-m3；CI 上沒有 Ollama，會顯示為「略過」。可用 `REVIEWLENS_TEST_OLLAMA_URL` 指定其他位址 |
 
 ### Smoke Test
 
@@ -339,7 +373,7 @@ flowchart LR
   | 只修改 `*.md` 或 `docs/` | 不執行 | 不執行 |
   | 在 Actions 頁面手動執行 | ✅ | ✅ |
 
-  Smoke Test 會用 `docker-compose.yml` 啟動 PostgreSQL + pgvector，以 Release 設定打包並啟動 API，再執行 [`scripts/smoke-test.sh`](scripts/smoke-test.sh) 檢查健康狀態、Swagger 與主要 API。
+  Build & Test 會用 `docker-compose.yml` 啟動 PostgreSQL + pgvector，執行包含資料庫的整合測試。Smoke Test 同樣啟動 PostgreSQL，以 Release 設定打包並啟動 API（啟動時套用 Migration），再執行 [`scripts/smoke-test.sh`](scripts/smoke-test.sh) 檢查健康狀態、Swagger 與主要 API。
 - 新增 NuGet 套件時，版本寫在 [`Directory.Packages.props`](Directory.Packages.props)，`.csproj` 只寫 `PackageReference`。
 - 新增功能領域時，記得把名稱加到 `ArchitectureTests` 的 `AllowedTopLevelNamespaces`。
 
@@ -348,8 +382,8 @@ flowchart LR
 | 階段 | 內容 | 狀態 |
 | --- | --- | --- |
 | Phase 1 | 專案骨架、FastEndpoints、Swagger、PostgreSQL + pgvector、CI、Ollama 安裝 | ✅ 完成 |
-| Phase 2 | 官方文件索引：白名單、Markdown 切塊、Embedding、EF Core Migration、去重 | 🟡 切塊、去重（記憶體）與 Embedding 已完成 |
-| Phase 3 | RAG 檢索：Query Embedding、pgvector Top-K、Metadata 篩選、檢索評估 | 🟡 搜尋 API 雛形 |
+| Phase 2 | 官方文件索引：白名單、Markdown 切塊、Embedding、EF Core Migration、去重 | 🟡 切塊、Embedding、Migration、以路徑去重已完成；待匯入白名單文件 |
+| Phase 3 | RAG 檢索：Query Embedding、pgvector Top-K、Metadata 篩選、檢索評估 | 🟡 pgvector Top-K 已完成；待混合檢索、篩選與評估 |
 | Phase 4 | Roslyn 分析 + Ollama 產生 Review、JSON 驗證、引用檢查 | ⬜ 未開始 |
 | Phase 5 | 測試補強、效能量測、文件與示範資料 | 🟡 進行中 |
 
