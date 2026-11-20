@@ -302,6 +302,16 @@ dotnet test
 | `ReviewLens.UnitTests` | 45 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper |
 | `ReviewLens.IntegrationTests` | 31 | 所有 API、驗證錯誤、健康檢查（含資料庫連不上的情況）、Swagger、架構規則 |
 
+### Smoke Test
+
+確認實際部署的組合（真正的 PostgreSQL + Release 版本的 API）能正常運作。需要 `curl` 與 `jq`：
+
+```bash
+docker compose up -d --wait
+dotnet run --project src/ReviewLens.Api --launch-profile http   # 另開一個終端機
+scripts/smoke-test.sh http://localhost:5080
+```
+
 ## 開發流程
 
 ```mermaid
@@ -312,7 +322,16 @@ flowchart LR
 
 - 預設分支為 `develop`，`main` 保留給正式版本。
 - `develop` 與 `main` 一律透過 Pull Request 合併；本機的 [`.githooks/pre-push`](.githooks/pre-push) 會擋下直接 push（需先執行 `git config core.hooksPath .githooks`）。
-- PR 合併進 `develop` 前，[CI](.github/workflows/ci.yml) 會自動執行 restore、build（Release）與 test。
+- [CI](.github/workflows/ci.yml) 的執行規則：
+
+  | 情況 | Build & 單元 / 整合測試 | Smoke Test |
+  | --- | --- | --- |
+  | PR 合併到 `develop`、push 到 `develop` | ✅ | — |
+  | PR 合併到 `main`、push 到 `main` | ✅ | ✅（測試通過後執行） |
+  | 只修改 `*.md` 或 `docs/` | 不執行 | 不執行 |
+  | 在 Actions 頁面手動執行 | ✅ | ✅ |
+
+  Smoke Test 會用 `docker-compose.yml` 啟動 PostgreSQL + pgvector，以 Release 設定打包並啟動 API，再執行 [`scripts/smoke-test.sh`](scripts/smoke-test.sh) 檢查健康狀態、Swagger 與主要 API。
 - 新增 NuGet 套件時，版本寫在 [`Directory.Packages.props`](Directory.Packages.props)，`.csproj` 只寫 `PackageReference`。
 - 新增功能領域時，記得把名稱加到 `ArchitectureTests` 的 `AllowedTopLevelNamespaces`。
 
