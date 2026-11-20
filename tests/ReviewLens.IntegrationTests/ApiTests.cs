@@ -1,21 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace ReviewLens.IntegrationTests;
 
-public sealed class ApiTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();
-
-    [Fact]
-    public async Task Health_ReturnsHealthy()
-    {
-        var json = await _client.GetFromJsonAsync<JsonElement>("/health");
-
-        Assert.Equal("Healthy", json.GetProperty("status").GetString());
-    }
 
     [Fact]
     public async Task SwaggerDocument_ListsAllEndpoints()

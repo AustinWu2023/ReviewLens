@@ -11,7 +11,7 @@ builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 
 
 builder.Services
     .AddApplication()
-    .AddInfrastructure()
+    .AddInfrastructure(builder.Configuration)
     .AddFastEndpoints()
     .SwaggerDocument(options =>
     {
@@ -21,7 +21,7 @@ builder.Services
         {
             settings.Title = "ReviewLens API";
             settings.Version = "v1";
-            settings.Description = "以 Microsoft 官方 .NET 文件為知識來源的 AI Code Review API。目前資料存在記憶體中，尚未接上 PostgreSQL、Roslyn 與 Ollama。";
+            settings.Description = "以 Microsoft 官方 .NET 文件為知識來源的 AI Code Review API。目前業務資料存在記憶體中；PostgreSQL 僅用於健康檢查，尚未接上 Roslyn 與 Ollama。";
         };
     });
 
