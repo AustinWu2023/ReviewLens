@@ -21,7 +21,7 @@ public sealed class ReviewPersistenceTests(PostgresDatabaseFixture database) : I
             var created = await first.CreateClient().PostAsJsonAsync("/api/reviews", new
             {
                 fileName = "Persisted.cs",
-                code = "public class Persisted { }",
+                code = "public class Persisted\n{\n    public async void save() { }\n}\n",
                 targetFramework = "net10.0",
             });
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
@@ -36,8 +36,15 @@ public sealed class ReviewPersistenceTests(PostgresDatabaseFixture database) : I
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Persisted.cs", json.GetProperty("fileName").GetString());
         Assert.Equal("net10.0", json.GetProperty("targetFramework").GetString());
-        Assert.Equal("Pending", json.GetProperty("status").GetString());
-        Assert.Empty(json.GetProperty("findings").EnumerateArray());
+        Assert.Equal("Completed", json.GetProperty("status").GetString());
+
+        // Finding 存在 jsonb 欄位，重新讀回時行號、編號與證據等級都要保留。
+        var findings = json.GetProperty("findings").EnumerateArray().ToList();
+        var asyncVoid = Assert.Single(findings, f => f.GetProperty("diagnosticId").GetString() == "RL0001");
+        Assert.Equal(3, asyncVoid.GetProperty("startLine").GetInt32());
+        Assert.Equal("Warning", asyncVoid.GetProperty("severity").GetString());
+        Assert.Equal("RoslynConfirmed", asyncVoid.GetProperty("source").GetString());
+        Assert.Contains(findings, f => f.GetProperty("diagnosticId").GetString() == "RL1003");
     }
 
     [PostgresFact]

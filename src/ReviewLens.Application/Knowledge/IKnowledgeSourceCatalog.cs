@@ -8,6 +8,9 @@ public interface IKnowledgeSourceCatalog
 
     /// <summary>依 Repository 路徑找出白名單項目；不在白名單時回傳 null。</summary>
     KnowledgeSource? Find(string sourcePath);
+
+    /// <summary>找出對應某個規則編號（例如 CA2000、IDE1006）的文件。</summary>
+    IReadOnlyList<KnowledgeSource> FindByRuleId(string ruleId);
 }
 
 /// <summary>白名單內的一份文件。</summary>

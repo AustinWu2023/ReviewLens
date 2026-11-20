@@ -98,6 +98,8 @@ public sealed class ImportDocumentHandlerTests
         public string Revision => "test";
 
         public KnowledgeSource? Find(string sourcePath) => sources.FirstOrDefault(s => s.Path == sourcePath);
+
+        public IReadOnlyList<KnowledgeSource> FindByRuleId(string ruleId) => sources.Where(s => s.RuleId == ruleId).ToList();
     }
 
     private sealed class RecordingRepository : IKnowledgeRepository

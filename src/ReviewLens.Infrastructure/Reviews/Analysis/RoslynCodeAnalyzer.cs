@@ -1,0 +1,177 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Reflection;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+using ReviewLens.Application.Reviews;
+using DomainSeverity = ReviewLens.Domain.Reviews.FindingSeverity;
+
+namespace ReviewLens.Infrastructure.Reviews.Analysis;
+
+/// <summary>
+/// 以 Roslyn 分析單一 C# 檔案：語法與編譯器診斷、官方 CA 規則（Microsoft.CodeAnalysis.NetAnalyzers）與 ReviewLens 自訂規則。
+/// 只建立 Compilation 做分析，不 Emit、不執行使用者的程式碼。
+/// </summary>
+public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
+{
+    /// <summary>知識庫有對應官方文件、但預設未啟用的 CA 規則，在這裡明確啟用。</summary>
+    public static readonly IReadOnlyDictionary<string, ReportDiagnostic> EnabledRules = new Dictionary<string, ReportDiagnostic>
+    {
+        ["CA1001"] = ReportDiagnostic.Warn,
+        ["CA1816"] = ReportDiagnostic.Warn,
+        ["CA1849"] = ReportDiagnostic.Warn,
+        ["CA2000"] = ReportDiagnostic.Warn,
+
+        // ConfigureAwait 主要針對類別庫；應用程式碼通常不需要，所以只列為 Info。
+        ["CA2007"] = ReportDiagnostic.Info,
+    };
+
+    /// <summary>單檔分析時，因為缺少其他檔案或套件而必然出現的錯誤；略過並計數，不當成程式碼的問題。</summary>
+    public static readonly IReadOnlySet<string> MissingReferenceDiagnostics = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "CS0012", // 型別定義在未參考的組件
+        "CS0103", // 名稱不存在於目前內容
+        "CS0118", // 名稱是 namespace 卻當成型別使用
+        "CS0234", // 命名空間中找不到型別或命名空間
+        "CS0246", // 找不到型別或命名空間
+        "CS0400", // 全域命名空間中找不到型別
+        "CS1061", // 型別沒有這個成員（通常是型別本身無法解析）
+        "CS1069", // 型別已轉移到未參考的組件
+        "CS7036", // 呼叫的建構子需要的參數（基底型別無法解析時常見）
+        "CS8019", // 不需要的 using（隱含的全域 using 造成）
+        "CS0105", // 重複的 using（與隱含的全域 using 重複）
+        "CS8933", // using 已以全域 using 宣告
+    };
+
+    /// <summary>與 Microsoft.NET.Sdk 的 ImplicitUsings 相同，讓省略 using 的現代 C# 程式碼也能解析。</summary>
+    private const string ImplicitUsings = """
+        global using global::System;
+        global using global::System.Collections.Generic;
+        global using global::System.IO;
+        global using global::System.Linq;
+        global using global::System.Net.Http;
+        global using global::System.Threading;
+        global using global::System.Threading.Tasks;
+        """;
+
+    private static readonly CSharpParseOptions ParseOptions = new(LanguageVersion.Latest);
+
+    private readonly Lazy<ImmutableArray<MetadataReference>> _references = new(LoadReferences);
+    private readonly Lazy<ImmutableArray<DiagnosticAnalyzer>> _analyzers;
+
+    public RoslynCodeAnalyzer()
+        : this(Path.Combine(AppContext.BaseDirectory, "Analyzers"))
+    {
+    }
+
+    public RoslynCodeAnalyzer(string analyzerDirectory) =>
+        _analyzers = new Lazy<ImmutableArray<DiagnosticAnalyzer>>(() => [.. LoadNetAnalyzers(analyzerDirectory), .. ReviewLensRules.Analyzers]);
+
+    /// <summary>已載入的分析器數量（含自訂規則），用於確認官方分析器確實載入。</summary>
+    public int AnalyzerCount => _analyzers.Value.Length;
+
+    public async Task<CodeAnalysisResult> AnalyzeAsync(string fileName, string code, CancellationToken cancellationToken)
+    {
+        var tree = CSharpSyntaxTree.ParseText(code, ParseOptions, path: fileName, cancellationToken: cancellationToken);
+        var globalUsings = CSharpSyntaxTree.ParseText(ImplicitUsings, ParseOptions, path: "ImplicitUsings.g.cs", cancellationToken: cancellationToken);
+
+        var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+            .WithNullableContextOptions(NullableContextOptions.Disable)
+            .WithSpecificDiagnosticOptions(EnabledRules);
+
+        var compilation = CSharpCompilation.Create("ReviewLensSubmission", [globalUsings, tree], _references.Value, options);
+        var withAnalyzers = compilation.WithAnalyzers(_analyzers.Value, new AnalyzerOptions([]));
+        var all = await withAnalyzers.GetAllDiagnosticsAsync(cancellationToken);
+
+        var diagnostics = new List<CodeDiagnostic>();
+        var skipped = 0;
+
+        foreach (var diagnostic in all.Where(d => d.Location.IsInSource && d.Location.SourceTree == tree))
+        {
+            if (diagnostic.Id.StartsWith("AD", StringComparison.Ordinal) || !IsReported(diagnostic))
+            {
+                continue;
+            }
+
+            if (MissingReferenceDiagnostics.Contains(diagnostic.Id))
+            {
+                skipped++;
+                continue;
+            }
+
+            var span = diagnostic.Location.GetLineSpan();
+            diagnostics.Add(new CodeDiagnostic(
+                diagnostic.Id,
+                diagnostic.Descriptor.Title.ToString(CultureInfo.InvariantCulture),
+                diagnostic.GetMessage(CultureInfo.InvariantCulture),
+                ToSeverity(diagnostic.Severity),
+                span.StartLinePosition.Line + 1,
+                span.EndLinePosition.Line + 1,
+                diagnostic.Id.StartsWith("CS", StringComparison.Ordinal) ? "Compiler" : diagnostic.Descriptor.Category,
+                ReviewLensRules.GuidelinePaths.GetValueOrDefault(diagnostic.Id, [])));
+        }
+
+        return new CodeAnalysisResult(
+            diagnostics.OrderBy(d => d.StartLine).ThenBy(d => d.Id, StringComparer.Ordinal).ToList(),
+            skipped);
+    }
+
+    /// <summary>回報 Warning 以上的診斷，以及明確啟用的規則（例如列為 Info 的 CA2007）。</summary>
+    private static bool IsReported(Diagnostic diagnostic) =>
+        diagnostic.Severity >= DiagnosticSeverity.Warning || EnabledRules.ContainsKey(diagnostic.Id);
+
+    private static DomainSeverity ToSeverity(DiagnosticSeverity severity) => severity switch
+    {
+        DiagnosticSeverity.Error => DomainSeverity.Error,
+        DiagnosticSeverity.Warning => DomainSeverity.Warning,
+        _ => DomainSeverity.Info,
+    };
+
+    /// <summary>使用目前執行環境的 .NET 參考組件（含 ASP.NET Core 共用架構），讓常見的 BCL 型別可以解析。</summary>
+    private static ImmutableArray<MetadataReference> LoadReferences() =>
+        [
+            .. ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? string.Empty)
+                .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+                .Where(path => Path.GetFileName(path) is var name &&
+                               (name.StartsWith("System.", StringComparison.Ordinal) ||
+                                name.StartsWith("Microsoft.", StringComparison.Ordinal) ||
+                                name is "netstandard.dll" or "mscorlib.dll"))
+                .Select(path => MetadataReference.CreateFromFile(path)),
+        ];
+
+    private static IEnumerable<DiagnosticAnalyzer> LoadNetAnalyzers(string directory)
+    {
+        if (!Directory.Exists(directory))
+        {
+            throw new DirectoryNotFoundException($"找不到分析器目錄：{directory}");
+        }
+
+        // 先載入共用的 Microsoft.CodeAnalysis.NetAnalyzers.dll，C# 專用的分析器相依於它。
+        foreach (var path in Directory.GetFiles(directory, "*.dll").OrderBy(p => p.Contains("CSharp", StringComparison.Ordinal)))
+        {
+            foreach (var type in LoadableTypes(Assembly.LoadFrom(path)))
+            {
+                if (!type.IsAbstract && typeof(DiagnosticAnalyzer).IsAssignableFrom(type) &&
+                    type.GetCustomAttribute<DiagnosticAnalyzerAttribute>() is { } attribute &&
+                    attribute.Languages.Contains(LanguageNames.CSharp))
+                {
+                    yield return (DiagnosticAnalyzer)Activator.CreateInstance(type)!;
+                }
+            }
+        }
+    }
+
+    /// <summary>分析器組件也包含 Code Fix（相依於未參考的 Workspaces），只取可以載入的型別。</summary>
+    private static IEnumerable<Type> LoadableTypes(Assembly assembly)
+    {
+        try
+        {
+            return assembly.GetTypes();
+        }
+        catch (ReflectionTypeLoadException ex)
+        {
+            return ex.Types.OfType<Type>();
+        }
+    }
+}

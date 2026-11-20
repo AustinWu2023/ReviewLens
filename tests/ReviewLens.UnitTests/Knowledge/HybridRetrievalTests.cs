@@ -40,7 +40,7 @@ public sealed class HybridRetrievalTests
         var store = new InMemoryKnowledgeStore();
 
         await Assert.ThrowsAsync<RetrievalStrategyNotSupportedException>(() =>
-            store.SearchAsync("async", 5, strategy, CancellationToken.None));
-        Assert.Equal(InMemoryKnowledgeStore.Mode, (await store.SearchAsync("async", 5, RetrievalStrategy.Keyword, CancellationToken.None)).RetrievalMode);
+            store.SearchAsync("async", 5, strategy, filter: null, CancellationToken.None));
+        Assert.Equal(InMemoryKnowledgeStore.Mode, (await store.SearchAsync("async", 5, RetrievalStrategy.Keyword, filter: null, CancellationToken.None)).RetrievalMode);
     }
 }

@@ -42,7 +42,8 @@ public sealed class InMemoryKnowledgeStore : IKnowledgeRepository, IKnowledgeRet
         return Task.CompletedTask;
     }
 
-    public Task<SearchKnowledgeResult> SearchAsync(string query, int topK, RetrievalStrategy? strategy, CancellationToken cancellationToken)
+    public Task<SearchKnowledgeResult> SearchAsync(
+        string query, int topK, RetrievalStrategy? strategy, KnowledgeSearchFilter? filter, CancellationToken cancellationToken)
     {
         if (strategy is not null and not RetrievalStrategy.Keyword)
         {
@@ -58,7 +59,7 @@ public sealed class InMemoryKnowledgeStore : IKnowledgeRepository, IKnowledgeRet
         List<KnowledgeDocument> snapshot;
         lock (_gate)
         {
-            snapshot = [.. _documents.Values];
+            snapshot = [.. _documents.Values.Where(d => filter?.SourcePaths is null || (d.SourcePath is not null && filter.SourcePaths.Contains(d.SourcePath)))];
         }
 
         var hits = snapshot
