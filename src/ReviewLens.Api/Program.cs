@@ -16,6 +16,7 @@ builder.Services
     .SwaggerDocument(options =>
     {
         options.ShortSchemaNames = true;
+        options.RemoveEmptyRequestSchema = true;
         options.AutoTagPathSegmentIndex = 0;
         options.DocumentSettings = settings =>
         {

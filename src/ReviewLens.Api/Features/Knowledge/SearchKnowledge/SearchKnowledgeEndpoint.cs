@@ -25,22 +25,11 @@ public sealed class SearchKnowledgeEndpoint(KnowledgeService knowledgeService)
         var hits = await knowledgeService.SearchAsync(req.Query, req.TopK, ct);
 
         await Send.OkAsync(
-            new SearchKnowledgeResponse
-            {
-                Query = req.Query,
-                RetrievalMode = knowledgeService.RetrievalMode,
-                Results = hits.Select(h => new KnowledgeSearchResult
-                {
-                    ChunkId = h.ChunkId,
-                    DocumentId = h.DocumentId,
-                    Title = h.Title,
-                    Heading = h.Heading,
-                    Content = h.Content,
-                    SourceUrl = h.SourceUrl,
-                    RuleId = h.RuleId,
-                    Score = h.Score,
-                }).ToList(),
-            },
+            new SearchKnowledgeResponse(
+                req.Query,
+                knowledgeService.RetrievalMode,
+                hits.Select(h => new KnowledgeSearchResult(
+                    h.ChunkId, h.DocumentId, h.Title, h.Heading, h.Content, h.SourceUrl, h.RuleId, h.Score)).ToList()),
             ct);
     }
 }

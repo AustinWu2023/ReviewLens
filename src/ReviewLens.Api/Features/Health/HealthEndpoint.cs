@@ -1,7 +1,6 @@
 using System.Reflection;
 using FastEndpoints;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using ReviewLens.Infrastructure;
 
 namespace ReviewLens.Api.Features.Health;
 
@@ -9,6 +8,13 @@ public sealed class HealthEndpoint(HealthCheckService healthCheckService, TimePr
     : EndpointWithoutRequest<HealthResponse>
 {
     private const string NotConfigured = "NotConfigured";
+
+    /// <summary>預期的相依服務；未註冊健康檢查者顯示 NotConfigured。</summary>
+    private static readonly IReadOnlyDictionary<string, string> ExpectedDependencies = new Dictionary<string, string>
+    {
+        ["PostgreSQL"] = "未設定 ConnectionStrings:ReviewLens。",
+        ["Ollama"] = "尚未接上 Ollama。",
+    };
 
     private static readonly string AppVersion =
         typeof(HealthEndpoint).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
@@ -32,32 +38,23 @@ public sealed class HealthEndpoint(HealthCheckService healthCheckService, TimePr
     {
         var report = await healthCheckService.CheckHealthAsync(ct);
 
-        var dependencies = new Dictionary<string, DependencyHealth>
-        {
-            [DependencyInjection.PostgresHealthCheckName] = ToDependency(report, DependencyInjection.PostgresHealthCheckName),
-            ["Ollama"] = new() { Status = NotConfigured, Description = "尚未接上 Ollama。" },
-        };
+        var dependencies = report.Entries.ToDictionary(
+            entry => entry.Key,
+            entry => new DependencyHealth(
+                entry.Value.Status.ToString(),
+                entry.Value.Description,
+                Math.Round(entry.Value.Duration.TotalMilliseconds, 1),
+                entry.Value.Data.Count > 0
+                    ? entry.Value.Data.ToDictionary(kv => kv.Key, kv => kv.Value?.ToString() ?? string.Empty)
+                    : null));
 
-        var response = new HealthResponse
+        foreach (var (name, description) in ExpectedDependencies)
         {
-            Status = report.Status.ToString(),
-            Version = AppVersion,
-            Timestamp = timeProvider.GetUtcNow(),
-            Dependencies = dependencies,
-        };
+            dependencies.TryAdd(name, new DependencyHealth(NotConfigured, description));
+        }
 
+        var response = new HealthResponse(report.Status.ToString(), AppVersion, timeProvider.GetUtcNow(), dependencies);
         var statusCode = report.Status == HealthStatus.Unhealthy ? 503 : 200;
         await Send.ResponseAsync(response, statusCode, ct);
     }
-
-    private static DependencyHealth ToDependency(HealthReport report, string name) =>
-        report.Entries.TryGetValue(name, out var entry)
-            ? new DependencyHealth
-            {
-                Status = entry.Status.ToString(),
-                Description = entry.Description,
-                DurationMs = Math.Round(entry.Duration.TotalMilliseconds, 1),
-                Data = entry.Data.Count > 0 ? entry.Data.ToDictionary(kv => kv.Key, kv => kv.Value) : null,
-            }
-            : new DependencyHealth { Status = NotConfigured, Description = "未設定 ConnectionStrings:ReviewLens。" };
 }

@@ -1,27 +1,20 @@
 namespace ReviewLens.Api.Features.Knowledge.ImportDocument;
 
-public sealed class ImportDocumentRequest
-{
-    /// <summary>文件標題。</summary>
-    public string Title { get; init; } = string.Empty;
-
-    /// <summary>官方文件 URL。</summary>
-    public string SourceUrl { get; init; } = string.Empty;
-
-    /// <summary>Markdown 原始內容。</summary>
-    public string Content { get; init; } = string.Empty;
-
-    /// <summary>原始 Markdown 在 Repository 中的路徑。</summary>
-    public string? SourcePath { get; init; }
-
-    /// <summary>Git commit 或版本識別。</summary>
-    public string? SourceRevision { get; init; }
-
-    /// <summary>分類，例如 Naming、Style、Reliability。</summary>
-    public string? Category { get; init; }
-
-    /// <summary>CAxxxx / IDExxxx 規則代碼。</summary>
-    public string? RuleId { get; init; }
-
-    public string? TargetFramework { get; init; }
-}
+/// <summary>匯入官方文件的請求。</summary>
+/// <param name="Title">文件標題。</param>
+/// <param name="SourceUrl">官方文件 URL。</param>
+/// <param name="Content">Markdown 原始內容。</param>
+/// <param name="SourcePath">原始 Markdown 在 Repository 中的路徑。</param>
+/// <param name="SourceRevision">Git commit 或版本識別。</param>
+/// <param name="Category">分類，例如 Naming、Style、Reliability。</param>
+/// <param name="RuleId">CAxxxx / IDExxxx 規則代碼。</param>
+/// <param name="TargetFramework">適用的目標框架。</param>
+public sealed record ImportDocumentRequest(
+    string Title,
+    string SourceUrl,
+    string Content,
+    string? SourcePath = null,
+    string? SourceRevision = null,
+    string? Category = null,
+    string? RuleId = null,
+    string? TargetFramework = null);

@@ -10,7 +10,7 @@ public sealed class ReviewService(IReviewRepository repository, TimeProvider tim
     public const string AnalysisNotConfiguredSummary =
         "已收到程式碼。分析引擎（Roslyn、知識庫檢索、Ollama）尚未接上，目前不產生任何 Finding。";
 
-    public async Task<CodeReview> CreateAsync(CreateReviewCommand command, CancellationToken cancellationToken)
+    public async Task<ReviewDetails> CreateAsync(CreateReviewCommand command, CancellationToken cancellationToken)
     {
         var review = CodeReview.Create(
             command.FileName,
@@ -22,9 +22,12 @@ public sealed class ReviewService(IReviewRepository repository, TimeProvider tim
         review.MarkPending(AnalysisNotConfiguredSummary);
 
         await repository.AddAsync(review, cancellationToken);
-        return review;
+        return ReviewMapper.ToDetails(review);
     }
 
-    public Task<CodeReview?> GetAsync(Guid id, CancellationToken cancellationToken) =>
-        repository.GetByIdAsync(id, cancellationToken);
+    public async Task<ReviewDetails?> GetAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var review = await repository.GetByIdAsync(id, cancellationToken);
+        return review is null ? null : ReviewMapper.ToDetails(review);
+    }
 }

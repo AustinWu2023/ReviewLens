@@ -1,82 +1,37 @@
-using ReviewLens.Domain.Reviews;
-
 namespace ReviewLens.Api.Features.Reviews;
 
-public sealed class ReviewResponse
-{
-    public Guid ReviewId { get; init; }
+/// <summary>Code Review 結果。</summary>
+/// <param name="ReviewId">Review 識別碼。</param>
+/// <param name="FileName">檔案名稱。</param>
+/// <param name="TargetFramework">目標框架。</param>
+/// <param name="Status">處理狀態。</param>
+/// <param name="Summary">結果摘要。</param>
+/// <param name="ModelName">產生 Review 的模型；尚未接上 LLM 時為 null。</param>
+/// <param name="CreatedAt">建立時間（UTC）。</param>
+/// <param name="CompletedAt">完成時間（UTC）。</param>
+/// <param name="Findings">審查發現。</param>
+public sealed record ReviewResponse(
+    Guid ReviewId,
+    string FileName,
+    string? TargetFramework,
+    ReviewStatus Status,
+    string Summary,
+    string? ModelName,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? CompletedAt,
+    IReadOnlyList<FindingResponse> Findings);
 
-    public string FileName { get; init; } = string.Empty;
+/// <summary>單項審查發現。</summary>
+public sealed record FindingResponse(
+    int StartLine,
+    int EndLine,
+    FindingSeverity Severity,
+    string Category,
+    string Message,
+    string? Suggestion,
+    string? DiagnosticId,
+    FindingSource Source,
+    IReadOnlyList<FindingReferenceResponse> References);
 
-    public string? TargetFramework { get; init; }
-
-    public ReviewStatus Status { get; init; }
-
-    public string Summary { get; init; } = string.Empty;
-
-    public string? ModelName { get; init; }
-
-    public DateTimeOffset CreatedAt { get; init; }
-
-    public DateTimeOffset? CompletedAt { get; init; }
-
-    public IReadOnlyList<FindingResponse> Findings { get; init; } = [];
-
-    public static ReviewResponse From(CodeReview review) => new()
-    {
-        ReviewId = review.Id,
-        FileName = review.FileName,
-        TargetFramework = review.TargetFramework,
-        Status = review.Status,
-        Summary = review.Summary,
-        ModelName = review.ModelName,
-        CreatedAt = review.CreatedAt,
-        CompletedAt = review.CompletedAt,
-        Findings = review.Findings.Select(FindingResponse.From).ToList(),
-    };
-}
-
-public sealed class FindingResponse
-{
-    public int StartLine { get; init; }
-
-    public int EndLine { get; init; }
-
-    public FindingSeverity Severity { get; init; }
-
-    public string Category { get; init; } = string.Empty;
-
-    public string Message { get; init; } = string.Empty;
-
-    public string? Suggestion { get; init; }
-
-    public string? DiagnosticId { get; init; }
-
-    public FindingSource Source { get; init; }
-
-    public IReadOnlyList<FindingReferenceResponse> References { get; init; } = [];
-
-    public static FindingResponse From(ReviewFinding finding) => new()
-    {
-        StartLine = finding.StartLine,
-        EndLine = finding.EndLine,
-        Severity = finding.Severity,
-        Category = finding.Category,
-        Message = finding.Message,
-        Suggestion = finding.Suggestion,
-        DiagnosticId = finding.DiagnosticId,
-        Source = finding.Source,
-        References = finding.References
-            .Select(r => new FindingReferenceResponse { Title = r.Title, Url = r.Url, ChunkId = r.ChunkId })
-            .ToList(),
-    };
-}
-
-public sealed class FindingReferenceResponse
-{
-    public string Title { get; init; } = string.Empty;
-
-    public string Url { get; init; } = string.Empty;
-
-    public Guid? ChunkId { get; init; }
-}
+/// <summary>引用的官方文件來源。</summary>
+public sealed record FindingReferenceResponse(string Title, string Url, Guid? ChunkId);
