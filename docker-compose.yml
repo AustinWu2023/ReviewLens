@@ -1,0 +1,26 @@
+# 本機開發用：PostgreSQL 17 + pgvector。
+# 啟動：docker compose up -d
+# 密碼預設值僅供本機開發；可在 .env 設定 POSTGRES_PASSWORD 覆寫（.env 不會進版控）。
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: reviewlens-postgres
+    environment:
+      POSTGRES_DB: reviewlens
+      POSTGRES_USER: reviewlens
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_password}
+    ports:
+      # 只綁定 loopback，不對外暴露。
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reviewlens -d reviewlens"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
