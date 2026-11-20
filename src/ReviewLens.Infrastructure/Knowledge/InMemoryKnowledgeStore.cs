@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using ReviewLens.Application.Knowledge;
+using ReviewLens.Application.Knowledge.SearchKnowledge;
 using ReviewLens.Domain.Knowledge;
 
 namespace ReviewLens.Infrastructure.Knowledge;
@@ -14,7 +15,7 @@ public sealed class InMemoryKnowledgeStore : IKnowledgeRepository, IKnowledgeRet
     private readonly Lock _gate = new();
     private readonly Dictionary<KnowledgeDocumentId, KnowledgeDocument> _documents = [];
 
-    public string Mode => "InMemoryKeyword";
+    public const string Mode = "InMemoryKeyword";
 
     public Task<KnowledgeDocument?> FindBySourceKeyAsync(string sourceKey, CancellationToken cancellationToken)
     {
@@ -41,12 +42,17 @@ public sealed class InMemoryKnowledgeStore : IKnowledgeRepository, IKnowledgeRet
         return Task.CompletedTask;
     }
 
-    public Task<IReadOnlyList<KnowledgeSearchHit>> SearchAsync(string query, int topK, CancellationToken cancellationToken)
+    public Task<SearchKnowledgeResult> SearchAsync(string query, int topK, RetrievalStrategy? strategy, CancellationToken cancellationToken)
     {
+        if (strategy is not null and not RetrievalStrategy.Keyword)
+        {
+            throw new RetrievalStrategyNotSupportedException(strategy.Value, Mode);
+        }
+
         var queryTokens = Tokenize(query);
         if (queryTokens.Count == 0)
         {
-            return Task.FromResult<IReadOnlyList<KnowledgeSearchHit>>([]);
+            return Task.FromResult(new SearchKnowledgeResult(Mode, []));
         }
 
         List<KnowledgeDocument> snapshot;
@@ -77,7 +83,7 @@ public sealed class InMemoryKnowledgeStore : IKnowledgeRepository, IKnowledgeRet
             .Take(topK)
             .ToList();
 
-        return Task.FromResult<IReadOnlyList<KnowledgeSearchHit>>(hits);
+        return Task.FromResult(new SearchKnowledgeResult(Mode, hits));
     }
 
     private static HashSet<string> Tokenize(string text)

@@ -1,4 +1,6 @@
 using FastEndpoints;
+using FluentValidation.Results;
+using ReviewLens.Application.Knowledge;
 using ReviewLens.Application.Knowledge.SearchKnowledge;
 
 namespace ReviewLens.Api.Knowledge.SearchKnowledge;
@@ -14,15 +16,26 @@ public sealed class SearchKnowledgeEndpoint(SearchKnowledgeHandler handler)
         Summary(s =>
         {
             s.Summary = "查詢知識庫 Top-K 片段與來源";
-            s.Description = "設定 PostgreSQL 與 Ollama 時以 bge-m3 + pgvector 做語意檢索（RetrievalMode = PgVector），Score 為 cosine 相似度；否則使用記憶體內的關鍵字比對（RetrievalMode = InMemoryKeyword），Score 為查詢詞命中比例。";
+            s.Description = "設定 PostgreSQL 與 Ollama 時預設為向量檢索（Vector，bge-m3 + pgvector）；mode=Keyword 為 PostgreSQL 全文檢索，mode=Hybrid 為兩者以 Reciprocal Rank Fusion 合併。未設定時使用記憶體內的關鍵字比對（InMemoryKeyword），只支援 mode=Keyword。";
             s.Responses[200] = "檢索結果";
-            s.Responses[400] = "輸入驗證失敗";
+            s.Responses[400] = "輸入驗證失敗，或目前的檢索模式不支援指定的 mode";
         });
     }
 
     public override async Task HandleAsync(SearchKnowledgeRequest req, CancellationToken ct)
     {
-        var result = await handler.HandleAsync(new SearchKnowledgeQuery(req.Query, req.TopK), ct);
+        SearchKnowledgeResult result;
+        try
+        {
+            result = await handler.HandleAsync(SearchKnowledgeMapper.ToQuery(req), ct);
+        }
+        catch (RetrievalStrategyNotSupportedException ex)
+        {
+            AddError(new ValidationFailure("mode", ex.Message));
+            ThrowIfAnyErrors();
+            return;
+        }
+
         await Send.OkAsync(SearchKnowledgeMapper.ToResponse(req.Query, result), ct);
     }
 }

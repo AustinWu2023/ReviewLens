@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using NpgsqlTypes;
 using Pgvector;
 using ReviewLens.Domain.Common;
 using ReviewLens.Domain.Knowledge;
@@ -47,6 +48,9 @@ internal sealed class KnowledgeChunkConfiguration : IEntityTypeConfiguration<Kno
 
     public const string EmbeddingModel = "EmbeddingModel";
 
+    /// <summary>全文檢索用的 tsvector（由資料庫自動產生），同樣是 shadow property。</summary>
+    public const string SearchVector = "SearchVector";
+
     public void Configure(EntityTypeBuilder<KnowledgeChunk> builder)
     {
         builder.ToTable("knowledge_chunks");
@@ -59,6 +63,13 @@ internal sealed class KnowledgeChunkConfiguration : IEntityTypeConfiguration<Kno
 
         builder.Property<Vector?>(Embedding).HasColumnType($"vector({EmbeddingDimensions})");
         builder.Property<string?>(EmbeddingModel).HasMaxLength(200);
+
+        // 全文檢索：英文斷詞，章節標題（A）權重高於內容（B）。由資料庫在寫入時自動產生。
+        builder.Property<NpgsqlTsVector>(SearchVector)
+            .HasComputedColumnSql(
+                "setweight(to_tsvector('english', coalesce(heading, '')), 'A') || setweight(to_tsvector('english', content), 'B')",
+                stored: true);
+        builder.HasIndex(SearchVector).HasMethod("gin");
 
         builder.HasIndex(c => new { c.DocumentId, c.ChunkIndex }).IsUnique();
 
