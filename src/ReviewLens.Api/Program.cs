@@ -31,6 +31,7 @@ var app = builder.Build();
 app.UseFastEndpoints(config =>
     {
         config.Errors.UseProblemDetails();
+        config.Endpoints.ShortNames = true; // operationId 只用類別名稱，搬移命名空間時不會改變
         config.Serializer.Options.Converters.Add(new JsonStringEnumConverter());
     })
     .UseSwaggerGen();
