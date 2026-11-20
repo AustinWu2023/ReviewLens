@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\ReviewLens.Application\ReviewLens.Application.csproj" />
+    <ProjectReference Include="..\..\src\ReviewLens.Infrastructure\ReviewLens.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

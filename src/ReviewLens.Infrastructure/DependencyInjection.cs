@@ -1,10 +1,13 @@
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using OllamaSharp;
 using ReviewLens.Application.Knowledge;
 using ReviewLens.Application.Reviews;
 using ReviewLens.Infrastructure.Database;
 using ReviewLens.Infrastructure.Knowledge;
+using ReviewLens.Infrastructure.Ollama;
 using ReviewLens.Infrastructure.Reviews;
 
 namespace ReviewLens.Infrastructure;
@@ -13,12 +16,14 @@ public static class DependencyInjection
 {
     public const string ConnectionStringName = "ReviewLens";
     public const string PostgresHealthCheckName = "PostgreSQL";
+    public const string OllamaHealthCheckName = "Ollama";
 
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration) =>
         services
             .AddReviews()
             .AddKnowledge()
-            .AddDatabase(configuration);
+            .AddDatabase(configuration)
+            .AddOllama(configuration);
 
     private static IServiceCollection AddReviews(this IServiceCollection services)
     {
@@ -50,6 +55,36 @@ public static class DependencyInjection
             healthChecks.AddCheck<PostgresHealthCheck>(PostgresHealthCheckName, timeout: TimeSpan.FromSeconds(5));
         }
 
+        return services;
+    }
+
+    private static IServiceCollection AddOllama(this IServiceCollection services, IConfiguration configuration)
+    {
+        var healthChecks = services.AddHealthChecks();
+
+        // 沒有設定 Ollama:BaseUrl 時不註冊，/health 會顯示 NotConfigured。
+        var options = configuration.GetSection(OllamaOptions.SectionName).Get<OllamaOptions>();
+        if (string.IsNullOrWhiteSpace(options?.BaseUrl))
+        {
+            return services;
+        }
+
+        if (!Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var baseUri))
+        {
+            throw new InvalidOperationException($"Ollama:BaseUrl 不是有效的網址：{options.BaseUrl}");
+        }
+
+        services.AddSingleton(options);
+        services.AddSingleton(_ => new OllamaApiClient(new HttpClient
+        {
+            BaseAddress = baseUri,
+            Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds),
+        }));
+        services.AddSingleton<IOllamaApiClient>(sp => sp.GetRequiredService<OllamaApiClient>());
+        services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(sp => sp.GetRequiredService<OllamaApiClient>());
+        services.AddSingleton<ITextEmbedder, OllamaTextEmbedder>();
+
+        healthChecks.AddCheck<OllamaHealthCheck>(OllamaHealthCheckName, timeout: TimeSpan.FromSeconds(5));
         return services;
     }
 }

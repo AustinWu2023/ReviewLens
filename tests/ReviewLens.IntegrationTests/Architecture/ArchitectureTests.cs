@@ -7,7 +7,7 @@ namespace ReviewLens.IntegrationTests.Architecture;
 /// <summary>
 /// 架構規則：
 /// 1. Clean Architecture 依賴方向（計畫書 4.1）：Domain ← Application ← Infrastructure / Api，Api 不直接使用 Domain。
-/// 2. Screaming Architecture：各層的第一層資料夾 / 命名空間是業務功能，不是技術分類。
+/// 2. Screaming Architecture：各層的第一層資料夾 / 命名空間是功能領域，不是技術分類。
 /// </summary>
 public sealed class ArchitectureTests
 {
@@ -16,8 +16,8 @@ public sealed class ArchitectureTests
     private static readonly Assembly InfrastructureAssembly = typeof(ReviewLens.Infrastructure.DependencyInjection).Assembly;
     private static readonly Assembly ApiAssembly = typeof(Program).Assembly;
 
-    /// <summary>業務功能與允許的共用分類。新增功能時把名稱加進來。</summary>
-    private static readonly string[] AllowedTopLevelNamespaces = ["Reviews", "Knowledge", "Health", "Database", "Common"];
+    /// <summary>功能領域與允許的共用分類。新增功能時把名稱加進來。</summary>
+    private static readonly string[] AllowedTopLevelNamespaces = ["Reviews", "Knowledge", "Health", "Database", "Ollama", "Common"];
 
     /// <summary>不應作為第一層分類的技術性名稱。</summary>
     private static readonly string[] TechnicalFolderNames =
@@ -90,7 +90,7 @@ public sealed class ArchitectureTests
         Assert.True(technical.Count == 0, $"{assemblyName} 使用了技術性的第一層命名空間：{string.Join(", ", technical)}");
 
         var unknown = topLevel.Except(AllowedTopLevelNamespaces).ToList();
-        Assert.True(unknown.Count == 0, $"{assemblyName} 有未登記的第一層命名空間：{string.Join(", ", unknown)}（新增業務功能請加入 AllowedTopLevelNamespaces）");
+        Assert.True(unknown.Count == 0, $"{assemblyName} 有未登記的第一層命名空間：{string.Join(", ", unknown)}（新增功能領域請加入 AllowedTopLevelNamespaces）");
     }
 
     [Fact]
