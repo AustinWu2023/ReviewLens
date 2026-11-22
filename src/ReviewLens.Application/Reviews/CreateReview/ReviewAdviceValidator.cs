@@ -87,9 +87,7 @@ public static class ReviewAdviceValidator
                 references));
         }
 
-        return new ValidatedAdvice(
-            Clean(advice.Summary, MaxMessageLength),
-            suggestions,
+        return new ValidatedAdvice(suggestions,
             findings,
             new AdviceRejections(invalidLines, invalidEvidence, irrelevantEvidence, duplicates));
     }
@@ -119,12 +117,10 @@ public static class ReviewAdviceValidator
 }
 
 /// <summary>驗證後的建議。</summary>
-/// <param name="Summary">摘要；模型沒有提供時為 null。</param>
 /// <param name="SuggestionsByDiagnosticLabel">診斷代號 → 改善建議。</param>
 /// <param name="Findings">通過驗證的 AI 建議。</param>
 /// <param name="Rejections">被捨棄的數量。</param>
 public sealed record ValidatedAdvice(
-    string? Summary,
     IReadOnlyDictionary<string, string> SuggestionsByDiagnosticLabel,
     IReadOnlyList<ReviewFinding> Findings,
     AdviceRejections Rejections);

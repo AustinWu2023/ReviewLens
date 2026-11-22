@@ -46,11 +46,9 @@ public sealed class CreateReviewHandlerTests
     }
 
     [Fact]
-    public async Task Advice_AddsSuggestionsSummaryAndModelName()
+    public async Task Advice_AddsSuggestionsAndDeterministicNoteAndModelName()
     {
-        var advisor = new FakeAdvisor(_ => new ReviewAdvice(
-            "整體不錯。",
-            [new DiagnosticSuggestion("D1", "用 using 宣告。")],
+        var advisor = new FakeAdvisor(_ => new ReviewAdvice([new DiagnosticSuggestion("D1", "用 using 宣告。")],
             [new AdvisedFinding(8, 8, "Error", "Design", "職責過多", "拆成兩個方法", ["E1"])]),
             allowFindings: true);
         var handler = Handler([Diagnostic("CA2000", line: 5)], new FakeRetriever(), advisor);
@@ -64,7 +62,7 @@ public sealed class CreateReviewHandlerTests
         var ai = review.Findings[1];
         Assert.Equal(EvidenceLevel.NeedsHumanReview, ai.Evidence); // 沒有 embedder，引用無法確認
         Assert.Equal(FindingSeverity.Warning, ai.Severity);         // AI 建議最高 Warning
-        Assert.Contains("AI 摘要（qwen-test）：整體不錯。", review.Summary);
+        Assert.Contains("AI（qwen-test）已為 1 項已確認診斷提供改善建議。", review.Summary);
         Assert.Contains("與內容無關的引用 1 個", review.Summary);
 
         // 診斷引用的片段放在最前面，代號從 E1 開始。
@@ -75,11 +73,22 @@ public sealed class CreateReviewHandlerTests
     [Fact]
     public async Task AdditionalFindings_AreDiscarded_WhenAdvisorDoesNotAllowThem()
     {
-        var advisor = new FakeAdvisor(_ => new ReviewAdvice("s", [], [new AdvisedFinding(8, 8, "Info", "Design", "x", null, [])]), allowFindings: false);
+        var advisor = new FakeAdvisor(_ => new ReviewAdvice([], [new AdvisedFinding(8, 8, "Info", "Design", "x", null, [])]), allowFindings: false);
 
         var review = await Handler([], new FakeRetriever(), advisor).HandleAsync(Command, CancellationToken.None);
 
         Assert.Empty(review.Findings);
+    }
+
+    [Fact]
+    public async Task NoDiagnostics_DoesNotCallAdvisor_WhenAdditionalFindingsAreDisabled()
+    {
+        var advisor = new FakeAdvisor(_ => throw new InvalidOperationException("不應呼叫"));
+
+        var review = await Handler([], new FakeRetriever(), advisor).HandleAsync(Command, CancellationToken.None);
+
+        Assert.Null(review.ModelName);
+        Assert.EndsWith("沒有已確認診斷，不需 AI 提供改善建議。", review.Summary);
     }
 
     [Fact]
@@ -117,7 +126,7 @@ public sealed class CreateReviewHandlerTests
         });
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            Handler([], new FakeRetriever(), advisor).HandleAsync(Command, cts.Token));
+            Handler([Diagnostic("CA2000", 5)], new FakeRetriever(), advisor).HandleAsync(Command, cts.Token));
     }
 
     [Fact]
@@ -126,7 +135,7 @@ public sealed class CreateReviewHandlerTests
         var advisor = new FakeAdvisor(_ => throw new InvalidOperationException("不應呼叫"));
         var command = Command with { Code = new string('x', CreateReviewHandler.MaxCodeLengthForAdvice + 1) };
 
-        var review = await Handler([], new FakeRetriever(), advisor).HandleAsync(command, CancellationToken.None);
+        var review = await Handler([Diagnostic("CA2000", 5)], new FakeRetriever(), advisor).HandleAsync(command, CancellationToken.None);
 
         Assert.Contains("未請 AI 提供建議", review.Summary);
     }

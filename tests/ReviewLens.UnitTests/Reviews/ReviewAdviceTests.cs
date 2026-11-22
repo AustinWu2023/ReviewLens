@@ -89,14 +89,11 @@ public sealed class ReviewAdviceValidatorTests
     [Fact]
     public void Suggestions_OnlyForKnownDiagnostics_AndTextIsTrimmed()
     {
-        var advice = new ReviewAdvice(
-            "  摘要  ",
-            [new DiagnosticSuggestion("D1", " 改回傳 Task "), new DiagnosticSuggestion("D7", "不存在"), new DiagnosticSuggestion("D1", "第二次")],
+        var advice = new ReviewAdvice([new DiagnosticSuggestion("D1", " 改回傳 Task "), new DiagnosticSuggestion("D7", "不存在"), new DiagnosticSuggestion("D1", "第二次")],
             []);
 
         var result = ReviewAdviceValidator.Validate(advice, Request, [Roslyn], new Dictionary<(int, string), double>());
 
-        Assert.Equal("摘要", result.Summary);
         Assert.Equal("改回傳 Task", Assert.Single(result.SuggestionsByDiagnosticLabel).Value);
     }
 
@@ -104,7 +101,7 @@ public sealed class ReviewAdviceValidatorTests
     public void AtMostTenFindings_AndLongTextIsTruncated()
     {
         var longMessage = new string('x', 5000);
-        var advice = new ReviewAdvice("s", [], Enumerable.Range(0, 15).Select(_ => Finding(5, [], message: longMessage)).ToList());
+        var advice = new ReviewAdvice([], Enumerable.Range(0, 15).Select(_ => Finding(5, [], message: longMessage)).ToList());
 
         var result = ReviewAdviceValidator.Validate(advice, Request, [], new Dictionary<(int, string), double>());
 
@@ -118,7 +115,7 @@ public sealed class ReviewAdviceValidatorTests
             .SelectMany(x => x.f.EvidenceLabels.Select(l => (x.i, l)))
             .Where(x => x.l == "E1")
             .ToDictionary(x => (x.i, x.l), _ => score);
-        return ReviewAdviceValidator.Validate(new ReviewAdvice("s", [], findings), Request, [Roslyn], scores);
+        return ReviewAdviceValidator.Validate(new ReviewAdvice([], findings), Request, [Roslyn], scores);
     }
 
     private static AdvisedFinding Finding(int start, IReadOnlyList<string> evidence, int? end = null, string message = "訊息") =>
@@ -131,7 +128,7 @@ public sealed class CitationVerifierTests
     public async Task ScoresEachCitedLabel_WithCosineSimilarity()
     {
         var hit = new KnowledgeSearchHit(Guid.NewGuid(), Guid.NewGuid(), "Async", null, "async void", "https://x", null, 1);
-        var advice = new ReviewAdvice("s", [], [new AdvisedFinding(1, 1, "Info", "c", "async void", null, ["E1", "E9"])]);
+        var advice = new ReviewAdvice([], [new AdvisedFinding(1, 1, "Info", "c", "async void", null, ["E1", "E9"])]);
 
         var scores = await new CitationVerifier(new KeywordEmbedder()).ScoreAsync(advice, [new LabeledEvidence("E1", hit)], CancellationToken.None);
 
@@ -142,7 +139,7 @@ public sealed class CitationVerifierTests
     public async Task WithoutEmbedder_NoCitationCanBeVerified()
     {
         var hit = new KnowledgeSearchHit(Guid.NewGuid(), Guid.NewGuid(), "Async", null, "async void", "https://x", null, 1);
-        var advice = new ReviewAdvice("s", [], [new AdvisedFinding(1, 1, "Info", "c", "async void", null, ["E1"])]);
+        var advice = new ReviewAdvice([], [new AdvisedFinding(1, 1, "Info", "c", "async void", null, ["E1"])]);
 
         Assert.Empty(await new CitationVerifier().ScoreAsync(advice, [new LabeledEvidence("E1", hit)], CancellationToken.None));
     }

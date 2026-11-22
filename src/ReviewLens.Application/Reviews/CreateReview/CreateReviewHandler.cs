@@ -10,7 +10,7 @@ namespace ReviewLens.Application.Reviews.CreateReview;
 /// Use case：提交 C# 原始碼並產生 Review（計畫書 9）。
 /// <list type="number">
 /// <item>Roslyn 靜態分析 → RoslynConfirmed Finding，附官方文件引用。</item>
-/// <item>有設定 LLM 時，把程式碼、診斷與官方片段交給模型，取得摘要、改善建議與額外建議；驗證後才採用。</item>
+/// <item>有設定 LLM 時，把程式碼、診斷與官方片段交給模型，取得改善建議與額外建議；驗證後才採用。</item>
 /// </list>
 /// 原始程式碼只用於分析，不保存也不執行。LLM 失敗時仍回傳 Roslyn 的結果。
 /// </summary>
@@ -44,15 +44,15 @@ public sealed class CreateReviewHandler(
         var labeled = analysis.Diagnostics.Select((d, i) => new LabeledDiagnostic($"D{i + 1}", d)).ToList();
         var roslynFindings = labeled.Select(d => ToFinding(d.Diagnostic, references.ReferencesFor(d.Diagnostic.Id), suggestion: null)).ToList();
 
-        var (findings, adviceSummary, modelName) = await AdviseAsync(command, labeled, roslynFindings, references, cancellationToken);
+        var (findings, adviceNote, modelName) = await AdviseAsync(command, labeled, roslynFindings, references, cancellationToken);
 
-        review.Complete(Summarize(analysis, references, adviceSummary), modelName, findings, timeProvider.GetUtcNow());
+        review.Complete(Summarize(analysis, references, adviceNote), modelName, findings, timeProvider.GetUtcNow());
 
         await repository.AddAsync(review, cancellationToken);
         return ReviewMapper.ToDetails(review);
     }
 
-    private async Task<(IReadOnlyList<ReviewFinding> Findings, string AdviceSummary, string? ModelName)> AdviseAsync(
+    private async Task<(IReadOnlyList<ReviewFinding> Findings, string AdviceNote, string? ModelName)> AdviseAsync(
         CreateReviewCommand command,
         IReadOnlyList<LabeledDiagnostic> diagnostics,
         IReadOnlyList<ReviewFinding> roslynFindings,
@@ -62,6 +62,11 @@ public sealed class CreateReviewHandler(
         if (advisor is null)
         {
             return (roslynFindings, "未設定 LLM，因此沒有 AI 建議。", null);
+        }
+
+        if (diagnostics.Count == 0 && !advisor.AllowsAdditionalFindings)
+        {
+            return (roslynFindings, "沒有已確認診斷，不需 AI 提供改善建議。", null);
         }
 
         if (command.Code.Length > MaxCodeLengthForAdvice)
@@ -130,7 +135,7 @@ public sealed class CreateReviewHandler(
 
     internal static string DescribeAdvice(string modelName, ValidatedAdvice advice)
     {
-        var text = advice.Summary is null ? $"AI（{modelName}）沒有提供摘要。" : $"AI 摘要（{modelName}）：{advice.Summary}";
+        var text = $"AI（{modelName}）已為 {advice.SuggestionsByDiagnosticLabel.Count} 項已確認診斷提供改善建議。";
 
         if (advice.Findings.Count > 0)
         {
