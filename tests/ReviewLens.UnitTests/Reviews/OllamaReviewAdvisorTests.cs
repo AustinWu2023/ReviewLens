@@ -22,12 +22,11 @@ public sealed class OllamaReviewAdvisorTests
     {
         var advice = OllamaReviewAdvisor.Parse("""
             ```json
-            {"summary":"好","diagnosticSuggestions":[{"diagnostic":"D1","suggestion":"改名"}],
+            {"diagnosticSuggestions":[{"diagnostic":"D1","suggestion":"改名"}],
              "findings":[{"startLine":2,"endLine":3,"severity":"Info","category":"Design","message":"m","suggestion":"s","evidence":["E1"]}]}
             ```
             """);
 
-        Assert.Equal("好", advice.Summary);
         Assert.Equal("D1", Assert.Single(advice.DiagnosticSuggestions).DiagnosticLabel);
         Assert.Equal(["E1"], Assert.Single(advice.Findings).EvidenceLabels);
     }
@@ -48,17 +47,17 @@ public sealed class OllamaReviewAdvisorTests
         Assert.Equal(3, suggestions.GetProperty("maxItems").GetInt32());
         Assert.Equal(["D1", "D2", "D3"], suggestions.GetProperty("items").GetProperty("properties").GetProperty("diagnostic").GetProperty("enum").EnumerateArray().Select(e => e.GetString()));
         Assert.Equal(0, schema.GetProperty("findings").GetProperty("maxItems").GetInt32());
+        Assert.False(schema.TryGetProperty("summary", out _));
     }
 
     [Fact]
     public async Task AdviseAsync_SendsNumberedCodeAndLabels_AndNormalizesTerms()
     {
-        var chat = new FakeChatClient("""{"summary":"這段代碼有異步問題","diagnosticSuggestions":[{"diagnostic":"D1","suggestion":"修改接口名稱"}],"findings":[]}""");
+        var chat = new FakeChatClient("""{"diagnosticSuggestions":[{"diagnostic":"D1","suggestion":"修改接口名稱"}],"findings":[]}""");
         var advisor = new OllamaReviewAdvisor(chat, new OllamaOptions { ChatModel = "qwen-test" }, NullLogger<OllamaReviewAdvisor>.Instance);
 
         var advice = await advisor.AdviseAsync(Request, CancellationToken.None);
 
-        Assert.Equal("這段程式碼有非同步問題", advice.Summary);
         Assert.Equal("修改介面名稱", advice.DiagnosticSuggestions[0].Suggestion);
 
         var prompt = chat.LastMessages!.Last().Text;
@@ -66,6 +65,7 @@ public sealed class OllamaReviewAdvisorTests
         Assert.Contains("D1: line 1, RL1002", prompt);
         Assert.Contains("[E1] Naming > Rules", prompt);
         Assert.Contains("additional findings are disabled", prompt);
+        Assert.DoesNotContain("\"summary\"", OllamaReviewAdvisor.SystemPrompt);
         Assert.DoesNotContain(new string('x', OllamaReviewAdvisor.MaxEvidenceLength + 1), prompt); // 片段會截斷
         Assert.Equal("qwen-test", chat.LastOptions!.ModelId);
         Assert.IsType<ChatResponseFormatJson>(chat.LastOptions.ResponseFormat);

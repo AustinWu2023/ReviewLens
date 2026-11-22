@@ -48,9 +48,7 @@ public static class TaiwanTerms
         return text;
     }
 
-    public static ReviewAdvice Normalize(ReviewAdvice advice) => new(
-        Normalize(advice.Summary),
-        advice.DiagnosticSuggestions.Select(s => s with { Suggestion = Normalize(s.Suggestion) }).ToList(),
+    public static ReviewAdvice Normalize(ReviewAdvice advice) => new(advice.DiagnosticSuggestions.Select(s => s with { Suggestion = Normalize(s.Suggestion) }).ToList(),
         advice.Findings.Select(f => f with
         {
             Category = Normalize(f.Category),

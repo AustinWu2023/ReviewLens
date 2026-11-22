@@ -30,11 +30,9 @@ public sealed record LabeledDiagnostic(string Label, CodeDiagnostic Diagnostic);
 public sealed record LabeledEvidence(string Label, KnowledgeSearchHit Hit);
 
 /// <summary>模型的回應（尚未驗證）。</summary>
-/// <param name="Summary">整體摘要。</param>
 /// <param name="DiagnosticSuggestions">針對 Roslyn 診斷的改善建議。</param>
 /// <param name="Findings">模型額外提出的問題。</param>
 public sealed record ReviewAdvice(
-    string Summary,
     IReadOnlyList<DiagnosticSuggestion> DiagnosticSuggestions,
     IReadOnlyList<AdvisedFinding> Findings);
 

@@ -25,7 +25,7 @@ public sealed class OllamaOptions
 
     /// <summary>
     /// 是否讓模型提出 Roslyn 以外的額外問題。qwen2.5:3b 實測常虛構不存在的問題或照抄範例，因此預設關閉，
-    /// 只讓模型替 Roslyn 診斷撰寫改善建議與摘要；換用較大的模型後可以開啟。
+    /// 只讓模型替 Roslyn 診斷撰寫改善建議；摘要由 Roslyn 已確認診斷確定性產生。換用較大的模型後可以開啟。
     /// </summary>
     public bool AllowAdditionalFindings { get; init; }
 

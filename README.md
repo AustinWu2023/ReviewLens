@@ -10,7 +10,7 @@
 以 Microsoft 官方 .NET 文件為知識來源，結合 Roslyn 靜態分析與本機 LLM（Ollama）的 **C# AI Code Review 系統**。所有元件都可以在本機執行，程式碼不需要送到外部服務。
 
 > **開發狀態：Phase 1（環境與骨架）大部分完成。**
-> API、Swagger、PostgreSQL + pgvector（EF Core 儲存、bge-m3 語意檢索，Top-5 命中率 100%）、Roslyn 靜態分析（附官方文件引用）、本機 LLM（qwen2.5:3b）改善建議與摘要、CI 都已就緒；LLM 的輸出會先驗證行號與引用才採用（依設計，不預填假資料）。詳見 [Roadmap](#roadmap)。
+> API、Swagger、PostgreSQL + pgvector（EF Core 儲存、bge-m3 語意檢索，Top-5 命中率 100%）、Roslyn 靜態分析（附官方文件引用）、本機 LLM（qwen2.5:3b）改善建議、CI 都已就緒；摘要只由 Roslyn 已確認診斷產生，LLM 輸出會先驗證行號與引用才採用（依設計，不預填假資料）。詳見 [Roadmap](#roadmap)。
 
 ---
 
@@ -50,7 +50,7 @@
 | 資料庫 | PostgreSQL 17 + [pgvector](https://github.com/pgvector/pgvector)（HNSW 索引、cosine 距離） | ✅ |
 | 資料存取 | EF Core 10 + Npgsql + Pgvector.EntityFrameworkCore（Migration） | ✅ |
 | Embedding | Ollama `bge-m3`（1024 維）+ Microsoft.Extensions.AI / OllamaSharp | ✅ |
-| 生成模型 | Ollama `qwen2.5:3b`（Microsoft.Extensions.AI，JSON Schema 結構化輸出） | ✅ 改善建議與摘要 |
+| 生成模型 | Ollama `qwen2.5:3b`（Microsoft.Extensions.AI，JSON Schema 結構化輸出） | ✅ 改善建議（摘要由 Roslyn 確定性產生） |
 | 靜態分析 | Roslyn（Microsoft.CodeAnalysis.CSharp）+ 官方 CA 規則（Microsoft.CodeAnalysis.NetAnalyzers） | ✅ |
 | 測試 | xUnit、WebApplicationFactory | ✅ |
 | CI | GitHub Actions | ✅ |
@@ -202,7 +202,7 @@ docker compose down -v   # 刪除容器與資料
 
 | Method | Route | 說明 | 目前狀態 |
 | --- | --- | --- | --- |
-| `POST` | `/api/reviews` | 提交 C# 原始碼，以 Roslyn 分析並附官方文件引用，再由 LLM 補上改善建議與摘要（回傳 201 與 Location） | ✅ |
+| `POST` | `/api/reviews` | 提交 C# 原始碼，以 Roslyn 分析並附官方文件引用，再由 LLM 補上改善建議（回傳 201 與 Location） | ✅ |
 | `GET` | `/api/reviews/{id}` | 取得 Code Review，找不到回 404 | ✅ |
 | `POST` | `/api/knowledge/import` | 匯入 Markdown 文件到知識庫（切塊並產生向量） | ✅ |
 | `GET` | `/api/knowledge/search` | 查詢知識庫 Top-K 片段與來源（`mode`：`Vector`／`Keyword`／`Hybrid`） | ✅ |
@@ -230,7 +230,7 @@ curl -X POST http://localhost:5080/api/reviews \
   "fileName": "UserService.cs",
   "targetFramework": "net10.0",
   "status": "Completed",
-  "summary": "Roslyn 分析完成，共 3 項（Error 0、Warning 2、Info 1）。AI 摘要（qwen2.5:3b）：這個檔案主要問題是類別名稱使用小寫首字母命名法，不符合命名規範，以及SaveUser方法應該回傳Task而不是async void。",
+  "summary": "Roslyn 分析完成，共 3 項（Error 0、Warning 2、Info 1）。AI（qwen2.5:3b）已為 3 項已確認診斷提供改善建議。",
   "modelName": "qwen2.5:3b",
   "createdAt": "2026-11-20T08:34:50.402031+00:00",
   "completedAt": "2026-11-20T08:34:53.09345+00:00",
@@ -273,9 +273,9 @@ curl -X POST http://localhost:5080/api/reviews \
 - 引用的找法：由規則編號決定文件（白名單的 `ruleId`，或 RL 規則指定的設計指南），再在這幾份文件內檢索最相關的段落。沒有對應文件的診斷（例如 CS 編譯器警告）不附引用。
 - 新版 C# 編譯器已不再回報 CS1998（async 方法沒有 await），因此這類情況不會出現在結果中。
 
-#### LLM 改善建議與摘要
+#### LLM 改善建議
 
-設定 Ollama 時，Roslyn 分析完成後會把「加上行號的程式碼、診斷（D1、D2…）、官方文件片段（E1、E2…）」交給 `qwen2.5:3b`，取得摘要與每個診斷的改善建議（`suggestion`），`modelName` 記錄使用的模型。模型的輸出不直接採用：
+設定 Ollama 時，Roslyn 分析完成後會把「加上行號的程式碼、診斷（D1、D2…）、官方文件片段（E1、E2…）」交給 `qwen2.5:3b`，取得每個診斷的改善建議（`suggestion`），`modelName` 記錄使用的模型。整體摘要只使用 Roslyn 已確認診斷的數量與嚴重程度產生，不採用模型文字。模型的輸出不直接採用：
 
 | 檢查 | 做法 |
 | --- | --- |
@@ -349,6 +349,23 @@ curl "http://localhost:5080/api/knowledge/search?query=class%20name%20PascalCase
 
 更多範例可以直接在 Rider / VS Code 執行 [`src/ReviewLens.Api/ReviewLens.Api.http`](src/ReviewLens.Api/ReviewLens.Api.http)。
 
+### 公開 Demo 範例
+
+[`datasets/review-demo/`](datasets/review-demo/) 內的程式碼均為本專案自行撰寫的合成範例，不包含公司、客戶或產品程式碼。每個案例的預期診斷記錄在 [`expected-results.json`](datasets/review-demo/expected-results.json)，可在 API 啟動後執行：
+
+```bash
+scripts/run-review-demo.sh http://localhost:5080
+```
+
+| 範例 | 驗證重點 |
+| --- | --- |
+| `UserService.cs` | `RL1002`、`RL0001`、`CA2007` 與官方引用 |
+| `NamingExamples.cs` | `RL1001`～`RL1004` 命名規範 |
+| `EventHandlerExample.cs` | 合法事件處理常式不回報 `RL0001` |
+| `CompilerWarningExample.cs` | `CS0168` 沒有對應官方規範時不附引用 |
+
+> 整體摘要由 Roslyn 已確認的診斷產生；LLM 只提供個別改善建議。Demo script 驗證的是 Roslyn 可確認的診斷、例外情境與引用規則。
+
 ## 專案結構
 
 每一層都依相同的功能領域分類（同一個顏色就是同一個功能領域），路徑規則為 `src/ReviewLens.{層}/{功能領域}/{使用案例}/`。
@@ -421,6 +438,7 @@ flowchart TB
 | [`datasets/microsoft-docs/sources.json`](datasets/microsoft-docs/sources.json) | 知識庫文件白名單（路徑、Learn 網址、分類、規則編號、固定的 commit） |
 | [`scripts/`](scripts) | `fetch-docs.sh` 下載白名單文件、`import-docs.sh` 匯入知識庫、`evaluate-retrieval.sh` 檢索評估、`smoke-test.sh` Smoke Test |
 | [`datasets/retrieval-eval/questions.json`](datasets/retrieval-eval/questions.json) | 檢索評估題目與預期文件 |
+| [`datasets/review-demo/`](datasets/review-demo/) | 自行撰寫的公開 Code Review Demo 與預期結果 |
 
 ## 測試
 
@@ -428,11 +446,11 @@ flowchart TB
 dotnet test
 ```
 
-目前共 185 個測試：
+目前共 186 個測試：
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 128 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則、語法錯誤、缺少參考）、建立 Review 與引用、LLM 回應驗證（行號、引用、重複、嚴重程度、逾時與格式錯誤）、JSON Schema 與 Prompt |
+| `ReviewLens.UnitTests` | 129 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則、語法錯誤、缺少參考）、建立 Review 與引用、LLM 回應驗證（行號、引用、重複、嚴重程度、逾時與格式錯誤）、JSON Schema 與 Prompt |
 | `ReviewLens.IntegrationTests` | 57 | 所有 API、驗證錯誤（含白名單與檢索模式）、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、連不上 Ollama 時的 Review、bge-m3 與 qwen2.5 |
 
 有些測試需要外部服務，偵測不到時會自動略過：
@@ -492,4 +510,5 @@ flowchart LR
 - 目前白名單共 21 份（[`sources.json`](datasets/microsoft-docs/sources.json)）：C# 程式碼慣例、.NET 命名設計指南、程式碼分析與程式碼樣式規則、非同步程式設計，以及 CA2007、CA1849、CA2000、CA1001、CA1816、IDE1006 等規則頁。
 - `:::code` 引用的範例程式碼檔案不在白名單內，匯入時會略過；文件中直接寫在 Markdown 的程式碼區塊會保留。
 - `dotnet/docs` 的文件以 [CC-BY-4.0](https://github.com/dotnet/docs/blob/main/LICENSE) 授權、程式碼範例以 [MIT](https://github.com/dotnet/docs/blob/main/LICENSE-CODE) 授權。Review 結果會附上來源連結；本專案不重新散布下載的原始文件。
+- [`datasets/review-demo/`](datasets/review-demo/) 的 C# 範例與預期結果由本專案自行撰寫，不含公司、客戶或產品程式碼。
 - 本專案的授權尚未決定。

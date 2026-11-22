@@ -30,7 +30,7 @@ public sealed class ReviewAdviceTests
     }
 
     [OllamaFact]
-    public async Task LocalOllama_AddsSummaryAndSuggestionForEveryDiagnostic()
+    public async Task LocalOllama_AddsDeterministicNoteAndSuggestionForEveryDiagnostic()
     {
         await using var factory = new LocalOllamaApiFactory();
 
@@ -38,7 +38,7 @@ public sealed class ReviewAdviceTests
 
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("qwen2.5:3b", json.GetProperty("modelName").GetString());
-        Assert.Contains("AI 摘要（qwen2.5:3b）", json.GetProperty("summary").GetString());
+        Assert.Contains("AI（qwen2.5:3b）已為", json.GetProperty("summary").GetString());
 
         // JSON Schema 強制每個診斷都要有建議；預設不允許額外問題，因此全部都是 Roslyn 診斷。
         var findings = json.GetProperty("findings").EnumerateArray().ToList();
