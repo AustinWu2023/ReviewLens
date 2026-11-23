@@ -168,7 +168,7 @@ scripts/import-docs.sh http://localhost:5080   # 匯入知識庫，可重複執�
 ```
 
 - 下載的文件放在 `datasets/microsoft-docs/dotnet-docs/`，不會進版控（避免重新散布原始文件）。
-- 本機約 10 秒下載、7 秒匯入（PostgreSQL + Ollama，共約 180 個片段）；內容沒變的文件回傳 `Unchanged`。
+- 本機約 10 秒下載、5 秒匯入（PostgreSQL + Ollama，共 179 個片段，見[效能量測](docs/performance.md)）；內容沒變的文件回傳 `Unchanged`，21 份合計約 40 ms。
 - 要更新文件時，修改 `sources.json` 的 `revision` 後重新執行這兩個腳本。
 
 試著查詢（中文也可以找到英文規範）：
@@ -366,6 +366,23 @@ scripts/run-review-demo.sh http://localhost:5080
 
 > 整體摘要由 Roslyn 已確認的診斷產生；LLM 只提供個別改善建議。Demo script 驗證的是 Roslyn 可確認的診斷、例外情境與引用規則。
 
+### 效能量測
+
+在 Apple M5 Pro（64 GB）本機量測，詳細結果與量測方式見 [`docs/performance.md`](docs/performance.md)：
+
+| 項目 | 平均 | P95 |
+| --- | --- | --- |
+| 文件索引（21 份、179 個片段） | 約 4.8 秒 | — |
+| 檢索 Vector（預設） | 17 ms | 21 ms |
+| Code Review（含 LLM 建議，Demo 4 個檔案） | 1.08 秒 | 1.74 秒 |
+
+- Review 的耗時約 93% 花在 LLM 產生建議，Roslyn 分析與資料庫合計約 30 ms；診斷越多，耗時越長。
+- 模型閒置 5 分鐘後 Ollama 會卸載模型，之後的第一次 Review 多約 1 秒。
+
+```bash
+ROUNDS=10 scripts/measure-performance.sh http://localhost:5080   # 需要 curl、jq；API 與 Ollama 需已啟動
+```
+
 ## 專案結構
 
 每一層都依相同的功能領域分類（同一個顏色就是同一個功能領域），路徑規則為 `src/ReviewLens.{層}/{功能領域}/{使用案例}/`。
@@ -502,7 +519,7 @@ flowchart LR
 | Phase 2 | 官方文件索引：白名單、Markdown 切塊、Embedding、EF Core Migration、去重 | ✅ 完成（21 份文件） |
 | Phase 3 | RAG 檢索：Query Embedding、pgvector Top-K、Metadata 篩選、檢索評估 | 🟡 向量／全文／混合檢索與評估已完成（Top-5 100%）；待 Metadata 篩選 |
 | Phase 4 | Roslyn 分析 + Ollama 產生 Review、JSON 驗證、引用檢查 | ✅ 完成（額外問題預設關閉，待較大模型評估） |
-| Phase 5 | 測試補強、效能量測、文件與示範資料 | 🟡 進行中 |
+| Phase 5 | 測試補強、效能量測、文件與示範資料 | 🟡 進行中（測試、Demo、效能量測已完成） |
 
 ## 知識來源與授權
 

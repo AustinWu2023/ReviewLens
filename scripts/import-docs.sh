@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 把 scripts/fetch-docs.sh 下載的白名單文件匯入知識庫（POST /api/knowledge/import）。
-# 內容沒變的文件會回傳 Unchanged，可以重複執行。
+# 內容沒變的文件會回傳 Unchanged，可以重複執行。每份文件顯示 API 回應耗時，最後顯示片段數與耗時合計。
 #
 # 用法：scripts/import-docs.sh [API 位址，預設 http://localhost:5080]
 # 需要：curl、jq；先執行 scripts/fetch-docs.sh
@@ -29,6 +29,8 @@ title_of() {
 
 echo "匯入 $(jq '.documents | length' "$SOURCES") 份文件（commit ${REVISION:0:12}）→ ${BASE_URL}"
 failed=0
+total_ms=0
+total_chunks=0
 while IFS=$'\t' read -r path learn_url category rule_id; do
   file="$DOCS/$path"
   payload=$(jq -n \
@@ -42,13 +44,17 @@ while IFS=$'\t' read -r path learn_url category rule_id; do
     '{title: $title, sourceUrl: $sourceUrl, content: $content, sourcePath: $sourcePath,
       sourceRevision: $sourceRevision, category: $category, ruleId: (if $ruleId == "" then null else $ruleId end)}')
 
-  response=$(curl -s -w '\n%{http_code}' -X POST "$BASE_URL/api/knowledge/import" \
+  response=$(curl -s -w '\n%{http_code} %{time_total}' -X POST "$BASE_URL/api/knowledge/import" \
     -H 'Content-Type: application/json' --data-binary "$payload")
-  status="${response##*$'\n'}"
+  read -r status seconds <<<"${response##*$'\n'}"
   body="${response%$'\n'*}"
+  ms=$(awk -v s="$seconds" 'BEGIN { printf "%.0f", s * 1000 }')
+  total_ms=$((total_ms + ms))
 
   if [[ "$status" == "200" ]]; then
-    printf '  ✅ %-9s %3s 塊  %s\n' "$(jq -r '.outcome' <<<"$body")" "$(jq -r '.chunkCount' <<<"$body")" "$path"
+    chunks=$(jq -r '.chunkCount' <<<"$body")
+    total_chunks=$((total_chunks + chunks))
+    printf '  ✅ %-9s %3s 塊 %6s ms  %s\n' "$(jq -r '.outcome' <<<"$body")" "$chunks" "$ms" "$path"
   else
     printf '  ❌ HTTP %s  %s\n     %s\n' "$status" "$path" "$body" >&2
     failed=1
@@ -56,4 +62,4 @@ while IFS=$'\t' read -r path learn_url category rule_id; do
 done < <(jq -r '.documents[] | [.path, .learnUrl, .category, (.ruleId // "")] | @tsv' "$SOURCES")
 
 [[ $failed -eq 0 ]] || { echo "❌ 部分文件匯入失敗" >&2; exit 1; }
-echo "✅ 匯入完成"
+echo "✅ 匯入完成：${total_chunks} 個片段，API 耗時合計 ${total_ms} ms"
