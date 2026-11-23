@@ -306,6 +306,23 @@ scripts/review-changes.sh src/Orders/OrderService.cs origin/develop   # 與其�
 
 只有刪除、沒有新增或修改的行時不會送出；尚未加入 Git 的新檔案會審查整個檔案。
 
+#### 除錯資訊（`debug=true`）
+
+`POST /api/reviews?debug=true` 會在回應中多一個 `debug` 欄位，列出實際送給 LLM 的官方片段（代號、來源、文件與章節），用來檢查規範檢查的檢索品質。這些資訊不保存，`GET /api/reviews/{id}` 不會回傳。格式示意：
+
+```json
+"debug": {
+  "adviceRequested": true,
+  "evidence": [
+    { "label": "E1", "source": "Diagnostic", "chunkId": "…", "title": "Asynchronous programming scenarios", "heading": "Return 'async void' only from event handlers", "url": "https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios" },
+    { "label": "E2", "source": "Related", "chunkId": "…", "title": "C# coding conventions", "heading": "String data", "url": "…" }
+  ]
+}
+```
+
+- `source`：`Diagnostic` 是依 Roslyn 診斷的規則編號找到的引用；`Related` 是以程式碼內容檢索到的相關片段。
+- 需要設定 `Reviews:AllowDebug=true`（Development 環境已開啟）；未開啟時帶 `debug=true` 會回傳 400。
+
 #### LLM 改善建議
 
 設定 Ollama 時，Roslyn 分析完成後會把「加上行號的程式碼、診斷（D1、D2…）、官方文件片段（E1、E2…）」交給 `qwen3.5:9b`，取得每個診斷的改善建議（`suggestion`），`modelName` 記錄使用的模型。整體摘要只使用 Roslyn 已確認診斷的數量與嚴重程度產生，不採用模型文字。模型的輸出不直接採用：
@@ -515,12 +532,12 @@ flowchart TB
 dotnet test
 ```
 
-目前共 207 個測試：
+目前共 213 個測試：
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 142 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、Nullable 註記、語法錯誤、缺少參考）、台灣用語轉換、建立 Review 與引用、只審查異動行、LLM 回應驗證（行號、引用、重複、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定 |
-| `ReviewLens.IntegrationTests` | 65 | 所有 API、驗證錯誤（含白名單、檢索模式、`sourcePath` 數量與 `changedLines` 範圍）、只審查異動行、依文件路徑篩選、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、連不上 Ollama 時的 Review、bge-m3 與 qwen3.5 |
+| `ReviewLens.UnitTests` | 144 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、Nullable 註記、語法錯誤、缺少參考）、台灣用語轉換、建立 Review 與引用、只審查異動行、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定 |
+| `ReviewLens.IntegrationTests` | 69 | 所有 API、驗證錯誤（含白名單、檢索模式、`sourcePath` 數量與 `changedLines` 範圍）、只審查異動行、除錯資訊（`debug=true` 與 `Reviews:AllowDebug`）、依文件路徑篩選、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、連不上 Ollama 時的 Review、bge-m3 與 qwen3.5 |
 
 有些測試需要外部服務，偵測不到時會自動略過：
 

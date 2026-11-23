@@ -16,6 +16,19 @@ public static class ReviewResponseMapper
         review.CompletedAt,
         review.Findings.Select(ToResponse).ToList());
 
+    public static ReviewDebugResponse ToDebug(AppReviews.CreateReview.ReviewTrace trace) => new(
+        trace.AdviceRequested,
+        trace.Evidence
+            .Select(e => new EvidenceResponse(e.Label, ToEvidenceSource(e.Source), e.ChunkId, e.Title, e.Heading, e.SourceUrl))
+            .ToList());
+
+    public static EvidenceSource ToEvidenceSource(AppReviews.CreateReview.EvidenceSource source) => source switch
+    {
+        AppReviews.CreateReview.EvidenceSource.Diagnostic => EvidenceSource.Diagnostic,
+        AppReviews.CreateReview.EvidenceSource.Related => EvidenceSource.Related,
+        _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
+    };
+
     public static FindingResponse ToResponse(AppReviews.ReviewFindingDetails finding) => new(
         finding.StartLine,
         finding.EndLine,

@@ -49,4 +49,15 @@ public sealed class ReviewAdviceTests
             Assert.False(string.IsNullOrWhiteSpace(f.GetProperty("suggestion").GetString()));
         });
     }
+
+    [OllamaFact]
+    public async Task LocalOllama_WithDebug_RecordsThatAdviceWasRequested()
+    {
+        await using var factory = new LocalOllamaApiFactory(allowDebug: true);
+
+        var response = await factory.CreateClient().PostAsJsonAsync("/api/reviews?debug=true", AsyncVoidCode);
+
+        var debug = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("debug");
+        Assert.True(debug.GetProperty("adviceRequested").GetBoolean());
+    }
 }
