@@ -109,6 +109,25 @@ public sealed class KnowledgePersistenceTests(PostgresDatabaseFixture database) 
     }
 
     [PostgresFact]
+    public async Task Search_KeywordMode_BreaksTiesByDocumentAndChunkOrder()
+    {
+        // 8 個內容相同的片段分數相同；同分時要依文件中的順序排列，不能依隨機產生的片段 Id，
+        // 否則重新匯入（例如全新環境）後排名會改變，檢索評估無法重現。
+        var sections = Enumerable.Range(1, 8).Select(i => $"## Part {i}\n\nCall Dispose before the object goes out of scope.");
+        await using var factory = new PostgresApiFactory();
+        var client = factory.CreateClient();
+        await ImportAsync(client, "rev-1", "# Disposal\n\n" + string.Join("\n\n", sections));
+
+        var json = await client.GetFromJsonAsync<JsonElement>("/api/knowledge/search?query=Dispose&mode=Keyword&topK=8");
+
+        var results = json.GetProperty("results").EnumerateArray().ToList();
+        Assert.Single(results.Select(r => r.GetProperty("score").GetDouble()).Distinct());
+        Assert.Equal(
+            Enumerable.Range(1, 8).Select(i => $"Part {i}"),
+            results.Select(r => r.GetProperty("heading").GetString()));
+    }
+
+    [PostgresFact]
     public async Task Search_HybridMode_FusesVectorAndKeywordResults()
     {
         await using var factory = new PostgresApiFactory();

@@ -8,7 +8,7 @@
 | --- | --- | --- | --- | --- |
 | **Vector（預設）** | **92.3%** | **100%** | **0.962** | 17 ms |
 | Hybrid（RRF） | 84.6% | 100% | 0.923 | 18 ms |
-| Keyword（全文檢索） | 42.3% | 69.2% | 0.551 | 3 ms |
+| Keyword（全文檢索） | 42.3% | 65.4% | 0.538 | 3 ms |
 
 - 計畫書 Phase 3 的驗收目標為 Top-5 命中率 ≥ 80%：**Vector 與 Hybrid 都達到 100%**。
 - Vector 的第一名命中率比 Hybrid 高，因此預設使用 Vector；Hybrid 與 Keyword 可用 `mode` 參數指定。
@@ -27,7 +27,8 @@
   scripts/evaluate-retrieval.sh http://localhost:5080 Vector Keyword Hybrid
   ```
 
-- 切塊調整紀錄：PR #15 起，切塊時略過「See also」、「Related links」等只有連結清單的章節（片段從 198 個減為 179 個）。重新評估後 Vector 與 Hybrid 不變，Keyword 的 Hit@5 由 65.4% 提升為 69.2%；本報告為調整後的數字。
+- 切塊調整紀錄：PR #15 起，切塊時略過「See also」、「Related links」等只有連結清單的章節（片段從 198 個減為 179 個）。重新評估後 Vector 與 Hybrid 不變。
+- 排序修正紀錄（2026-11-23）：全新環境重建驗證時，Keyword 的結果和原本的報告不同。原因是同分的片段以隨機產生的片段 Id 排序，重新匯入後順序就會改變；例如「Do not directly await a Task」的第 5、6 名同分（4.0），預期的 CA2007 片段在原本的資料庫排第 5 名（文件名次 3），在新資料庫排第 6 名，掉出 Top-5。改為同分時依文件與片段順序排序後，兩個環境的結果完全相同；Keyword 的 Hit@5 由 69.2% 更正為 65.4%、MRR@5 由 0.551 更正為 0.538。Vector 與 Hybrid 不受影響。
 - 題目調整紀錄：「在 async 方法裡面呼叫同步版本的方法，例如 Thread.Sleep」原本只接受 CA1849，但 CA1849 頁面沒有提到 `Thread.Sleep`，而 `async-scenarios` 的「Yield for tasks in a nonblocking manner」正好說明它的替代方式，因此把 `async-scenarios` 也列為可接受的文件。
 
 ## 限制與後續
@@ -59,15 +60,15 @@
 | 指標 | 結果 |
 | --- | --- |
 | Hit@1 | 42.3% |
-| Hit@5 | 69.2% |
-| MRR@5 | 0.551 |
+| Hit@5 | 65.4% |
+| MRR@5 | 0.538 |
 | 平均耗時 | 3 ms |
 
 第一名不是預期文件的題目：
 
 | 題目 | 預期文件名次 | 實際第一名 |
 | --- | --- | --- |
-| Do not directly await a Task | 3 | `csharp/asynchronous-programming/async-return-types.md` |
+| Do not directly await a Task | 未進入 Top-5 | `csharp/asynchronous-programming/async-return-types.md` |
 | 在 async 方法裡面呼叫同步版本的方法，例如 Thread.Sleep | 2 | `csharp/asynchronous-programming/async-return-types.md` |
 | 非同步方法名稱要加 Async 後綴嗎？ | 2 | `csharp/asynchronous-programming/async-return-types.md` |
 | 物件超出範圍之前沒有呼叫 Dispose | 2 | `fundamentals/code-analysis/quality-rules/ca1001.md` |

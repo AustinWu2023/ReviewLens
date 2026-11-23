@@ -84,14 +84,18 @@ public sealed class PostgresKnowledgeRetriever(ReviewLensDbContext db, ITextEmbe
         }
 
         // 參數為 null 時 PostgreSQL 無法推斷型別，因此有無篩選分成兩個查詢。
+        // 同分時依文件（source_key）與片段順序（chunk_index）排序；不用片段 Id，因為 Id 在匯入時隨機產生，
+        // 重新匯入後同分片段的順序會改變，檢索評估就無法在其他環境重現。
         FormattableString sql;
         if (paths is null)
         {
             sql = $"""
                 SELECT c.id AS chunk_id, ts_rank_cd(c.search_vector, q)::float8 AS rank
-                FROM knowledge_chunks c, to_tsquery('english', {tsQuery}) q
+                FROM knowledge_chunks c
+                JOIN knowledge_documents d ON d.id = c.document_id,
+                     to_tsquery('english', {tsQuery}) q
                 WHERE c.search_vector @@ q
-                ORDER BY rank DESC, c.id
+                ORDER BY rank DESC, d.source_key, c.chunk_index
                 LIMIT {limit}
                 """;
         }
@@ -103,7 +107,7 @@ public sealed class PostgresKnowledgeRetriever(ReviewLensDbContext db, ITextEmbe
                 JOIN knowledge_documents d ON d.id = c.document_id,
                      to_tsquery('english', {tsQuery}) q
                 WHERE c.search_vector @@ q AND d.source_path = ANY({paths})
-                ORDER BY rank DESC, c.id
+                ORDER BY rank DESC, d.source_key, c.chunk_index
                 LIMIT {limit}
                 """;
         }

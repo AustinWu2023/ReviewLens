@@ -92,6 +92,7 @@ Domain entity ──▶ Application DTO (record) ──▶ API Response (record)
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)（版本由 [`global.json`](global.json) 鎖定為 10.0.x）
 - Docker（Docker Desktop 或 OrbStack 皆可），用來啟動 PostgreSQL
 - [Ollama](https://ollama.com/)（選用），用來產生 Embedding 與 Review
+- `git`、`curl`、`jq`：下載官方文件與執行 `scripts/` 內的腳本（macOS 可用 `brew install jq` 安裝 jq）
 
 ### 1. 取得原始碼
 
@@ -104,8 +105,8 @@ git config core.hooksPath .githooks   # 啟用 pre-push hook（見「開發流�
 ### 2. 啟動 PostgreSQL + pgvector
 
 ```bash
-docker compose up -d
-docker compose ps        # 狀態應為 healthy
+docker compose up -d --wait   # 等到資料庫狀態為 healthy 才結束
+docker compose ps             # STATUS 應顯示 (healthy)
 ```
 
 - 只允許本機（`127.0.0.1:5432`）連線，不對外開放。
@@ -131,6 +132,8 @@ dotnet run --project src/ReviewLens.Api --launch-profile http
 ```
 
 開啟 Swagger UI：**http://localhost:5080/swagger**
+
+> 第一次啟動（資料庫還是空的）時，log 會出現一筆查詢 `__ef_migrations_history` 失敗的 `fail:` 訊息。這是 EF Core 在 Migration 紀錄表建立之前的正常檢查，接著就會套用 Migration，不需要處理。
 
 確認服務狀態：
 
@@ -345,7 +348,7 @@ curl "http://localhost:5080/api/knowledge/search?query=class%20name%20PascalCase
 | --- | --- | --- | --- | --- |
 | **Vector（預設）** | **92.3%** | **100%** | **0.962** | 18 ms |
 | Hybrid | 84.6% | 100% | 0.923 | 18 ms |
-| Keyword | 42.3% | 69.2% | 0.551 | 3 ms |
+| Keyword | 42.3% | 65.4% | 0.538 | 3 ms |
 
 目前文件只有 21 份，bge-m3 本身就能處理 `CA2007` 這類識別字，混合檢索沒有帶來改善，因此預設使用 Vector；文件增加後再用 `scripts/evaluate-retrieval.sh` 重新比較。
 
@@ -465,18 +468,18 @@ flowchart TB
 dotnet test
 ```
 
-目前共 186 個測試：
+目前共 187 個測試：
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
 | `ReviewLens.UnitTests` | 129 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則、語法錯誤、缺少參考）、建立 Review 與引用、LLM 回應驗證（行號、引用、重複、嚴重程度、逾時與格式錯誤）、JSON Schema 與 Prompt |
-| `ReviewLens.IntegrationTests` | 57 | 所有 API、驗證錯誤（含白名單與檢索模式）、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、連不上 Ollama 時的 Review、bge-m3 與 qwen2.5 |
+| `ReviewLens.IntegrationTests` | 58 | 所有 API、驗證錯誤（含白名單與檢索模式）、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、連不上 Ollama 時的 Review、bge-m3 與 qwen2.5 |
 
 有些測試需要外部服務，偵測不到時會自動略過：
 
 | 標記 | 數量 | 需要 | 說明 |
 | --- | --- | --- | --- |
-| `[PostgresFact]` | 8 | `docker compose up -d` | 使用獨立的 `reviewlens_test` 資料庫，每次執行都會重建；以假的向量產生器取代 Ollama。CI 會啟動 PostgreSQL 並設定 `REVIEWLENS_TEST_POSTGRES`，此時連不上會直接失敗，不會略過 |
+| `[PostgresFact]` | 9 | `docker compose up -d` | 使用獨立的 `reviewlens_test` 資料庫，每次執行都會重建；以假的向量產生器取代 Ollama。CI 會啟動 PostgreSQL 並設定 `REVIEWLENS_TEST_POSTGRES`，此時連不上會直接失敗，不會略過 |
 | `[OllamaFact]` | 5 | 本機 Ollama | 實際呼叫 bge-m3 與 qwen2.5:3b；CI 上沒有 Ollama，會顯示為「略過」。可用 `REVIEWLENS_TEST_OLLAMA_URL` 指定其他位址 |
 
 ### Smoke Test
