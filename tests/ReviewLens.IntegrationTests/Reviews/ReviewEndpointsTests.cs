@@ -61,6 +61,42 @@ public sealed class ReviewEndpointsTests(ApiFactory factory) : IClassFixture<Api
     }
 
     [Fact]
+    public async Task CreateReview_WithChangedLines_OnlyReportsFindingsOnThoseLines()
+    {
+        // 第 1 行有 RL1002（類別名稱），第 3 行有 RL0001（async void）；只有第 3～6 行異動。
+        var response = await _client.PostAsJsonAsync("/api/reviews", new
+        {
+            fileName = "UserService.cs",
+            code = "public class userService\n{\n    public async void SaveUser()\n    {\n        await Task.Delay(100);\n    }\n}",
+            changedLines = new[] { new { start = 3, end = 6 } },
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var ids = json.GetProperty("findings").EnumerateArray().Select(f => f.GetProperty("diagnosticId").GetString()).ToList();
+        Assert.Contains("RL0001", ids);
+        Assert.DoesNotContain("RL1002", ids);
+        Assert.Contains("只審查異動的 4 行（1 段）", json.GetProperty("summary").GetString());
+    }
+
+    [Theory]
+    [InlineData("[]", "changedLines")]
+    [InlineData("""[{"start":0,"end":1}]""", "changedLines[0].start")]
+    [InlineData("""[{"start":3,"end":2}]""", "changedLines[0].end")]
+    [InlineData("""[{"start":1,"end":4}]""", "changedLines[0].end")]
+    public async Task CreateReview_WithInvalidChangedLines_Returns400(string changedLines, string field)
+    {
+        var body = $$"""{"fileName":"A.cs","code":"class A\n{\n}","changedLines":{{changedLines}}}""";
+
+        var response = await _client.PostAsync("/api/reviews", new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var fields = json.GetProperty("errors").EnumerateArray().Select(e => e.GetProperty("name").GetString()).ToList();
+        Assert.Contains(field, fields);
+    }
+
+    [Fact]
     public async Task GetReview_UnknownId_ReturnsNotFound()
     {
         var response = await _client.GetAsync($"/api/reviews/{Guid.NewGuid()}");

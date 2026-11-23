@@ -48,6 +48,22 @@
         "CS8632"
       ],
       "notes": "Demonstrates public field naming (design guidelines) and private field conventions; nullable annotations do not raise CS8632."
+    },
+    {
+      "file": "UserService.cs",
+      "changedLines": [
+        {
+          "start": 4,
+          "end": 7
+        }
+      ],
+      "mustContainDiagnosticIds": [
+        "RL0001"
+      ],
+      "mustNotContainDiagnosticIds": [
+        "RL1002"
+      ],
+      "notes": "Reviews only the changed lines (4-7): the async void method is reported, the class name on line 2 is not."
     }
   ]
 }

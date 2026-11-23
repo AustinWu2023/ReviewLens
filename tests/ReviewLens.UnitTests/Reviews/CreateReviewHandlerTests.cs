@@ -141,6 +141,53 @@ public sealed class CreateReviewHandlerTests
     }
 
     [Fact]
+    public async Task ChangedLines_KeepOnlyDiagnosticsOnChangedLines_AndOnlySendThoseToLlm()
+    {
+        var retriever = new FakeRetriever();
+        var advisor = new FakeAdvisor(_ => new ReviewAdvice([new DiagnosticSuggestion("D1", "用 using 宣告。")], []));
+        var multiLine = new CodeDiagnostic("RL0001", "t", "m", DomainSeverity.Warning, 6, 8, "Async", []);
+        var handler = Handler([Diagnostic("CS0168", 2), Diagnostic("CA2000", 5), multiLine, Diagnostic("CA2000", 9)], retriever, advisor);
+
+        var review = await handler.HandleAsync(Command with { ChangedLines = [new(4, 5), new(8, 8)] }, CancellationToken.None);
+
+        // 第 5 行在異動範圍內；第 6～8 行的診斷與第 8 行重疊；第 2、9 行沒有異動。
+        Assert.Equal([5, 6], review.Findings.Select(f => f.StartLine));
+        Assert.Equal("用 using 宣告。", review.Findings[0].Suggestion);
+        Assert.Equal(["D1", "D2"], advisor.LastRequest!.Diagnostics.Select(d => d.Label));
+        Assert.Equal([5, 6], advisor.LastRequest.Diagnostics.Select(d => d.Diagnostic.StartLine));
+        Assert.StartsWith("Roslyn 分析完成，共 2 項（Error 0、Warning 2、Info 0）。只審查異動的 3 行（2 段），未異動行上的 2 項診斷已略過。", review.Summary);
+    }
+
+    [Fact]
+    public async Task ChangedLines_WithoutDiagnosticsInRange_DoNotCallLlm()
+    {
+        var advisor = new FakeAdvisor(_ => throw new InvalidOperationException("不應呼叫 LLM"));
+        var handler = Handler([Diagnostic("CA2000", 9)], new FakeRetriever(), advisor);
+
+        var review = await handler.HandleAsync(Command with { ChangedLines = [new(1, 3)] }, CancellationToken.None);
+
+        Assert.Empty(review.Findings);
+        Assert.Null(advisor.LastRequest);
+        Assert.Contains("未異動行上的 1 項診斷已略過", review.Summary);
+    }
+
+    [Fact]
+    public async Task ChangedLines_DiscardAdditionalAiFindingsOutsideChangedLines()
+    {
+        var advisor = new FakeAdvisor(_ => new ReviewAdvice([],
+            [
+                new AdvisedFinding(3, 3, "Info", "Design", "在異動範圍內", null, []),
+                new AdvisedFinding(8, 8, "Info", "Design", "不在異動範圍內", null, []),
+            ]),
+            allowFindings: true);
+        var handler = Handler([], new FakeRetriever(), advisor);
+
+        var review = await handler.HandleAsync(Command with { ChangedLines = [new(2, 4)] }, CancellationToken.None);
+
+        Assert.Equal(["在異動範圍內"], review.Findings.Select(f => f.Message));
+    }
+
+    [Fact]
     public void Summary_CountsSeveritiesAndSkippedDiagnostics()
     {
         var summary = CreateReviewHandler.Summarize(
