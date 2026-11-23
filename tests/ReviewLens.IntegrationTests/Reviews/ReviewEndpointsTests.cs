@@ -97,6 +97,37 @@ public sealed class ReviewEndpointsTests(ApiFactory factory) : IClassFixture<Api
     }
 
     [Fact]
+    public async Task CreateReview_WithoutDebug_HasNoDebugProperty()
+    {
+        var response = await _client.PostAsJsonAsync("/api/reviews", new { fileName = "A.cs", code = "public class A { }" });
+
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(json.TryGetProperty("debug", out _));
+    }
+
+    [Fact]
+    public async Task CreateReview_WithDebug_WhenNotAllowed_Returns400()
+    {
+        var response = await _client.PostAsJsonAsync("/api/reviews?debug=true", new { fileName = "A.cs", code = "public class A { }" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("debug", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task CreateReview_WithDebug_WhenAllowed_ReturnsTrace()
+    {
+        await using var debugFactory = new DebugApiFactory();
+
+        var response = await debugFactory.CreateClient().PostAsJsonAsync("/api/reviews?debug=true", new { fileName = "A.cs", code = "public class a { }" });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var debug = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("debug");
+        Assert.False(debug.GetProperty("adviceRequested").GetBoolean()); // 測試環境沒有設定 LLM
+        Assert.Empty(debug.GetProperty("evidence").EnumerateArray());
+    }
+
+    [Fact]
     public async Task GetReview_UnknownId_ReturnsNotFound()
     {
         var response = await _client.GetAsync($"/api/reviews/{Guid.NewGuid()}");

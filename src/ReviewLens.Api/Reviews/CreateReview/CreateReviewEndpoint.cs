@@ -1,11 +1,15 @@
 using FastEndpoints;
+using FluentValidation.Results;
 using ReviewLens.Api.Reviews.GetReview;
 using ReviewLens.Application.Reviews.CreateReview;
 
 namespace ReviewLens.Api.Reviews.CreateReview;
 
-public sealed class CreateReviewEndpoint(CreateReviewHandler handler) : Endpoint<CreateReviewRequest, ReviewResponse>
+public sealed class CreateReviewEndpoint(CreateReviewHandler handler, IConfiguration configuration) : Endpoint<CreateReviewRequest, ReviewResponse>
 {
+    /// <summary>允許 <c>debug=true</c> 的設定；預設關閉，開發環境在 appsettings.Development.json 開啟。</summary>
+    public const string AllowDebugKey = "Reviews:AllowDebug";
+
     public override void Configure()
     {
         Post("/api/reviews");
@@ -26,17 +30,25 @@ public sealed class CreateReviewEndpoint(CreateReviewHandler handler) : Endpoint
 
     public override async Task HandleAsync(CreateReviewRequest req, CancellationToken ct)
     {
+        if (req.Debug && !configuration.GetValue<bool>(AllowDebugKey))
+        {
+            AddError(new ValidationFailure("debug", $"目前的環境不允許 debug（需要設定 {AllowDebugKey}=true）。"));
+            ThrowIfAnyErrors();
+        }
+
+        var trace = req.Debug ? new ReviewTrace() : null;
         var review = await handler.HandleAsync(
             new CreateReviewCommand(
                 req.FileName,
                 req.Code,
                 req.TargetFramework,
                 req.ChangedLines?.Select(r => new Application.Reviews.CreateReview.ChangedLineRange(r.Start, r.End)).ToList()),
+            trace,
             ct);
 
         await Send.CreatedAtAsync<GetReviewEndpoint>(
             new { id = review.Id },
-            ReviewResponseMapper.ToResponse(review),
+            ReviewResponseMapper.ToResponse(review) with { Debug = trace is null ? null : ReviewResponseMapper.ToDebug(trace) },
             cancellation: ct);
     }
 }

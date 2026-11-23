@@ -40,6 +40,12 @@ public sealed class UnreachableDatabaseApiFactory() : ApiFactory(new Dictionary<
     ["ConnectionStrings:ReviewLens"] = "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=2",
 });
 
+/// <summary>允許 Review 回傳除錯資訊（<c>Reviews:AllowDebug</c>）。</summary>
+public sealed class DebugApiFactory() : ApiFactory(new Dictionary<string, string>
+{
+    ["Reviews:AllowDebug"] = "true",
+});
+
 /// <summary>Ollama 位址指向沒有服務的連接埠，用來驗證 /health 的 Unhealthy 行為。</summary>
 public sealed class UnreachableOllamaApiFactory() : ApiFactory(new Dictionary<string, string>
 {
@@ -47,14 +53,19 @@ public sealed class UnreachableOllamaApiFactory() : ApiFactory(new Dictionary<st
 });
 
 /// <summary>連線本機 Ollama；搭配 <see cref="OllamaFactAttribute"/>，沒有 Ollama 時測試會略過。</summary>
-public sealed class LocalOllamaApiFactory(string? chatModel = null) : ApiFactory(BuildSettings(chatModel))
+public sealed class LocalOllamaApiFactory(string? chatModel = null, bool allowDebug = false) : ApiFactory(BuildSettings(chatModel, allowDebug))
 {
-    private static Dictionary<string, string> BuildSettings(string? chatModel)
+    private static Dictionary<string, string> BuildSettings(string? chatModel, bool allowDebug)
     {
         var settings = new Dictionary<string, string> { ["Ollama:BaseUrl"] = OllamaFactAttribute.BaseUrl };
         if (chatModel is not null)
         {
             settings["Ollama:ChatModel"] = chatModel;
+        }
+
+        if (allowDebug)
+        {
+            settings["Reviews:AllowDebug"] = "true";
         }
 
         return settings;

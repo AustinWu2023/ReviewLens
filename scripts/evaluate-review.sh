@@ -8,10 +8,15 @@
 #   2. 改善建議（suggestionCases）：Roslyn 診斷的 AI 建議是否包含預期的內容（例如正確的新名稱）；
 #      案例可指定 changedLines，以只審查異動的方式送出。
 #   3. 語言：所有 AI 文字（問題、建議）是否含有中文（\p{Han}）。
+#   4. 檢索（以 debug=true 取得送給 LLM 的官方片段）：
+#      - Retrieval Recall@K：違規程式碼的 Review 中，預期的規範章節（guideline.path + section）有送給 LLM 的比例。
+#      - Precision@K：送給 LLM 的片段中，屬於預期章節的比例（平均）。
+#      - 條件式 Review Recall：已送出預期章節時，AI 找到問題的比例；用來區分瓶頸在檢索還是模型。
 #
 # 用法：scripts/evaluate-review.sh [API 位址，預設 http://localhost:5080]
 #   RUNS  每個案例的執行次數（預設 3；Temperature 為 0.1，結果大致固定）
-# 規範檢查需要 API 開啟 AI 額外問題，例如：Ollama__AllowAdditionalFindings=true dotnet run ...
+# 規範檢查需要 API 開啟 AI 額外問題與除錯資訊，例如：
+#   Ollama__AllowAdditionalFindings=true Reviews__AllowDebug=true dotnet run ...（Development 環境已預設開啟 AllowDebug）
 # 需要：curl、jq。
 set -euo pipefail
 
@@ -19,6 +24,7 @@ BASE_URL="${1:-http://localhost:5080}"
 RUNS="${RUNS:-3}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CASES="$ROOT/datasets/review-eval/cases.json"
+SOURCES="$ROOT/datasets/microsoft-docs/sources.json"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
@@ -33,9 +39,9 @@ review() { # review <種類> <案例 JSON> <第幾次>：送出 Review，把案�
   local payload
   payload=$(jq -c '{fileName: "Sample.cs", code: (.code | join("\n")), targetFramework: "net10.0"}
     + (if .changedLines then {changedLines} else {} end)' <<<"$2")
-  curl -fsS -X POST "$BASE_URL/api/reviews" -H 'Content-Type: application/json' --data "$payload" \
+  curl -fsS -X POST "$BASE_URL/api/reviews?debug=true" -H 'Content-Type: application/json' --data "$payload" \
     | jq -c --arg kind "$1" --argjson case "$2" --argjson run "$3" '{kind: $kind, run: $run, case: $case, response: .}' \
-    || fail "$(jq -r .id <<<"$2")：Review 失敗"
+    || fail "$(jq -r .id <<<"$2")：Review 失敗（若回傳 400，請設定 Reviews__AllowDebug=true）"
 }
 
 for ((run = 1; run <= RUNS; run++)); do
@@ -46,12 +52,16 @@ done >"$WORK/results.jsonl"
 jq -e -s '[.[] | select(.kind == "guideline") | .response.summary | test("AI 另提出|AI（")] | any' "$WORK/results.jsonl" >/dev/null \
   || echo "⚠️  回應中沒有 AI 的結果，請確認 Ollama 已啟動且 Ollama__AllowAdditionalFindings=true" >&2
 
-jq -r -s --arg model "$MODEL" --argjson runs "$RUNS" --arg date "$(date '+%Y-%m-%d')" '
+jq -r -s --arg model "$MODEL" --argjson runs "$RUNS" --arg date "$(date '+%Y-%m-%d')" \
+  --argjson urlToPath "$(jq -c '[.documents[] | {key: .learnUrl, value: .path}] | from_entries' "$SOURCES")" '
   def pct(a; b): if b == 0 then "-" else "\((a / b * 1000 | round) / 10)%" end;
   def overlaps(f; e): f.startLine <= e.endLine and f.endLine >= e.startLine;
   def mentions(f; words): ((f.message + " " + (f.suggestion // "")) | ascii_downcase) as $t
     | any(words[]; . as $w | $t | contains($w | ascii_downcase));
   def chinese: test("\\p{Han}");
+  def norm: ascii_downcase | gsub("`"; "") | gsub("^\\s+|\\s+$"; "");
+  def section_hit(ev; g): ($urlToPath[ev.url] // ev.url) == g.path and ((ev.heading // "") | norm) == (g.section | norm);
+  def doc_hit(ev; g): ($urlToPath[ev.url] // ev.url) == g.path;
 
   # 每次 Review 的評分
   map(. as $r
@@ -59,7 +69,15 @@ jq -r -s --arg model "$MODEL" --argjson runs "$RUNS" --arg date "$(date '+%Y-%m-
     | ($r.response.findings | map(select(.source == "RoslynConfirmed"))) as $roslyn
     | if $r.kind == "guideline" then
         $r.case.expected as $e
+        | ($r.response.debug.evidence // []) as $ev
         | {kind, id: $r.case.id, run, violation: ($e != null),
+           evidence: ($ev | length),
+           retrieval: (if $e == null then null
+                       elif any($ev[]; section_hit(.; $r.case.guideline)) then "章節"
+                       elif any($ev[]; doc_hit(.; $r.case.guideline)) then "只有文件"
+                       else "沒有" end),
+           precision: (if $e == null or ($ev | length) == 0 then null
+                       else ($ev | map(select(section_hit(.; $r.case.guideline))) | length) / ($ev | length) end),
            roslyn: ($roslyn | map(.diagnosticId)),
            result: (if $e == null then (if ($ai | length) == 0 then "通過" else "誤報" end)
                     elif any($ai[]; overlaps(.; $e) and mentions(.; $e.keywords)) then "找到"
@@ -93,6 +111,11 @@ jq -r -s --arg model "$MODEL" --argjson runs "$RUNS" --arg date "$(date '+%Y-%m-
     "| 指標 | 結果 | 說明 |",
     "| --- | --- | --- |",
     "| 規範檢查：找到率 | \(pct($v | map(select(.result == "找到")) | length; $v | length)) | 違規程式碼中，AI 在正確的行指出正確的問題 |",
+    "| 檢索：Retrieval Recall@K（章節） | \(pct($v | map(select(.retrieval == "章節")) | length; $v | length)) | 違規程式碼的預期規範章節有送給 LLM 的比例（K = 送出的片段數，最多 6） |",
+    "| 檢索：Retrieval Recall@K（文件） | \(pct($v | map(select(.retrieval != "沒有")) | length; $v | length)) | 至少送出預期文件的任一章節 |",
+    "| 檢索：Precision@K（章節） | \(pct($v | map(.precision // 0) | add // 0; $v | length)) | 送給 LLM 的片段中屬於預期章節的比例（平均） |",
+    "| 條件式 Review Recall | \(pct($v | map(select(.retrieval == "章節" and .result == "找到")) | length; $v | map(select(.retrieval == "章節")) | length)) | 已送出預期章節時，AI 找到問題的比例（\($v | map(select(.retrieval == "章節")) | length) 次） |",
+    "| 未送出章節時的 Review Recall | \(pct($v | map(select(.retrieval != "章節" and .result == "找到")) | length; $v | map(select(.retrieval != "章節")) | length)) | 沒有送出預期章節，AI 仍找到問題的比例（\($v | map(select(.retrieval != "章節")) | length) 次） |",
     "| 規範檢查：只有行號對 | \(pct($v | map(select(.result == "只有行號對")) | length; $v | length)) | 行號正確，但理由沒有提到預期的關鍵字 |",
     "| 規範檢查：乾淨程式碼誤報率 | \(pct($c | map(select(.result == "誤報")) | length; $c | length)) | 沒有問題的程式碼，被 AI 指出問題的比例 |",
     "| 規範檢查：違規程式碼的多餘問題 | \($v | map(.extra) | add // 0) 項 | 與預期行號不重疊的 AI 問題（共 \($v | length) 次 Review） |",
@@ -101,9 +124,9 @@ jq -r -s --arg model "$MODEL" --argjson runs "$RUNS" --arg date "$(date '+%Y-%m-
     "",
     "## 規範檢查（違規程式碼）",
     "",
-    "| 案例 | 結果 | AI 的第一個問題 |",
-    "| --- | --- | --- |",
-    ($v | group_by(.id)[] | "| `\(.[0].id)` | \(map(.result) | group_by(.) | map("\(.[0]) \(length)") | join("、")) | \(.[0].sample | gsub("\\|"; "\\\\|") | gsub("\n"; " ")) |"),
+    "| 案例 | 檢索 | 結果 | AI 的第一個問題 |",
+    "| --- | --- | --- | --- |",
+    ($v | group_by(.id)[] | "| `\(.[0].id)` | \(map(.retrieval) | group_by(.) | map("\(.[0]) \(length)") | join("、")) | \(map(.result) | group_by(.) | map("\(.[0]) \(length)") | join("、")) | \(.[0].sample | gsub("\\|"; "\\\\|") | gsub("\n"; " ")) |"),
     "",
     "## 規範檢查（乾淨程式碼）",
     "",

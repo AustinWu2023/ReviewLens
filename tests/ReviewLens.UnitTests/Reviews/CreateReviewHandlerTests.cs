@@ -188,6 +188,34 @@ public sealed class CreateReviewHandlerTests
     }
 
     [Fact]
+    public async Task Trace_RecordsEvidenceSentToLlm_WithSource()
+    {
+        var advisor = new FakeAdvisor(_ => new ReviewAdvice([new DiagnosticSuggestion("D1", "用 using 宣告。")], []));
+        var trace = new ReviewTrace();
+
+        await Handler([Diagnostic("CA2000", 5)], new FakeRetriever(related: true), advisor).HandleAsync(Command, trace, CancellationToken.None);
+
+        Assert.True(trace.AdviceRequested);
+        Assert.Equal(2, trace.Evidence.Count);
+        Assert.Equal("String data", trace.Evidence[1].Heading);
+        Assert.Equal(advisor.LastRequest!.Evidence.Select(e => e.Label), trace.Evidence.Select(e => e.Label));
+        Assert.Equal(advisor.LastRequest.Evidence.Select(e => e.Hit.ChunkId), trace.Evidence.Select(e => e.ChunkId));
+        Assert.Equal(EvidenceSource.Diagnostic, trace.Evidence[0].Source);
+        Assert.All(trace.Evidence.Skip(1), e => Assert.Equal(EvidenceSource.Related, e.Source));
+    }
+
+    [Fact]
+    public async Task Trace_IsEmpty_WhenLlmIsNotCalled()
+    {
+        var trace = new ReviewTrace();
+
+        await Handler([], new FakeRetriever(), new FakeAdvisor(_ => throw new InvalidOperationException())).HandleAsync(Command, trace, CancellationToken.None);
+
+        Assert.False(trace.AdviceRequested);
+        Assert.Empty(trace.Evidence);
+    }
+
+    [Fact]
     public void Summary_CountsSeveritiesAndSkippedDiagnostics()
     {
         var summary = CreateReviewHandler.Summarize(
@@ -241,7 +269,7 @@ public sealed class CreateReviewHandlerTests
         public IReadOnlyList<KnowledgeSource> FindByRuleId(string ruleId) => ruleId == "CA2000" ? [Ca2000] : [];
     }
 
-    private sealed class FakeRetriever(bool fail = false) : IKnowledgeRetriever
+    private sealed class FakeRetriever(bool fail = false, bool related = false) : IKnowledgeRetriever
     {
         public List<KnowledgeSearchFilter?> Filters { get; } = [];
 
@@ -259,7 +287,8 @@ public sealed class CreateReviewHandlerTests
             }
 
             var hit = new KnowledgeSearchHit(Guid.NewGuid(), Guid.NewGuid(), "CA2000", "Rule description", "...", Ca2000.LearnUrl, "CA2000", 0.8);
-            return Task.FromResult(new SearchKnowledgeResult("Vector", filter is null ? [] : [hit]));
+            var relatedHit = new KnowledgeSearchHit(Guid.NewGuid(), Guid.NewGuid(), "Coding conventions", "String data", "...", "https://learn.microsoft.com/x", null, 0.6);
+            return Task.FromResult(new SearchKnowledgeResult("Vector", filter is not null ? [hit] : related ? [relatedHit] : []));
         }
     }
 }

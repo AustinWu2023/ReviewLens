@@ -1,3 +1,5 @@
+using FastEndpoints;
+
 namespace ReviewLens.Api.Reviews.CreateReview;
 
 /// <summary>建立 Code Review 的請求。</summary>
@@ -5,11 +7,13 @@ namespace ReviewLens.Api.Reviews.CreateReview;
 /// <param name="Code">要審查的 C# 原始碼（單一檔案）。</param>
 /// <param name="TargetFramework">目標框架，例如 net10.0。</param>
 /// <param name="ChangedLines">只審查這些行（例如 Git Diff 的異動行）；不指定時審查整個檔案。</param>
+/// <param name="Debug">查詢參數 <c>debug=true</c>：在回應中加入除錯資訊（例如送給 LLM 的官方片段）；需要設定 <c>Reviews:AllowDebug=true</c>。</param>
 public sealed record CreateReviewRequest(
     string FileName,
     string Code,
     string? TargetFramework,
-    IReadOnlyList<ChangedLineRange>? ChangedLines = null);
+    IReadOnlyList<ChangedLineRange>? ChangedLines = null,
+    [property: QueryParam] bool Debug = false);
 
 /// <summary>異動的行號範圍，從 1 開始，含頭尾。</summary>
 /// <param name="Start">起始行號。</param>

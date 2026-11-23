@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ReviewLens.Api.Reviews;
 
 /// <summary>Code Review 結果。</summary>
@@ -10,6 +12,7 @@ namespace ReviewLens.Api.Reviews;
 /// <param name="CreatedAt">建立時間（UTC）。</param>
 /// <param name="CompletedAt">完成時間（UTC）。</param>
 /// <param name="Findings">審查發現。</param>
+/// <param name="Debug">除錯資訊；只有建立 Review 時指定 <c>debug=true</c> 才會出現。</param>
 public sealed record ReviewResponse(
     Guid ReviewId,
     string FileName,
@@ -19,7 +22,18 @@ public sealed record ReviewResponse(
     string? ModelName,
     DateTimeOffset CreatedAt,
     DateTimeOffset? CompletedAt,
-    IReadOnlyList<FindingResponse> Findings);
+    IReadOnlyList<FindingResponse> Findings,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ReviewDebugResponse? Debug = null);
+
+/// <summary>Review 的除錯資訊（不保存，只在建立時回傳）。</summary>
+/// <param name="AdviceRequested">是否有呼叫 LLM。</param>
+/// <param name="Evidence">送給 LLM 的官方片段，依代號順序。</param>
+public sealed record ReviewDebugResponse(bool AdviceRequested, IReadOnlyList<EvidenceResponse> Evidence);
+
+/// <summary>送給 LLM 的單一官方片段。</summary>
+/// <param name="Label">代號，例如 E1。</param>
+/// <param name="Source">來源：診斷的引用（Diagnostic）或以程式碼內容檢索到的相關片段（Related）。</param>
+public sealed record EvidenceResponse(string Label, EvidenceSource Source, Guid ChunkId, string Title, string? Heading, string Url);
 
 /// <summary>單項審查發現。</summary>
 public sealed record FindingResponse(

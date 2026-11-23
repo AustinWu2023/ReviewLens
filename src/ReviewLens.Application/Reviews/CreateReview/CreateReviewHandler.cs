@@ -31,7 +31,11 @@ public sealed class CreateReviewHandler(
     /// <summary>給 LLM 的官方片段上限（含診斷引用）。</summary>
     public const int MaxEvidence = 6;
 
-    public async Task<ReviewDetails> HandleAsync(CreateReviewCommand command, CancellationToken cancellationToken)
+    public Task<ReviewDetails> HandleAsync(CreateReviewCommand command, CancellationToken cancellationToken) =>
+        HandleAsync(command, trace: null, cancellationToken);
+
+    /// <param name="trace">不為 null 時記錄處理過程（例如送給 LLM 的官方片段），供除錯與評估使用。</param>
+    public async Task<ReviewDetails> HandleAsync(CreateReviewCommand command, ReviewTrace? trace, CancellationToken cancellationToken)
     {
         var review = CodeReview.Create(
             SourceFileName.Create(command.FileName),
@@ -47,7 +51,7 @@ public sealed class CreateReviewHandler(
         var labeled = analysis.Diagnostics.Select((d, i) => new LabeledDiagnostic($"D{i + 1}", d)).ToList();
         var roslynFindings = labeled.Select(d => ToFinding(d.Diagnostic, references.ReferencesFor(d.Diagnostic.Id), suggestion: null)).ToList();
 
-        var (findings, adviceNote, modelName) = await AdviseAsync(command, labeled, roslynFindings, references, cancellationToken);
+        var (findings, adviceNote, modelName) = await AdviseAsync(command, labeled, roslynFindings, references, trace, cancellationToken);
 
         review.Complete(Summarize(analysis, references, adviceNote, scopeNote), modelName, findings, timeProvider.GetUtcNow());
 
@@ -60,6 +64,7 @@ public sealed class CreateReviewHandler(
         IReadOnlyList<LabeledDiagnostic> diagnostics,
         IReadOnlyList<ReviewFinding> roslynFindings,
         GuidelineReferences references,
+        ReviewTrace? trace,
         CancellationToken cancellationToken)
     {
         if (advisor is null)
@@ -78,6 +83,7 @@ public sealed class CreateReviewHandler(
         }
 
         var evidence = await CollectEvidenceAsync(command.Code, references, cancellationToken);
+        trace?.RecordEvidence(ToTrace(evidence, references));
         var request = new ReviewAdviceRequest(command.FileName, command.Code, diagnostics, evidence);
 
         ValidatedAdvice validated;
@@ -145,6 +151,19 @@ public sealed class CreateReviewHandler(
             .Take(MaxEvidence)
             .Select((hit, i) => new LabeledEvidence($"E{i + 1}", hit))
             .ToList();
+    }
+
+    private static IEnumerable<EvidenceTrace> ToTrace(IReadOnlyList<LabeledEvidence> evidence, GuidelineReferences references)
+    {
+        var fromDiagnostics = references.ByDiagnosticId.Values.SelectMany(h => h).Select(h => h.ChunkId).ToHashSet();
+
+        return evidence.Select(e => new EvidenceTrace(
+            e.Label,
+            fromDiagnostics.Contains(e.Hit.ChunkId) ? EvidenceSource.Diagnostic : EvidenceSource.Related,
+            e.Hit.ChunkId,
+            e.Hit.Title,
+            e.Hit.Heading,
+            e.Hit.SourceUrl));
     }
 
     private static ReviewFinding ToFinding(CodeDiagnostic d, IReadOnlyList<FindingReference> references, string? suggestion) => new(

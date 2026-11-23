@@ -17,6 +17,12 @@ public enum FindingSeverity
     Error,
 }
 
+public enum EvidenceSource
+{
+    Diagnostic,
+    Related,
+}
+
 public enum FindingSource
 {
     RoslynConfirmed,
