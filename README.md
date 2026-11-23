@@ -26,6 +26,7 @@
 - [開發流程](#開發流程)
 - [限制](#限制)
 - [Roadmap](#roadmap)
+- [未來改善方向](#未來改善方向)
 - [知識來源與授權](#知識來源與授權)
 
 ---
@@ -530,7 +531,7 @@ flowchart LR
 | 程式碼長度 | 上限 100,000 字元；超過 8,000 字元時只做 Roslyn 分析與官方引用 | 長檔案不會有 AI 改善建議 |
 | 審查範圍 | 整個檔案 | 不支援只審查 Git Diff 或 Pull Request 的異動部分 |
 
-這些限制是第一版（MVP）的範圍設定。之後再考慮支援完整專案（以 Roslyn Workspace 載入 `.csproj`／`.sln`，可一併取得 NuGet 參考、Nullable 與 `.editorconfig` 設定），以及只審查異動的部分。
+這些限制是第一版（MVP）的範圍設定，改善方式見[未來改善方向](#未來改善方向)。
 
 ## Roadmap
 
@@ -538,9 +539,41 @@ flowchart LR
 | --- | --- | --- |
 | Phase 1 | 專案骨架、FastEndpoints、Swagger、PostgreSQL + pgvector、CI、Ollama 安裝 | ✅ 完成 |
 | Phase 2 | 官方文件索引：白名單、Markdown 切塊、Embedding、EF Core Migration、去重 | ✅ 完成（21 份文件） |
-| Phase 3 | RAG 檢索：Query Embedding、pgvector Top-K、Metadata 篩選、檢索評估 | 🟡 向量／全文／混合檢索與評估已完成（Top-5 100%）；待 Metadata 篩選 |
+| Phase 3 | RAG 檢索：Query Embedding、pgvector Top-K、Metadata 篩選、檢索評估 | ✅ 完成（Vector Top-5 100%；依文件路徑篩選用於 Review 引用，API 尚未開放篩選參數） |
 | Phase 4 | Roslyn 分析 + Ollama 產生 Review、JSON 驗證、引用檢查 | ✅ 完成（額外問題預設關閉，待較大模型評估） |
-| Phase 5 | 測試補強、效能量測、文件與示範資料 | 🟡 進行中（測試、Demo、效能量測已完成） |
+| Phase 5 | 測試補強、效能量測、文件與示範資料 | 🟡 進行中（測試、Demo、效能量測、全新環境重建驗證已完成） |
+
+## 未來改善方向
+
+依目前的[限制](#限制)、[效能量測](docs/performance.md)與[檢索評估](docs/retrieval-evaluation.md)整理，大致依優先順序排列。
+
+### 分析範圍
+
+| 項目 | 做法 | 解決的問題 |
+| --- | --- | --- |
+| 修正 Nullable 誤報 | 單檔分析時開啟 Nullable 註記（annotations）但不回報 null 警告 | 使用 `string?` 時出現的 CS8632 誤報 |
+| 完整專案分析 | 以 Roslyn Workspace（`MSBuildWorkspace`）載入 `.csproj`／`.sln` | 看不到其他檔案與 NuGet 套件的型別、`targetFramework` 與 Nullable 設定沒有作用；大部分[限制](#限制)都能一併解決 |
+| 套用 `.editorconfig` | 讀取專案的 `.editorconfig`，團隊設定優先於預設規則 | 團隊自訂的命名與嚴重程度不會套用 |
+| 擴充規則 | 加入 IDE 程式碼樣式分析器（例如 IDE1006），補上欄位命名 | 私有欄位 `_camelCase` 等規則沒有檢查 |
+| 只審查異動 | 分析整個檔案，但只回報 Git Diff 中異動行的 Finding | 大檔案中舊程式碼的問題會淹沒這次修改的重點 |
+
+### Review 品質
+
+- **建立 Review 評估集**：目前的 Demo 只驗證 Roslyn 診斷與引用規則，沒有衡量 LLM 改善建議的正確性（已知會出現「把 `user_info` 改名為 `user_info`」這類錯誤）。參考檢索評估的做法，建立附預期建議的題目，記錄建議可用的比例。
+- **評估較大的模型**：用評估集比較 `qwen2.5:7b` 等較大的模型，同時評估是否開啟目前預設關閉的「額外問題」（`Ollama:AllowAdditionalFindings`）。
+
+### 知識庫與檢索
+
+- **擴充官方文件**：加入更多 CA 規則頁與設計指南，讓更多診斷有官方引用。
+- **擴充檢索評估**：題目目前只有 26 題且由開發者撰寫；加入由 Roslyn 診斷實際產生的查詢。文件增加、相似頁面變多後，重新比較 Hybrid，並評估 Reranking。
+- **開放篩選參數**：Review 內部已經能依文件路徑篩選檢索結果，可在 `GET /api/knowledge/search` 開放這個參數。
+
+### 效能與整合
+
+- **縮短 LLM 耗時**：Review 約 93% 的時間花在 LLM，且隨診斷數增加。可縮短輸出、只為重要的診斷產生建議，或評估 Ollama 的平行處理設定（目前一次處理一個請求）。
+- **非同步 Review**：大檔案或多個請求時，先回傳 `Pending`（Domain 已有這個狀態），在背景完成分析，再以 `GET /api/reviews/{id}` 取得結果。
+- **PR 整合**：在 GitHub Actions 或 Azure DevOps 中呼叫 API，把 Finding 留言到 Pull Request 的對應行。
+- **容器化部署**：把 API 也放進 Docker Compose，一個指令啟動全部服務（Ollama 在 macOS 上仍建議原生執行，才能使用 GPU）。
 
 ## 知識來源與授權
 
