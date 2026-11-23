@@ -5,13 +5,14 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using OllamaSharp;
 using OllamaSharp.Models;
+using OllamaChatRequest = OllamaSharp.Models.Chat.ChatRequest;
 using ReviewLens.Application.Reviews;
 using ReviewLens.Infrastructure.Ollama;
 
 namespace ReviewLens.Infrastructure.Reviews.Advice;
 
 /// <summary>
-/// 以 Ollama（預設 qwen2.5:3b）產生 Review 建議。Prompt 依計畫書 9.3 的約束撰寫，
+/// 以 Ollama（預設 qwen3.5:9b）產生 Review 建議。Prompt 依計畫書 9.3 的約束撰寫，
 /// 並用 JSON Schema 結構化輸出；回應內容是否可信由 Application 的 ReviewAdviceValidator 驗證。
 /// </summary>
 public sealed partial class OllamaReviewAdvisor(IChatClient chatClient, OllamaOptions options, ILogger<OllamaReviewAdvisor> logger) : IReviewAdvisor
@@ -117,6 +118,12 @@ public sealed partial class OllamaReviewAdvisor(IChatClient chatClient, OllamaOp
             ResponseFormat = ChatResponseFormat.ForJsonSchema(
                 BuildSchema(request.Diagnostics.Count, options.AllowAdditionalFindings), "code_review"),
         };
+
+        // think 不在 Microsoft.Extensions.AI 的 ChatOptions 中，透過 OllamaSharp 的原生請求設定。
+        if (options.ChatThink is { } think)
+        {
+            chatOptions.RawRepresentationFactory = _ => new OllamaChatRequest { Think = think };
+        }
         chatOptions.AddOllamaOption(OllamaOption.NumCtx, options.ChatContextLength);
 
         // 結構化輸出偶爾會讓模型不停輸出空白；限制輸出長度，避免一直跑到逾時。

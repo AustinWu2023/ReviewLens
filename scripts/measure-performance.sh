@@ -54,10 +54,11 @@ search() { # search <mode> <query>
   timed -G "$BASE_URL/api/knowledge/search" --data-urlencode "query=$2" --data-urlencode "topK=5" --data-urlencode "mode=$1"
 }
 
-review() { # review <檔名>
+review() { # review <檔名> [changedLines JSON]
   local payload
   payload=$(jq -n --arg file "$1" --rawfile code "$DEMO/$1" --arg tf "$(jq -r '.targetFramework' "$MANIFEST")" \
-    '{fileName: $file, code: $code, targetFramework: $tf}')
+    --argjson changed "${2:-null}" \
+    '{fileName: $file, code: $code, targetFramework: $tf} + (if $changed == null then {} else {changedLines: $changed} end)')
   timed -X POST "$BASE_URL/api/reviews" -H 'Content-Type: application/json' --data "$payload"
 }
 
@@ -160,17 +161,19 @@ echo "| 檔案 | 診斷數 | 有 AI 建議（最後一次） | 次數 | 平均 |
 echo "| --- | --- | --- | --- | --- | --- | --- | --- |"
 : >"$WORK/all"
 mark=$(log_mark)
-while IFS= read -r file; do
+while IFS=$'\t' read -r file changed; do
   : >"$WORK/times"
   for ((round = 1; round <= ROUNDS; round++)); do
-    review "$file" >>"$WORK/times"
+    review "$file" "$changed" >>"$WORK/times"
     expect_status 201 "Review ${file}"
   done
   cat "$WORK/times" >>"$WORK/all"
   findings=$(jq '.findings | length' "$WORK/body")
   advised=$(jq '[.findings[] | select(.suggestion != null)] | length' "$WORK/body")
-  echo "| \`$file\` | $findings | $advised | $ROUNDS | $(stats "$WORK/times") |"
-done < <(jq -r '.cases[].file' "$MANIFEST")
+  label="\`$file\`"
+  [[ $changed == null ]] || label+="（只審查第 $(jq -r 'map("\(.start)～\(.end)") | join("、")' <<<"$changed") 行）"
+  echo "| $label | $findings | $advised | $ROUNDS | $(stats "$WORK/times") |"
+done < <(jq -r '.cases[] | [.file, (.changedLines // null | tojson)] | @tsv' "$MANIFEST")
 echo "| **全部** | | | $(wc -l <"$WORK/all" | tr -d ' ') | $(stats "$WORK/all") |"
 breakdown=$(log_report "$mark")
 if [[ -n $breakdown ]]; then

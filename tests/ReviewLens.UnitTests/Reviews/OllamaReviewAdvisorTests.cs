@@ -71,6 +71,40 @@ public sealed class OllamaReviewAdvisorTests
         Assert.IsType<ChatResponseFormatJson>(chat.LastOptions.ResponseFormat);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AdviseAsync_SendsThinkSetting(bool think)
+    {
+        var chat = new FakeChatClient("""{"diagnosticSuggestions":[{"diagnostic":"D1","suggestion":"改名"}],"findings":[]}""");
+        var advisor = new OllamaReviewAdvisor(chat, new OllamaOptions { ChatThink = think }, NullLogger<OllamaReviewAdvisor>.Instance);
+
+        await advisor.AdviseAsync(Request, CancellationToken.None);
+
+        var request = Assert.IsType<OllamaSharp.Models.Chat.ChatRequest>(chat.LastOptions!.RawRepresentationFactory!(chat));
+        Assert.Equal(think, (bool?)request.Think);
+    }
+
+    [Fact]
+    public async Task AdviseAsync_WithoutThinkSetting_DoesNotSendIt()
+    {
+        var chat = new FakeChatClient("""{"diagnosticSuggestions":[{"diagnostic":"D1","suggestion":"改名"}],"findings":[]}""");
+        var advisor = new OllamaReviewAdvisor(chat, new OllamaOptions { ChatThink = null }, NullLogger<OllamaReviewAdvisor>.Instance);
+
+        await advisor.AdviseAsync(Request, CancellationToken.None);
+
+        Assert.Null(chat.LastOptions!.RawRepresentationFactory);
+    }
+
+    [Fact]
+    public void DefaultOptions_UseQwen35WithoutThinking()
+    {
+        var options = new OllamaOptions();
+
+        Assert.Equal("qwen3.5:9b", options.ChatModel);
+        Assert.False(options.ChatThink);
+    }
+
     private sealed class FakeChatClient(string reply) : IChatClient
     {
         public IReadOnlyList<ChatMessage>? LastMessages { get; private set; }

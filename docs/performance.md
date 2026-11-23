@@ -1,8 +1,42 @@
 # 效能量測
 
-> 量測日期：2026-11-23｜機器：Apple M5 Pro、記憶體 64 GB（macOS，Ollama 原生執行、PostgreSQL 在 OrbStack）｜API：Release 設定｜知識庫：21 份 `dotnet/docs` 文件，179 個片段｜模型：Embedding `bge-m3`、生成 `qwen2.5:3b`
+> 量測日期：2026-11-23｜機器：Apple M5 Pro、記憶體 64 GB（macOS，Ollama 原生執行、PostgreSQL 在 OrbStack）｜API：Release 設定｜知識庫：`dotnet/docs` 22 份、187 個片段（qwen3.5:9b 量測時）；21 份、179 個片段（qwen2.5:3b 量測時）｜模型：Embedding `bge-m3`、生成 `qwen3.5:9b`（目前）與 `qwen2.5:3b`（先前）
 
-## 結論
+## 更換模型：qwen3.5:9b（2026-11-23）
+
+生成模型由 `qwen2.5:3b` 改為 `qwen3.5:9b`（關閉思考模式）後，以 `ROUNDS=10 scripts/measure-performance.sh` 重新量測。文件索引與檢索只用到 bge-m3，結果與下方相同。
+
+| 項目 | qwen2.5:3b | qwen3.5:9b |
+| --- | --- | --- |
+| Code Review 平均 | 1.08 秒 | **2.01 秒** |
+| Code Review P95 | 1.74 秒 | 3.14 秒 |
+| LLM（`/api/chat`）佔 Review 耗時 | 約 93% | 約 96% |
+| 第一次 Review（載入模型） | 2.2 秒 | 5.1 秒 |
+
+Review 慢約一倍，換來改善建議正確率 81.5% → 100%、中文比例 49.1% → 100%（見 [Review 評估](review-evaluation.md)）。
+
+### Code Review（`POST /api/reviews`，熱啟動，各 10 次）
+
+| 檔案 | 診斷數 | 有 AI 建議（最後一次） | 次數 | 平均 | P50 | P95 | 最大 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `UserService.cs` | 3 | 3 | 10 | 2396 | 2371 | 2481 | 2481 |
+| `NamingExamples.cs` | 6 | 6 | 10 | 3224 | 3076 | 4266 | 4266 |
+| `EventHandlerExample.cs` | 1 | 1 | 10 | 1177 | 1095 | 1738 | 1738 |
+| `CompilerWarningExample.cs` | 1 | 1 | 10 | 1047 | 963 | 1709 | 1709 |
+| `FieldNamingExample.cs` | 3 | 3 | 10 | 2286 | 2235 | 3217 | 3217 |
+| `UserService.cs`（只審查第 4～7 行） | 2 | 2 | 10 | 1931 | 1805 | 2792 | 2792 |
+| **全部** | | | 60 | 2010 | 1957 | 3136 | 4266 |
+
+其中 API 呼叫 Ollama 的耗時（`/api/embed`：引用檢索的查詢向量與引用相關性檢查；`/api/chat`：產生改善建議）：
+
+| 呼叫 | 次數 | 平均 | P50 | P95 | 最大 |
+| --- | --- | --- | --- | --- | --- |
+| Ollama `/api/embed` | 180 | 14 | 14 | 16 | 23 |
+| Ollama `/api/chat` | 60 | 1936 | 1890 | 3010 | 4140 |
+
+以下為 qwen2.5:3b 時期（2026-11-23 稍早，21 份文件）的完整量測。
+
+## 結論（qwen2.5:3b）
 
 | 項目 | 結果 |
 | --- | --- |
