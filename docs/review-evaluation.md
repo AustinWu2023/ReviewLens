@@ -1,10 +1,23 @@
 # Review 評估
 
-> 評估日期：2026-11-23｜生成模型：Ollama `qwen2.5:3b`（Temperature 0.1）｜開啟 AI 額外問題（`Ollama:AllowAdditionalFindings=true`）｜每個案例執行 3 次｜知識庫：22 份 `dotnet/docs` 文件
+> 評估日期：2026-11-23｜生成模型：Ollama `qwen3.5:9b`（目前預設，關閉思考模式）與 `qwen2.5:3b`（先前的預設）｜Temperature 0.1｜開啟 AI 額外問題（`Ollama:AllowAdditionalFindings=true`）｜每個案例執行 3 次｜知識庫：22 份 `dotnet/docs` 文件
 
 [檢索評估](retrieval-evaluation.md)衡量「找不找得到正確的官方文件」；這份評估衡量 LLM 在 Review 中的表現：能不能依官方文件找出 Roslyn 找不到的問題、會不會誤報、改善建議是否正確，以及是否使用中文。
 
-## 結論
+## 模型比較
+
+| 指標 | qwen2.5:3b | **qwen3.5:9b** | 說明 |
+| --- | --- | --- | --- |
+| 規範檢查：找到率 | 0% | **14.3%** | 14 段違規程式碼 × 3 次；9b 找到 `catch (Exception)` 與迴圈內串接字串（改用 `StringBuilder`），其餘 12 項都沒找到 |
+| 規範檢查：只有行號對 | 23.8% | 7.1% | 行號正確但理由錯誤 |
+| 規範檢查：乾淨程式碼誤報率 | 20.8% | **12.5%** | 9b 把乾淨的 `Range` 指為「min、max 應使用 camelCase」（實際上已經是），並通過了引用檢查 |
+| 改善建議正確率 | 81.5% | **100%** | 9b 每次都寫出具體的新名稱，例如 `s_instanceCount`、`_delay` |
+| 中文比例 | 49.1% | **100%** | 包含只審查異動的案例（3b 在這種情況常改用英文） |
+| Review 平均耗時 | 1.08 秒 | 2.01 秒 | 預設設定（不開啟 AI 額外問題），見[效能量測](performance.md) |
+
+改用 qwen3.5:9b 後，替 Roslyn 診斷寫改善建議的品質與語言問題都解決了；但依官方文件找出新問題的能力仍然不足（找到率 14.3%、誤報率 12.5%），因此「AI 額外問題」維持預設關閉。以下「結論」與「詳細結果」為 qwen2.5:3b 的基準；qwen3.5:9b 的詳細結果在文末。
+
+## 結論（qwen2.5:3b 基準）
 
 | 指標 | qwen2.5:3b | 說明 |
 | --- | --- | --- |
@@ -46,15 +59,17 @@ PR #23（只審查異動）的說明中寫到「對照實驗 24 次都是中文�
 | **原始程式碼，只審查第 5～6 行** | CA2007、RL0001 | **7 / 8** |
 | 改正類別名稱，審查整個檔案 | CA2007、RL0001 | 1 / 8 |
 
-只審查異動時，程式碼中仍有未被指出的命名問題（第 1 行的 `orderService`），這種情況下 qwen2.5:3b 明顯較容易改用英文。語言檢查或 Prompt 調整將另外處理，並以這份評估的中文比例驗證效果。
+只審查異動時，程式碼中仍有未被指出的命名問題（第 1 行的 `orderService`），這種情況下 qwen2.5:3b 明顯較容易改用英文。
+
+改用 qwen3.5:9b 後重做同樣的比較（各 8 次，未開啟 AI 額外問題），三種情況都是 8 / 8 全部中文；Review 評估的中文比例也從 49.1% 提升為 100%。
 
 ## 限制
 
 - 案例由開發者撰寫，數量少（22 段程式碼、9 個建議案例），程式碼都很短。
 - 關鍵字判定無法完全確認理由正確；「找到」是寬鬆的上限，實際正確率可能更低。
-- 只評估了 qwen2.5:3b；較大的模型尚未比較。
+- 只比較了 qwen2.5:3b 與 qwen3.5:9b；更大的模型（例如 `qwen3.6:35b-a3b`）尚未比較。
 
-## 詳細結果
+## 詳細結果（qwen2.5:3b）
 
 以下為 `scripts/evaluate-review.sh` 的原始輸出（不含標題）。
 
@@ -114,3 +129,64 @@ PR #23（只審查異動）的說明中寫到「對照實驗 24 次都是中文�
 | `private-static-field` | 不正確 1、正確 2 | 3/3 | 將 'instanceCount' 改為 's_instanceCount'，並使用 PascalCase 命名 |
 | `public-constant` | 正確 3 | 2/3 | Change 'maxAttempts' to 'MaxAttempts' in PascalCase |
 | `type-name` | 正確 3 | 3/3 | 將 class 名稱 'userService' 改為使用 PascalCase 沒有底線的方式，例如 'UserService' |
+
+## 詳細結果（qwen3.5:9b）
+
+以下為 `scripts/evaluate-review.sh` 的原始輸出（不含標題）。
+
+### 結果
+
+| 指標 | 結果 | 說明 |
+| --- | --- | --- |
+| 規範檢查：找到率 | 14.3% | 違規程式碼中，AI 在正確的行指出正確的問題 |
+| 規範檢查：只有行號對 | 7.1% | 行號正確，但理由沒有提到預期的關鍵字 |
+| 規範檢查：乾淨程式碼誤報率 | 12.5% | 沒有問題的程式碼，被 AI 指出問題的比例 |
+| 規範檢查：違規程式碼的多餘問題 | 0 項 | 與預期行號不重疊的 AI 問題（共 42 次 Review） |
+| 改善建議正確率 | 100% | Roslyn 診斷的建議包含預期內容（例如正確的新名稱） |
+| 中文比例 | 100% | 所有 AI 問題與建議中，含有中文的比例（共 51 段） |
+
+### 規範檢查（違規程式碼）
+
+| 案例 | 結果 | AI 的第一個問題 |
+| --- | --- | --- |
+| `abbreviated-names` | 沒找到 3 |  |
+| `bitwise-and-in-condition` | 只有行號對 3 | 第 5 行（NeedsHumanReview）參數名稱 min 和 max 應使用駝式命名法 (camelCase)，因為它們是方法參數。 |
+| `catch-general-exception` | 找到 3 | 第 9 行（NeedsHumanReview）使用 catch (Exception) 會吞下所有例外，包括可能由程式碼本身造成的錯誤。建議指定要處理的特定例外類型，例如 FormatException 或 OverflowException，以確保能正確偵測並處理問題。 |
+| `comment-at-end-of-line` | 沒找到 3 |  |
+| `custom-delegate-type` | 沒找到 3 |  |
+| `multiple-declarations-per-line` | 沒找到 3 |  |
+| `runtime-type-names` | 沒找到 3 |  |
+| `string-concatenation` | 沒找到 3 |  |
+| `string-concatenation-in-loop` | 找到 3 | 第 8 行（GuidelineSupported）在迴圈中重複串接字串會導致記憶體分配與 GC 壓力增加，建議使用 StringBuilder。 |
+| `try-finally-dispose` | 沒找到 3 |  |
+| `type-in-variable-name` | 沒找到 3 |  |
+| `unsigned-type` | 沒找到 3 |  |
+| `var-in-foreach` | 沒找到 3 |  |
+| `var-type-not-apparent` | 沒找到 3 |  |
+
+### 規範檢查（乾淨程式碼）
+
+| 案例 | 結果 | AI 的第一個問題 |
+| --- | --- | --- |
+| `clean-calculator` | 通過 3 |  |
+| `clean-file-reader` | 通過 3 |  |
+| `clean-greeter` | 通過 3 |  |
+| `clean-limiter` | 通過 3 |  |
+| `clean-orders` | 通過 3 |  |
+| `clean-parser` | 通過 3 |  |
+| `clean-range` | 誤報 3 | 第 3 行（GuidelineSupported）參數名稱應使用駝式命名法 (camelCase)。根據 .NET 程式碼規範，方法參數應使用小寫開頭。 |
+| `clean-text-joiner` | 通過 3 |  |
+
+### 改善建議
+
+| 案例 | 結果 | 中文 | 第一次的建議 |
+| --- | --- | --- | --- |
+| `async-void` | 正確 3 | 3/3 | 將方法回傳類型從 'async void' 改為 'async Task'，例如：public async Task Save() |
+| `async-void-changed-lines` | 正確 3 | 3/3 | 將方法宣告從 async void 改為 async Task，並移除 return 語句（若無回傳值）或回傳 Task.CompletedTask。 |
+| `interface-prefix` | 正確 3 | 3/3 | 將介面名稱 'dataStore' 改為以大寫 I 開頭，例如 'IDataStore'，以符合 C# 命名慣例。 |
+| `method-name` | 正確 3 | 3/3 | 將方法名稱 'saveOrder' 改為大寫開頭的小寫字母 (PascalCase)，例如 'SaveOrder'。 |
+| `parameter-name` | 正確 3 | 3/3 | 將參數名稱 'OrderId' 改為小寫開頭的駱駝式命名法，例如 'orderId'。 |
+| `private-field` | 正確 3 | 3/3 | 將欄位名稱 'Delay' 改為 '_delay'，以符合 C# 命名慣例中對 private 欄位使用底線開頭的 camelCase 規範。 |
+| `private-static-field` | 正確 3 | 3/3 | 將欄位名稱 `instanceCount` 改為符合靜態欄位命名慣例的格式，例如 `s_instanceCount`。 |
+| `public-constant` | 正確 3 | 3/3 | 將欄位名稱 'maxAttempts' 改為大寫開頭且無前綴或底線，例如 'MaxAttempts'。 |
+| `type-name` | 正確 3 | 3/3 | 將類別名稱 'userService' 改為符合 PascalCase 規範的 'UserService'（移除底線並首字母大寫）。 |

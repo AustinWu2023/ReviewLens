@@ -17,7 +17,7 @@ public sealed class ReviewMapperTests
         var chunkId = KnowledgeChunkId.New();
         review.Complete(
             "1 項發現",
-            "qwen2.5:3b",
+            "qwen3.5:9b",
             [
                 new DomainReviews.ReviewFinding(
                     new DomainReviews.LineRange(3, 4),
@@ -37,7 +37,7 @@ public sealed class ReviewMapperTests
         Assert.Equal("UserService.cs", details.FileName);
         Assert.Equal("net10.0", details.TargetFramework);
         Assert.Equal(ReviewStatus.Completed, details.Status);
-        Assert.Equal("qwen2.5:3b", details.ModelName);
+        Assert.Equal("qwen3.5:9b", details.ModelName);
         Assert.Equal(createdAt.AddSeconds(5), details.CompletedAt);
 
         var finding = Assert.Single(details.Findings);

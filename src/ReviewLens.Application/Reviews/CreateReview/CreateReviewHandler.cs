@@ -25,7 +25,7 @@ public sealed class CreateReviewHandler(
     TimeProvider timeProvider,
     IReviewAdvisor? advisor = null)
 {
-    /// <summary>超過這個長度不送給 LLM（qwen2.5:3b 的 context 有限）。</summary>
+    /// <summary>超過這個長度不送給 LLM（context 長度有限，預設 8,192 token）。</summary>
     public const int MaxCodeLengthForAdvice = 8000;
 
     /// <summary>給 LLM 的官方片段上限（含診斷引用）。</summary>

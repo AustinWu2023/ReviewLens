@@ -37,8 +37,8 @@ public sealed class ReviewAdviceTests
         var response = await factory.CreateClient().PostAsJsonAsync("/api/reviews", AsyncVoidCode);
 
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("qwen2.5:3b", json.GetProperty("modelName").GetString());
-        Assert.Contains("AI（qwen2.5:3b）已為", json.GetProperty("summary").GetString());
+        Assert.Equal("qwen3.5:9b", json.GetProperty("modelName").GetString());
+        Assert.Contains("AI（qwen3.5:9b）已為", json.GetProperty("summary").GetString());
 
         // JSON Schema 強制每個診斷都要有建議；預設不允許額外問題，因此全部都是 Roslyn 診斷。
         var findings = json.GetProperty("findings").EnumerateArray().ToList();

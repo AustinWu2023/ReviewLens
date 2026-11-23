@@ -27,7 +27,7 @@ public sealed class CodeReviewTests
     {
         var review = NewReview();
 
-        review.Complete("done", "qwen2.5:3b", [], CreatedAt.AddSeconds(1));
+        review.Complete("done", "qwen3.5:9b", [], CreatedAt.AddSeconds(1));
 
         Assert.Equal(ReviewStatus.Completed, review.Status);
         Assert.Equal(CreatedAt.AddSeconds(1), review.CompletedAt);

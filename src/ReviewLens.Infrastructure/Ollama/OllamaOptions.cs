@@ -15,7 +15,7 @@ public sealed class OllamaOptions
     public int EmbeddingDimensions { get; init; } = 1024;
 
     /// <summary>產生 review 內容用的模型。</summary>
-    public string ChatModel { get; init; } = "qwen2.5:3b";
+    public string ChatModel { get; init; } = "qwen3.5:9b";
 
     /// <summary>產生 review 時的 context 長度（token）。Ollama 預設只有 2048，放不下程式碼與官方片段。</summary>
     public int ChatContextLength { get; init; } = 8192;
@@ -24,8 +24,16 @@ public sealed class OllamaOptions
     public int MaxOutputTokens { get; init; } = 1500;
 
     /// <summary>
-    /// 是否讓模型提出 Roslyn 以外的額外問題。qwen2.5:3b 實測常虛構不存在的問題或照抄範例，因此預設關閉，
-    /// 只讓模型替 Roslyn 診斷撰寫改善建議；摘要由 Roslyn 已確認診斷確定性產生。換用較大的模型後可以開啟。
+    /// 是否讓模型先「思考」再回答（Ollama 的 think 參數）。qwen3.5 等推理模型預設會思考，
+    /// 回應時間會大幅增加，且思考內容會佔用輸出上限，因此預設關閉。
+    /// 設為 null 時不送出這個參數（不支援思考模式的模型可能因此參數而失敗）。
+    /// </summary>
+    public bool? ChatThink { get; init; } = false;
+
+    /// <summary>
+    /// 是否讓模型提出 Roslyn 以外的額外問題。先前的 qwen2.5:3b 實測常虛構不存在的問題（Review 評估：找到率 0%、誤報率 20.8%），
+    /// 因此預設關閉，只讓模型替 Roslyn 診斷撰寫改善建議；摘要由 Roslyn 已確認診斷確定性產生。
+    /// 換用模型後先以 scripts/evaluate-review.sh 評估，再決定是否開啟。
     /// </summary>
     public bool AllowAdditionalFindings { get; init; }
 
