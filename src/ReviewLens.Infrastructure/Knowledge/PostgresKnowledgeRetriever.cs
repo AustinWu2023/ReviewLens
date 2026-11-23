@@ -19,7 +19,7 @@ namespace ReviewLens.Infrastructure.Knowledge;
 public sealed class PostgresKnowledgeRetriever(ReviewLensDbContext db, ITextEmbedder embedder) : IKnowledgeRetriever
 {
     /// <summary>
-    /// 預設策略。以 datasets/retrieval-eval 的 26 題評估（2026-11-20，21 份文件）：
+    /// 預設策略。以 datasets/retrieval-eval 的 26 題評估（2026-11-20，21 份文件；2026-11-23 加入第 22 份後結果相同）：
     /// Vector 的 Hit@1 為 92.3%、Hybrid 為 84.6%，Hit@5 兩者皆為 100%，因此預設使用 Vector。
     /// 文件數量增加後應重新執行 scripts/evaluate-retrieval.sh 比較。
     /// </summary>

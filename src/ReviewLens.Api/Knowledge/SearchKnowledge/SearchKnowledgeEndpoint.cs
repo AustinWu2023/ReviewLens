@@ -16,7 +16,7 @@ public sealed class SearchKnowledgeEndpoint(SearchKnowledgeHandler handler)
         Summary(s =>
         {
             s.Summary = "查詢知識庫 Top-K 片段與來源";
-            s.Description = "設定 PostgreSQL 與 Ollama 時預設為向量檢索（Vector，bge-m3 + pgvector）；mode=Keyword 為 PostgreSQL 全文檢索，mode=Hybrid 為兩者以 Reciprocal Rank Fusion 合併。未設定時使用記憶體內的關鍵字比對（InMemoryKeyword），只支援 mode=Keyword。";
+            s.Description = "設定 PostgreSQL 與 Ollama 時預設為向量檢索（Vector，bge-m3 + pgvector）；mode=Keyword 為 PostgreSQL 全文檢索，mode=Hybrid 為兩者以 Reciprocal Rank Fusion 合併。可用 sourcePath（可重複）限定只在指定的文件內檢索。未設定時使用記憶體內的關鍵字比對（InMemoryKeyword），只支援 mode=Keyword。";
             s.Responses[200] = "檢索結果";
             s.Responses[400] = "輸入驗證失敗，或目前的檢索模式不支援指定的 mode";
         });

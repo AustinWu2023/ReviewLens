@@ -130,7 +130,8 @@
       "id": "pascal-camel",
       "query": "PascalCase 和 camelCase 分別用在哪裡？",
       "expected": [
-        "docs/standard/design-guidelines/capitalization-conventions.md"
+        "docs/standard/design-guidelines/capitalization-conventions.md",
+        "docs/csharp/fundamentals/coding-style/identifier-names.md"
       ],
       "note": "中文 + 英文術語"
     },
@@ -172,7 +173,8 @@
       "query": "private 欄位用底線開頭，例如 _camelCase",
       "expected": [
         "docs/csharp/fundamentals/coding-style/coding-conventions.md",
-        "docs/fundamentals/code-analysis/style-rules/naming-rules.md"
+        "docs/fundamentals/code-analysis/style-rules/naming-rules.md",
+        "docs/csharp/fundamentals/coding-style/identifier-names.md"
       ],
       "note": "中文 + 範例"
     },

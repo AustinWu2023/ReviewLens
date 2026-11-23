@@ -117,6 +117,64 @@ public sealed class RoslynCodeAnalyzerTests
         Assert.Equal(0, result.SkippedDiagnostics);
     }
 
+    [Fact]
+    public async Task FieldNaming_PublicFieldsUsePascalCase_PrivateFieldsFollowConventions()
+    {
+        var result = await AnalyzeAsync("""
+            public class Settings
+            {
+                public const int maxRetries = 3;
+                public static int defaultTimeout = 30;
+                protected string connection_name = "";
+                public const int MaxItems = 10;
+                public static readonly string Version = "1";
+
+                private int Count;
+                private static int instanceCount;
+                [ThreadStatic] private static int s_depth;
+                private const int retryDelay = 100;
+                private int _total;
+                private static int s_created;
+                [ThreadStatic] private static int t_current;
+                private const int DefaultDelay = 50;
+                private int _;
+
+                public int Sum() => Count + instanceCount + s_depth + retryDelay + _total + s_created + t_current + DefaultDelay + _;
+            }
+
+            public enum Color { red, Green }
+            """);
+
+        var fields = result.Diagnostics.Where(d => d.Id is "RL1005" or "RL1006").ToList();
+        Assert.Equal(
+            ["RL1005:3", "RL1005:4", "RL1005:5", "RL1006:9", "RL1006:10", "RL1006:11", "RL1006:12"],
+            fields.Select(d => $"{d.Id}:{d.StartLine}").ToList());
+        Assert.All(fields.Where(d => d.Id == "RL1005"), d => Assert.Equal(FindingSeverity.Warning, d.Severity));
+        Assert.All(fields.Where(d => d.Id == "RL1006"), d => Assert.Equal(FindingSeverity.Info, d.Severity));
+        Assert.Contains(fields, d => d.StartLine == 9 && d.Message.Contains("Private field 'Count' should use _camelCase"));
+        Assert.Contains(fields, d => d.StartLine == 10 && d.Message.Contains("s_camelCase"));
+        Assert.Contains(fields, d => d.StartLine == 11 && d.Message.Contains("t_camelCase"));
+        Assert.Contains(fields, d => d.StartLine == 12 && d.Message.Contains("constant 'retryDelay' should use PascalCase"));
+        Assert.Contains("docs/standard/design-guidelines/names-of-type-members.md", fields[0].GuidelinePaths);
+        Assert.Contains("docs/csharp/fundamentals/coding-style/identifier-names.md", fields[^1].GuidelinePaths);
+    }
+
+    [Fact]
+    public async Task NullableAnnotations_DoNotProduceWarnings()
+    {
+        // 新專案範本預設開啟 Nullable；單檔分析看不到專案設定，不能因為使用 string? 就回報 CS8632。
+        // 但也不能回報 null 警告（例如 CS8602），因為不知道專案是否開啟 Nullable。
+        var result = await AnalyzeAsync("""
+            public sealed class Customer
+            {
+                public string? Nickname { get; set; }
+                public int NicknameLength() => Nickname.Length;
+            }
+            """);
+
+        Assert.Empty(result.Diagnostics);
+    }
+
     [Theory]
     [InlineData("Customer", true)]
     [InlineData("customer", false)]

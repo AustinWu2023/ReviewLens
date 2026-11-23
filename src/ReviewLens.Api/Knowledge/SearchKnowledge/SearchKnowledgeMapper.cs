@@ -6,7 +6,7 @@ namespace ReviewLens.Api.Knowledge.SearchKnowledge;
 public static class SearchKnowledgeMapper
 {
     public static SearchKnowledgeQuery ToQuery(SearchKnowledgeRequest req) =>
-        new(req.Query, req.TopK, req.Mode is { } mode ? ToStrategy(mode) : null);
+        new(req.Query, req.TopK, req.Mode is { } mode ? ToStrategy(mode) : null, req.SourcePath is { Length: > 0 } paths ? paths : null);
 
     public static AppKnowledge.RetrievalStrategy ToStrategy(RetrievalStrategy mode) => mode switch
     {

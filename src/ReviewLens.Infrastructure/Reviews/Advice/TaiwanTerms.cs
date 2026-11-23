@@ -36,6 +36,8 @@ public static class TaiwanTerms
         ("用戶", "使用者"),
         ("事件處理程序", "事件處理常式"),
         ("最佳實踐", "最佳做法"),
+        ("下劃線", "底線"),
+        ("下划线", "底線"),
     ];
 
     public static string Normalize(string text)
