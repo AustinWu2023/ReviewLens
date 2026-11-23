@@ -4,24 +4,50 @@
   "cases": [
     {
       "file": "UserService.cs",
-      "mustContainDiagnosticIds": ["RL1002", "RL0001", "CA2007"],
+      "mustContainDiagnosticIds": [
+        "RL1002",
+        "RL0001",
+        "CA2007"
+      ],
       "notes": "Demonstrates type naming, async void, and ConfigureAwait guidance."
     },
     {
       "file": "NamingExamples.cs",
-      "mustContainDiagnosticIds": ["RL1001", "RL1002", "RL1003", "RL1004"],
+      "mustContainDiagnosticIds": [
+        "RL1001",
+        "RL1002",
+        "RL1003",
+        "RL1004"
+      ],
       "notes": "Demonstrates interface, type, member, and parameter naming guidance."
     },
     {
       "file": "EventHandlerExample.cs",
-      "mustNotContainDiagnosticIds": ["RL0001"],
+      "mustNotContainDiagnosticIds": [
+        "RL0001"
+      ],
       "notes": "A conventional event-handler signature is allowed to return async void."
     },
     {
       "file": "CompilerWarningExample.cs",
-      "mustContainDiagnosticIds": ["CS0168"],
-      "diagnosticIdsWithoutReferences": ["CS0168"],
+      "mustContainDiagnosticIds": [
+        "CS0168"
+      ],
+      "diagnosticIdsWithoutReferences": [
+        "CS0168"
+      ],
       "notes": "Compiler diagnostics without a mapped official guideline have no citations."
+    },
+    {
+      "file": "FieldNamingExample.cs",
+      "mustContainDiagnosticIds": [
+        "RL1005",
+        "RL1006"
+      ],
+      "mustNotContainDiagnosticIds": [
+        "CS8632"
+      ],
+      "notes": "Demonstrates public field naming (design guidelines) and private field conventions; nullable annotations do not raise CS8632."
     }
   ]
 }

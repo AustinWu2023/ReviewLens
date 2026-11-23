@@ -109,6 +109,44 @@ public sealed class KnowledgeEndpointsTests(ApiFactory factory) : IClassFixture<
     }
 
     [Fact]
+    public async Task Search_WithSourcePath_OnlySearchesThoseDocuments()
+    {
+        const string namingPath = "docs/standard/design-guidelines/naming-guidelines.md";
+        await _client.PostAsJsonAsync("/api/knowledge/import", Document());
+        await _client.PostAsJsonAsync("/api/knowledge/import", new
+        {
+            title = "Naming Guidelines",
+            sourceUrl = "https://learn.microsoft.com/dotnet/standard/design-guidelines/naming-guidelines",
+            content = "# Naming Guidelines\n\n## Overview\n\nUse PascalCase for type names and public members.",
+            sourcePath = namingPath,
+            sourceRevision = "8d8e9f14169b9095e87ef443889c4b66b158e94e",
+        });
+
+        var all = await _client.GetFromJsonAsync<JsonElement>("/api/knowledge/search?query=PascalCase&topK=10");
+        var filtered = await _client.GetFromJsonAsync<JsonElement>(
+            $"/api/knowledge/search?query=PascalCase&topK=10&sourcePath={Uri.EscapeDataString(namingPath)}");
+
+        Assert.Equal(2, SourceUrls(all).Distinct().Count());
+        Assert.Equal(
+            ["https://learn.microsoft.com/dotnet/standard/design-guidelines/naming-guidelines"],
+            SourceUrls(filtered).Distinct());
+    }
+
+    [Fact]
+    public async Task Search_WithTooManySourcePaths_Returns400()
+    {
+        var paths = string.Concat(Enumerable.Range(1, 21).Select(i => $"&sourcePath=docs/{i}.md"));
+
+        var response = await _client.GetAsync($"/api/knowledge/search?query=async{paths}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("sourcePath", await response.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static IEnumerable<string?> SourceUrls(JsonElement search) =>
+        search.GetProperty("results").EnumerateArray().Select(r => r.GetProperty("sourceUrl").GetString());
+
+    [Fact]
     public async Task Search_WithInvalidTopK_ReturnsBadRequest()
     {
         var response = await _client.GetAsync("/api/knowledge/search?query=test&topK=99");

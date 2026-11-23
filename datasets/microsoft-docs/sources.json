@@ -10,6 +10,12 @@
       "ruleId": null
     },
     {
+      "path": "docs/csharp/fundamentals/coding-style/identifier-names.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/identifier-names",
+      "category": "Naming",
+      "ruleId": null
+    },
+    {
       "path": "docs/standard/design-guidelines/naming-guidelines.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/naming-guidelines",
       "category": "Naming",

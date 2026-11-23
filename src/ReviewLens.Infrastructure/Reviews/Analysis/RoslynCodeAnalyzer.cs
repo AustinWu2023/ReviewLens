@@ -76,8 +76,10 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
         var tree = CSharpSyntaxTree.ParseText(code, ParseOptions, path: fileName, cancellationToken: cancellationToken);
         var globalUsings = CSharpSyntaxTree.ParseText(ImplicitUsings, ParseOptions, path: "ImplicitUsings.g.cs", cancellationToken: cancellationToken);
 
+        // 單檔分析看不到專案的 Nullable 設定：只開啟註記，讓 string? 不會產生 CS8632 誤報，
+        // 但不回報 null 警告（例如 CS8602），以免對沒有開啟 Nullable 的專案誤報。
         var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
-            .WithNullableContextOptions(NullableContextOptions.Disable)
+            .WithNullableContextOptions(NullableContextOptions.Annotations)
             .WithSpecificDiagnosticOptions(EnabledRules);
 
         var compilation = CSharpCompilation.Create("ReviewLensSubmission", [globalUsings, tree], _references.Value, options);
@@ -117,9 +119,10 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
             skipped);
     }
 
-    /// <summary>回報 Warning 以上的診斷，以及明確啟用的規則（例如列為 Info 的 CA2007）。</summary>
+    /// <summary>回報 Warning 以上的診斷、明確啟用的規則（例如列為 Info 的 CA2007），以及所有 ReviewLens 自訂規則（RL1006 為 Info）。</summary>
     private static bool IsReported(Diagnostic diagnostic) =>
-        diagnostic.Severity >= DiagnosticSeverity.Warning || EnabledRules.ContainsKey(diagnostic.Id);
+        diagnostic.Severity >= DiagnosticSeverity.Warning || EnabledRules.ContainsKey(diagnostic.Id) ||
+        ReviewLensRules.GuidelinePaths.ContainsKey(diagnostic.Id);
 
     private static DomainSeverity ToSeverity(DiagnosticSeverity severity) => severity switch
     {

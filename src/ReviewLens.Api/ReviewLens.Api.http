@@ -35,3 +35,6 @@ GET {{host}}/api/knowledge/search?query=class%20name%20PascalCase&topK=5
 
 ### 查詢知識庫（指定檢索策略：Vector、Keyword、Hybrid）
 GET {{host}}/api/knowledge/search?query=ConfigureAwait&topK=5&mode=Hybrid
+
+### 查詢知識庫（只在指定的文件內檢索；sourcePath 可重複指定）
+GET {{host}}/api/knowledge/search?query=ConfigureAwait&sourcePath=docs/fundamentals/code-analysis/quality-rules/ca2007.md
