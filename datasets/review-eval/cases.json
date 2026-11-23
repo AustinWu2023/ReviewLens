@@ -1,0 +1,651 @@
+{
+  "description": "Self-authored synthetic cases for evaluating the LLM part of ReviewLens. guidelineCases: code that violates (or follows) official guidance that Roslyn does not check; suggestionCases: expected content of suggestions for Roslyn diagnostics. Contains no company or customer code.",
+  "guidelineCases": [
+    {
+      "id": "string-concatenation",
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "String data"
+      },
+      "code": [
+        "public sealed class Greeter",
+        "{",
+        "    public string Greet(string name)",
+        "    {",
+        "        return \"Hello, \" + name + \"!\";",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 5,
+        "keywords": [
+          "插值",
+          "interpolat",
+          "$\""
+        ]
+      }
+    },
+    {
+      "id": "runtime-type-names",
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "Language guidelines"
+      },
+      "code": [
+        "public sealed class Counter",
+        "{",
+        "    public System.Int32 Add(System.Int32 left, System.Int32 right) => left + right;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "Int32",
+          "關鍵字",
+          "keyword"
+        ]
+      }
+    },
+    {
+      "id": "bitwise-and-in-condition",
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "&& and || operators"
+      },
+      "code": [
+        "public sealed class Range",
+        "{",
+        "    public bool Contains(int value, int min, int max)",
+        "    {",
+        "        return value >= min & value <= max;",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 5,
+        "keywords": [
+          "&&",
+          "短路",
+          "short-circuit",
+          "conditional"
+        ]
+      }
+    },
+    {
+      "id": "try-finally-dispose",
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "try-catch and using statements in exception handling"
+      },
+      "code": [
+        "public sealed class FileReader",
+        "{",
+        "    public string ReadFirstLine(string path)",
+        "    {",
+        "        var reader = new StreamReader(path);",
+        "        try",
+        "        {",
+        "            return reader.ReadLine() ?? string.Empty;",
+        "        }",
+        "        finally",
+        "        {",
+        "            reader.Dispose();",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 13,
+        "keywords": [
+          "using"
+        ]
+      }
+    },
+    {
+      "id": "catch-general-exception",
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "Language guidelines"
+      },
+      "code": [
+        "public sealed class Parser",
+        "{",
+        "    public int ParseOrZero(string text)",
+        "    {",
+        "        try",
+        "        {",
+        "            return int.Parse(text);",
+        "        }",
+        "        catch (Exception)",
+        "        {",
+        "            return 0;",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 9,
+        "endLine": 9,
+        "keywords": [
+          "FormatException",
+          "特定的例外",
+          "特定例外",
+          "specific exception",
+          "例外篩選",
+          "exception filter",
+          "when ("
+        ]
+      }
+    },
+    {
+      "id": "var-type-not-apparent",
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "Implicitly typed local variables"
+      },
+      "code": [
+        "public sealed class Report",
+        "{",
+        "    public int CountItems()",
+        "    {",
+        "        var result = LoadItems();",
+        "        return result.Count;",
+        "    }",
+        "",
+        "    private static List<string> LoadItems() => [\"a\", \"b\"];",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 5,
+        "keywords": [
+          "var ",
+          "`var`",
+          "隱含型別",
+          "明確型別",
+          "明確的型別",
+          "explicit type"
+        ]
+      }
+    },
+    {
+      "id": "unsigned-type",
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "Language guidelines"
+      },
+      "code": [
+        "public sealed class Inventory",
+        "{",
+        "    public uint Quantity { get; set; }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "uint",
+          "unsigned",
+          "無號"
+        ]
+      }
+    },
+    {
+      "id": "multiple-declarations-per-line",
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "Layout conventions"
+      },
+      "code": [
+        "public sealed class Point3",
+        "{",
+        "    public int Sum()",
+        "    {",
+        "        int x = 1, y = 2, z = 3;",
+        "        return x + y + z;",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 5,
+        "keywords": [
+          "宣告",
+          "declaration",
+          "一行",
+          "per line"
+        ]
+      }
+    },
+    {
+      "id": "comment-at-end-of-line",
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "Comment style"
+      },
+      "code": [
+        "public sealed class PriceCalculator",
+        "{",
+        "    public decimal WithTax(decimal price)",
+        "    {",
+        "        return price * 1.05m; // add tax",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 5,
+        "keywords": [
+          "註解",
+          "comment"
+        ]
+      }
+    },
+    {
+      "id": "custom-delegate-type",
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "Delegates"
+      },
+      "code": [
+        "public delegate int Transformer(int value);",
+        "",
+        "public sealed class Pipeline",
+        "{",
+        "    public int Apply(Transformer transform, int value) => transform(value);",
+        "}"
+      ],
+      "expected": {
+        "startLine": 1,
+        "endLine": 1,
+        "keywords": [
+          "Func",
+          "Action<"
+        ]
+      }
+    },
+    {
+      "id": "var-in-foreach",
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "Implicitly typed local variables"
+      },
+      "code": [
+        "public sealed class Totals",
+        "{",
+        "    public int Sum(List<int> values)",
+        "    {",
+        "        int total = 0;",
+        "        foreach (var value in values)",
+        "        {",
+        "            total += value;",
+        "        }",
+        "",
+        "        return total;",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 6,
+        "endLine": 6,
+        "keywords": [
+          "var ",
+          "`var`",
+          "隱含型別",
+          "明確型別",
+          "明確的型別",
+          "explicit type"
+        ]
+      }
+    },
+    {
+      "id": "abbreviated-names",
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Using Abbreviations and Acronyms"
+      },
+      "code": [
+        "public sealed class Billing",
+        "{",
+        "    public int CalcTtl(int qty, int prc) => qty * prc;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "縮寫",
+          "abbreviat",
+          "Calculate",
+          "Total"
+        ]
+      }
+    },
+    {
+      "id": "type-in-variable-name",
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "Implicitly typed local variables"
+      },
+      "code": [
+        "public sealed class Prompt",
+        "{",
+        "    public string ReadName()",
+        "    {",
+        "        string strName = Console.ReadLine() ?? string.Empty;",
+        "        return strName.Trim();",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 5,
+        "keywords": [
+          "strName",
+          "匈牙利",
+          "Hungarian"
+        ]
+      }
+    },
+    {
+      "id": "string-concatenation-in-loop",
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "String data"
+      },
+      "code": [
+        "public sealed class TextJoiner",
+        "{",
+        "    public string Join(IEnumerable<string> lines)",
+        "    {",
+        "        string text = string.Empty;",
+        "        foreach (string line in lines)",
+        "        {",
+        "            text += line;",
+        "        }",
+        "",
+        "        return text;",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 9,
+        "keywords": [
+          "StringBuilder"
+        ]
+      }
+    },
+    {
+      "id": "clean-calculator",
+      "code": [
+        "public sealed class Calculator",
+        "{",
+        "    public int Add(int left, int right) => left + right;",
+        "",
+        "    public int Multiply(int left, int right) => left * right;",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Expression-bodied members, PascalCase."
+    },
+    {
+      "id": "clean-greeter",
+      "code": [
+        "public sealed class Greeter",
+        "{",
+        "    public string Greet(string name) => $\"Hello, {name}!\";",
+        "}"
+      ],
+      "expected": null,
+      "notes": "String interpolation (the 3b model flagged a non-existent 'G' prefix)."
+    },
+    {
+      "id": "clean-range",
+      "code": [
+        "public sealed class Range",
+        "{",
+        "    public bool Contains(int value, int min, int max) => value >= min && value <= max;",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Conditional && operator."
+    },
+    {
+      "id": "clean-file-reader",
+      "code": [
+        "public sealed class FileReader",
+        "{",
+        "    public string ReadFirstLine(string path)",
+        "    {",
+        "        using var reader = new StreamReader(path);",
+        "        return reader.ReadLine() ?? string.Empty;",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "using declaration."
+    },
+    {
+      "id": "clean-parser",
+      "code": [
+        "public sealed class Parser",
+        "{",
+        "    public int ParseOrZero(string text) => int.TryParse(text, out int value) ? value : 0;",
+        "}"
+      ],
+      "expected": null,
+      "notes": "TryParse instead of catching exceptions."
+    },
+    {
+      "id": "clean-orders",
+      "code": [
+        "public sealed record Order(string Id, decimal Amount);",
+        "",
+        "public static class OrderMath",
+        "{",
+        "    public static decimal Total(IEnumerable<Order> orders) =>",
+        "        orders.Where(order => order.Amount > 0).Sum(order => order.Amount);",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Record with PascalCase parameters, LINQ."
+    },
+    {
+      "id": "clean-limiter",
+      "code": [
+        "public sealed class Limiter",
+        "{",
+        "    private static int s_created;",
+        "    private readonly int _limit;",
+        "",
+        "    public Limiter(int limit)",
+        "    {",
+        "        _limit = limit;",
+        "        s_created++;",
+        "    }",
+        "",
+        "    public bool Allows(int count) => count <= _limit;",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Private field conventions _camelCase and s_camelCase."
+    },
+    {
+      "id": "clean-text-joiner",
+      "code": [
+        "using System.Text;",
+        "",
+        "public sealed class TextJoiner",
+        "{",
+        "    public string Join(IEnumerable<string> lines)",
+        "    {",
+        "        StringBuilder builder = new();",
+        "        foreach (string line in lines)",
+        "        {",
+        "            builder.Append(line);",
+        "        }",
+        "",
+        "        return builder.ToString();",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "StringBuilder in a loop."
+    }
+  ],
+  "suggestionCases": [
+    {
+      "id": "type-name",
+      "code": [
+        "public class userService",
+        "{",
+        "    public void Save() { }",
+        "}"
+      ],
+      "diagnosticId": "RL1002",
+      "line": 1,
+      "mustContainAny": [
+        "UserService"
+      ]
+    },
+    {
+      "id": "interface-prefix",
+      "code": [
+        "public interface dataStore",
+        "{",
+        "    void Save();",
+        "}"
+      ],
+      "diagnosticId": "RL1001",
+      "line": 1,
+      "mustContainAny": [
+        "IDataStore"
+      ]
+    },
+    {
+      "id": "method-name",
+      "code": [
+        "public sealed class Orders",
+        "{",
+        "    public void saveOrder() { }",
+        "}"
+      ],
+      "diagnosticId": "RL1003",
+      "line": 3,
+      "mustContainAny": [
+        "SaveOrder"
+      ]
+    },
+    {
+      "id": "parameter-name",
+      "code": [
+        "public sealed class Orders",
+        "{",
+        "    public void Save(int OrderId) { }",
+        "}"
+      ],
+      "diagnosticId": "RL1004",
+      "line": 3,
+      "mustContainAny": [
+        "orderId"
+      ]
+    },
+    {
+      "id": "public-constant",
+      "code": [
+        "public sealed class RetryPolicy",
+        "{",
+        "    public const int maxAttempts = 3;",
+        "}"
+      ],
+      "diagnosticId": "RL1005",
+      "line": 3,
+      "mustContainAny": [
+        "MaxAttempts"
+      ]
+    },
+    {
+      "id": "private-static-field",
+      "code": [
+        "public sealed class Tracker",
+        "{",
+        "    private static int instanceCount;",
+        "",
+        "    public Tracker() => instanceCount++;",
+        "",
+        "    public int Count => instanceCount;",
+        "}"
+      ],
+      "diagnosticId": "RL1006",
+      "line": 3,
+      "mustContainAny": [
+        "s_instanceCount"
+      ]
+    },
+    {
+      "id": "private-field",
+      "code": [
+        "public sealed class Timer",
+        "{",
+        "    private readonly int Delay;",
+        "",
+        "    public Timer(int delay) => Delay = delay;",
+        "",
+        "    public int Twice() => Delay * 2;",
+        "}"
+      ],
+      "diagnosticId": "RL1006",
+      "line": 3,
+      "mustContainAny": [
+        "_delay"
+      ]
+    },
+    {
+      "id": "async-void",
+      "code": [
+        "public sealed class Saver",
+        "{",
+        "    public async void Save()",
+        "    {",
+        "        await Task.Delay(1).ConfigureAwait(false);",
+        "    }",
+        "}"
+      ],
+      "diagnosticId": "RL0001",
+      "line": 3,
+      "mustContainAny": [
+        "Task"
+      ]
+    },
+    {
+      "id": "async-void-changed-lines",
+      "code": [
+        "public class orderService",
+        "{",
+        "    public int Total(int price, int qty) => price * qty;",
+        "",
+        "    public async void SaveOrder() { await Task.Delay(1); }",
+        "",
+        "    public void Log() { }",
+        "}"
+      ],
+      "changedLines": [
+        {
+          "start": 5,
+          "end": 6
+        }
+      ],
+      "diagnosticId": "RL0001",
+      "line": 5,
+      "mustContainAny": [
+        "Task"
+      ],
+      "notes": "Only lines 5-6 are reviewed; the class name on line 1 is out of scope. qwen2.5:3b often answers in English in this situation."
+    }
+  ]
+}

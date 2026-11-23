@@ -384,6 +384,19 @@ curl -G http://localhost:5080/api/knowledge/search --data-urlencode "query=Confi
 
 目前文件只有 22 份，bge-m3 本身就能處理 `CA2007` 這類識別字，混合檢索沒有帶來改善，因此預設使用 Vector；文件增加後再用 `scripts/evaluate-retrieval.sh` 重新比較。
 
+### Review 評估
+
+用 22 段程式碼與 9 個建議案例衡量 LLM 在 Review 中的表現（qwen2.5:3b，開啟 AI 額外問題，每個案例 3 次），詳細結果見 [`docs/review-evaluation.md`](docs/review-evaluation.md)：
+
+| 指標 | 結果 | 說明 |
+| --- | --- | --- |
+| 規範檢查：找到率 | 0% | 違反官方規範、但 Roslyn 不會回報的程式碼（14 段），AI 在正確的行指出正確問題的比例 |
+| 規範檢查：誤報率 | 20.8% | 乾淨的程式碼（8 段）被 AI 指出不存在的問題 |
+| 改善建議正確率 | 81.5% | Roslyn 診斷的建議包含預期內容，例如正確的新名稱 |
+| 中文比例 | 49.1% | AI 文字中含有中文的比例 |
+
+qwen2.5:3b 適合替 Roslyn 已確認的診斷寫改善建議，但無法可靠地依官方文件找出新的問題，這也是「AI 額外問題」預設關閉的原因。換用其他模型或調整 Prompt 後，用 `scripts/evaluate-review.sh` 重新比較。
+
 更多範例可以直接在 Rider / VS Code 執行 [`src/ReviewLens.Api/ReviewLens.Api.http`](src/ReviewLens.Api/ReviewLens.Api.http)。
 
 ### 公開 Demo 範例
@@ -590,8 +603,8 @@ flowchart LR
 
 ### Review 品質
 
-- **建立 Review 評估集**：目前的 Demo 只驗證 Roslyn 診斷與引用規則，沒有衡量 LLM 改善建議的正確性（已知會出現「把 `user_info` 改名為 `user_info`」這類錯誤）。參考檢索評估的做法，建立附預期建議的題目，記錄建議可用的比例。
-- **評估較大的模型**：用評估集比較 `qwen2.5:7b` 等較大的模型，同時評估是否開啟目前預設關閉的「額外問題」（`Ollama:AllowAdditionalFindings`）。
+- **修正語言不穩定**：[Review 評估](docs/review-evaluation.md)顯示約一半的 AI 文字是英文，只審查異動時特別明顯。加上語言檢查或調整 Prompt，並以評估的中文比例驗證。
+- **評估較大的模型**：用 [Review 評估](docs/review-evaluation.md)比較 `qwen2.5:7b` 等較大的模型。qwen2.5:3b 的規範檢查找到率為 0%、誤報率 20.8%，模型能力足夠後，才適合開啟「額外問題」（`Ollama:AllowAdditionalFindings`），並讓它參與「有沒有問題」的判定。
 
 ### 知識庫與檢索
 
