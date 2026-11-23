@@ -9,7 +9,7 @@
 
 以 Microsoft 官方 .NET 文件為知識來源，結合 Roslyn 靜態分析與本機 LLM（Ollama）的 **C# AI Code Review 系統**。所有元件都可以在本機執行，程式碼不需要送到外部服務。
 
-> **開發狀態：Phase 1（環境與骨架）大部分完成。**
+> **開發狀態：Phase 1～4 完成，Phase 5（測試與交付）進行中。目前一次只能 Review 一個 C# 檔案，見[限制](#限制)。**
 > API、Swagger、PostgreSQL + pgvector（EF Core 儲存、bge-m3 語意檢索，Top-5 命中率 100%）、Roslyn 靜態分析（附官方文件引用）、本機 LLM（qwen2.5:3b）改善建議、CI 都已就緒；摘要只由 Roslyn 已確認診斷產生，LLM 輸出會先驗證行號與引用才採用（依設計，不預填假資料）。詳見 [Roadmap](#roadmap)。
 
 ---
@@ -24,6 +24,7 @@
 - [專案結構](#專案結構)
 - [測試](#測試)
 - [開發流程](#開發流程)
+- [限制](#限制)
 - [Roadmap](#roadmap)
 - [知識來源與授權](#知識來源與授權)
 
@@ -222,7 +223,7 @@ curl -X POST http://localhost:5080/api/reviews \
   }'
 ```
 
-回應（節錄，實際由 qwen2.5:3b 產生，約 3～5 秒）：
+回應（節錄，實際由 qwen2.5:3b 產生，約 1 秒，見[效能量測](docs/performance.md)）：
 
 ```json
 {
@@ -259,6 +260,7 @@ curl -X POST http://localhost:5080/api/reviews \
 }
 ```
 
+- 一次只分析一個 `.cs` 檔案，不會讀取專案的其他檔案、NuGet 套件或 `.editorconfig`，詳見[限制](#限制)。
 - `fileName` 必須是 `.cs` 檔且不可包含路徑；`code` 上限 100,000 字元。
 - 原始程式碼只用來建立 Roslyn Compilation 做分析，**不會 Emit 或執行，也不會保存**（只保存雜湊）。第一次分析需要載入分析器，約 1～2 秒；之後每次約 0.2～0.3 秒。
 - 每個 Finding 都是 Roslyn 可以確認的診斷（`source: RoslynConfirmed`），並依規則編號找出對應的官方文件段落作為引用：
@@ -510,6 +512,22 @@ flowchart LR
   Build & Test 會用 `docker-compose.yml` 啟動 PostgreSQL + pgvector，執行包含資料庫的整合測試。Smoke Test 同樣啟動 PostgreSQL，以 Release 設定打包並啟動 API（啟動時套用 Migration），下載白名單文件後執行 [`scripts/smoke-test.sh`](scripts/smoke-test.sh)，檢查健康狀態、Swagger、主要 API，以及匯入官方文件並查詢。
 - 新增 NuGet 套件時，版本寫在 [`Directory.Packages.props`](Directory.Packages.props)，`.csproj` 只寫 `PackageReference`。
 - 新增功能領域時，記得把名稱加到 `ArchitectureTests` 的 `AllowedTopLevelNamespaces`。
+
+## 限制
+
+目前的版本是**單檔 C# Review**：每次請求只分析一個 `.cs` 檔案的原始碼，沒有專案或 Solution 的資訊。因此：
+
+| 項目 | 目前的做法 | 影響 |
+| --- | --- | --- |
+| 其他檔案的型別 | 看不到同一個專案的其他檔案（包含 `partial` 類別的其他部分） | 找不到型別的編譯錯誤（CS0246、CS1061 等）會略過，並在 `summary` 註明略過幾項；用到這些型別的程式碼，分析器可能因為缺少型別資訊而漏報 |
+| NuGet 套件 | 只參考 API 執行環境的 .NET 10 與 ASP.NET Core 共用架構（以及 API 本身附帶的 `Microsoft.*` 組件） | 其他套件的型別（例如 Newtonsoft.Json、Dapper）無法解析，影響同上 |
+| `targetFramework` | 只記錄在結果中 | 不論填哪個版本，都用 .NET 10 的參考組件與最新的 C# 語言版本分析 |
+| `.editorconfig` 與專案設定 | 不讀取；規則嚴重程度固定（見[建立 Code Review](#建立-code-review)）；Nullable 關閉；隱含 `using` 固定為一般主控台專案的那一組 | 團隊自訂的命名或樣式規則不會套用；不會回報可能為 null 的警告（例如 CS8602）；程式碼使用 `string?` 這類 Nullable 註記時，會出現 CS8632 警告（新專案範本預設開啟 Nullable，這是單檔分析造成的誤報） |
+| 規則範圍 | 編譯器、NetAnalyzers（CA 規則）與 ReviewLens 自訂規則（RL0001、RL1001～RL1004） | 不含 IDE 程式碼樣式規則（IDExxxx）；命名規範由 RL 規則代替 IDE1006，只涵蓋介面、型別、方法／屬性／事件與參數，不檢查欄位（例如私有欄位的 `_camelCase`） |
+| 程式碼長度 | 上限 100,000 字元；超過 8,000 字元時只做 Roslyn 分析與官方引用 | 長檔案不會有 AI 改善建議 |
+| 審查範圍 | 整個檔案 | 不支援只審查 Git Diff 或 Pull Request 的異動部分 |
+
+這些限制是第一版（MVP）的範圍設定。之後再考慮支援完整專案（以 Roslyn Workspace 載入 `.csproj`／`.sln`，可一併取得 NuGet 參考、Nullable 與 `.editorconfig` 設定），以及只審查異動的部分。
 
 ## Roadmap
 
