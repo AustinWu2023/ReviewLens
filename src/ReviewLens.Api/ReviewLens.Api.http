@@ -17,6 +17,16 @@ Content-Type: application/json
 ### 取得 Code Review
 GET {{host}}/api/reviews/{{createReview.response.body.$.reviewId}}
 
+### 只審查異動行（第 3～6 行；第 1 行的類別名稱不會回報）
+POST {{host}}/api/reviews
+Content-Type: application/json
+
+{
+  "fileName": "UserService.cs",
+  "code": "public class userService\n{\n    public async void SaveUser()\n    {\n        await Task.Delay(100);\n    }\n}",
+  "changedLines": [{ "start": 3, "end": 6 }]
+}
+
 ### 匯入官方文件
 POST {{host}}/api/knowledge/import
 Content-Type: application/json

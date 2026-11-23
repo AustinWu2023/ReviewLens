@@ -207,7 +207,7 @@ docker compose down -v   # 刪除容器與資料
 
 | Method | Route | 說明 | 目前狀態 |
 | --- | --- | --- | --- |
-| `POST` | `/api/reviews` | 提交 C# 原始碼，以 Roslyn 分析並附官方文件引用，再由 LLM 補上改善建議（回傳 201 與 Location） | ✅ |
+| `POST` | `/api/reviews` | 提交 C# 原始碼，以 Roslyn 分析並附官方文件引用，再由 LLM 補上改善建議；可用 `changedLines` 只審查異動行（回傳 201 與 Location） | ✅ |
 | `GET` | `/api/reviews/{id}` | 取得 Code Review，找不到回 404 | ✅ |
 | `POST` | `/api/knowledge/import` | 匯入 Markdown 文件到知識庫（切塊並產生向量） | ✅ |
 | `GET` | `/api/knowledge/search` | 查詢知識庫 Top-K 片段與來源（`mode`：`Vector`／`Keyword`／`Hybrid`；`sourcePath`：限定文件） | ✅ |
@@ -280,6 +280,31 @@ curl -X POST http://localhost:5080/api/reviews \
 
 - 引用的找法：由規則編號決定文件（白名單的 `ruleId`，或 RL 規則指定的設計指南），再在這幾份文件內檢索最相關的段落。沒有對應文件的診斷（例如 CS 編譯器警告）不附引用。
 - 新版 C# 編譯器已不再回報 CS1998（async 方法沒有 await），因此這類情況不會出現在結果中。
+
+#### 只審查異動
+
+加上 `changedLines`（行號從 1 開始，含頭尾）時，只回報與這些行重疊的 Finding，例如只審查這次 Git Diff 修改的部分：
+
+```json
+{
+  "fileName": "UserService.cs",
+  "code": "...（整個檔案的內容）...",
+  "changedLines": [{ "start": 3, "end": 6 }, { "start": 12, "end": 12 }]
+}
+```
+
+- Roslyn 仍然分析整個檔案（型別與語意需要完整的程式碼），但只保留與異動行重疊的診斷；官方引用查詢與 LLM 建議也只處理這些診斷，異動越少越快。跨越多行的診斷（例如整個方法）只要有一行異動就會保留。
+- `summary` 會註明審查範圍，例如「只審查異動的 4 行（1 段），未異動行上的 1 項診斷已略過。」
+- 不指定時審查整個檔案。`start` 必須大於或等於 1、`end` 不可小於 `start` 或超過程式碼的行數、最多 1,000 段；空陣列回傳 400。
+
+用 [`scripts/review-changes.sh`](scripts/review-changes.sh) 可以直接審查 Git 的異動（以 `git diff -U0` 找出新增或修改的行）：
+
+```bash
+scripts/review-changes.sh src/Orders/OrderService.cs                  # 與 HEAD 比較（含尚未 commit 的修改）
+scripts/review-changes.sh src/Orders/OrderService.cs origin/develop   # 與其他分支比較，例如 PR 的目標分支
+```
+
+只有刪除、沒有新增或修改的行時不會送出；尚未加入 Git 的新檔案會審查整個檔案。
 
 #### LLM 改善建議
 
@@ -376,6 +401,7 @@ scripts/run-review-demo.sh http://localhost:5080
 | `EventHandlerExample.cs` | 合法事件處理常式不回報 `RL0001` |
 | `CompilerWarningExample.cs` | `CS0168` 沒有對應官方規範時不附引用 |
 | `FieldNamingExample.cs` | `RL1005`、`RL1006` 欄位命名；使用 `string?` 不會出現 CS8632 |
+| `UserService.cs`（只審查第 4～7 行） | 只回報異動行上的 `RL0001`，不回報第 2 行的 `RL1002` |
 
 > 整體摘要由 Roslyn 已確認的診斷產生；LLM 只提供個別改善建議。Demo script 驗證的是 Roslyn 可確認的診斷、例外情境與引用規則。
 
@@ -476,12 +502,12 @@ flowchart TB
 dotnet test
 ```
 
-目前共 195 個測試：
+目前共 203 個測試：
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 135 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、Nullable 註記、語法錯誤、缺少參考）、台灣用語轉換、建立 Review 與引用、LLM 回應驗證（行號、引用、重複、嚴重程度、逾時與格式錯誤）、JSON Schema 與 Prompt |
-| `ReviewLens.IntegrationTests` | 60 | 所有 API、驗證錯誤（含白名單、檢索模式與 `sourcePath` 數量）、依文件路徑篩選、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、連不上 Ollama 時的 Review、bge-m3 與 qwen2.5 |
+| `ReviewLens.UnitTests` | 138 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、Nullable 註記、語法錯誤、缺少參考）、台灣用語轉換、建立 Review 與引用、只審查異動行、LLM 回應驗證（行號、引用、重複、嚴重程度、逾時與格式錯誤）、JSON Schema 與 Prompt |
+| `ReviewLens.IntegrationTests` | 65 | 所有 API、驗證錯誤（含白名單、檢索模式、`sourcePath` 數量與 `changedLines` 範圍）、只審查異動行、依文件路徑篩選、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、連不上 Ollama 時的 Review、bge-m3 與 qwen2.5 |
 
 有些測試需要外部服務，偵測不到時會自動略過：
 
@@ -536,7 +562,7 @@ flowchart LR
 | `.editorconfig` 與專案設定 | 不讀取；規則嚴重程度固定（見[建立 Code Review](#建立-code-review)）；Nullable 只開啟註記（可以使用 `string?`，不會出現 CS8632）；隱含 `using` 固定為一般主控台專案的那一組 | 團隊自訂的命名或樣式規則不會套用；不知道專案是否開啟 Nullable，因此不回報可能為 null 的警告（例如 CS8602） |
 | 規則範圍 | 編譯器、NetAnalyzers（CA 規則）與 ReviewLens 自訂規則（RL0001、RL1001～RL1006） | 不含 IDE 程式碼樣式規則（IDExxxx）；命名規範由 RL 規則代替 IDE1006，只涵蓋介面、型別、方法／屬性／事件、參數與欄位，不檢查區域變數 |
 | 程式碼長度 | 上限 100,000 字元；超過 8,000 字元時只做 Roslyn 分析與官方引用 | 長檔案不會有 AI 改善建議 |
-| 審查範圍 | 整個檔案 | 不支援只審查 Git Diff 或 Pull Request 的異動部分 |
+| 審查範圍 | 可用 `changedLines` 只審查異動行，但仍需提交整個檔案 | 一次只能送一個檔案；要審查整個 Pull Request 時，需要逐一對每個異動的檔案呼叫（`scripts/review-changes.sh`） |
 
 這些限制是第一版（MVP）的範圍設定，改善方式見[未來改善方向](#未來改善方向)。
 
@@ -561,7 +587,6 @@ flowchart LR
 | 完整專案分析 | 以 Roslyn Workspace（`MSBuildWorkspace`）載入 `.csproj`／`.sln` | 看不到其他檔案與 NuGet 套件的型別、`targetFramework` 與 Nullable 設定沒有作用；大部分[限制](#限制)都能一併解決 |
 | 套用 `.editorconfig` | 讀取專案的 `.editorconfig`，團隊設定優先於預設規則 | 團隊自訂的命名與嚴重程度不會套用 |
 | 擴充規則 | 加入 IDE 程式碼樣式分析器（例如 IDE1006），可依 `.editorconfig` 調整 | 目前命名規則固定，不檢查區域變數，也無法依團隊慣例調整 |
-| 只審查異動 | 分析整個檔案，但只回報 Git Diff 中異動行的 Finding | 大檔案中舊程式碼的問題會淹沒這次修改的重點 |
 
 ### Review 品質
 
@@ -577,7 +602,7 @@ flowchart LR
 
 - **縮短 LLM 耗時**：Review 約 93% 的時間花在 LLM，且隨診斷數增加。可縮短輸出、只為重要的診斷產生建議，或評估 Ollama 的平行處理設定（目前一次處理一個請求）。
 - **非同步 Review**：大檔案或多個請求時，先回傳 `Pending`（Domain 已有這個狀態），在背景完成分析，再以 `GET /api/reviews/{id}` 取得結果。
-- **PR 整合**：在 GitHub Actions 或 Azure DevOps 中呼叫 API，把 Finding 留言到 Pull Request 的對應行。
+- **PR 整合**：在 GitHub Actions 或 Azure DevOps 中，對 Pull Request 的每個異動 `.cs` 檔呼叫 API（帶 `changedLines`），把 Finding 留言到對應行。
 - **容器化部署**：把 API 也放進 Docker Compose，一個指令啟動全部服務（Ollama 在 macOS 上仍建議原生執行，才能使用 GPU）。
 
 ## 知識來源與授權

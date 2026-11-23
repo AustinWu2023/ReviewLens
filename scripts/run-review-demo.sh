@@ -18,7 +18,9 @@ jq -c '.cases[]' "$MANIFEST" | while IFS= read -r test_case; do
   file=$(jq -r '.file' <<<"$test_case")
   code=$(jq -Rs . < "$ROOT/datasets/review-demo/$file")
   payload=$(jq -n --arg file "$file" --argjson code "$code" --arg framework "$(jq -r '.targetFramework' "$MANIFEST")" \
-    '{fileName: $file, code: $code, targetFramework: $framework}')
+    --argjson changed "$(jq -c '.changedLines // null' <<<"$test_case")" \
+    '{fileName: $file, code: $code, targetFramework: $framework} + (if $changed == null then {} else {changedLines: $changed} end)')
+  label=$(jq -r 'if .changedLines then "\(.file)，只審查第 \(.changedLines | map("\(.start)-\(.end)") | join("、")) 行" else .file end' <<<"$test_case")
   response=$(mktemp)
   status=$(curl -sS -o "$response" -w '%{http_code}' -X POST "$BASE_URL/api/reviews" \
     -H 'Content-Type: application/json' --data "$payload")
@@ -43,7 +45,7 @@ jq -c '.cases[]' "$MANIFEST" | while IFS= read -r test_case; do
   done < <(jq -r '.diagnosticIdsWithoutReferences[]? // empty' <<<"$test_case")
 
   findings=$(jq '.findings | length' "$response")
-  pass "${file}（${findings} 項 finding）"
+  pass "${label}（${findings} 項 finding）"
   rm -f "$response"
 done
 

@@ -12,6 +12,8 @@ namespace ReviewLens.Application.Reviews.CreateReview;
 /// <item>Roslyn 靜態分析 → RoslynConfirmed Finding，附官方文件引用。</item>
 /// <item>有設定 LLM 時，把程式碼、診斷與官方片段交給模型，取得改善建議與額外建議；驗證後才採用。</item>
 /// </list>
+/// 指定異動行時，Roslyn 仍分析整個檔案（需要完整的語意），但只保留與異動行重疊的診斷，
+/// 官方引用查詢與 LLM 也只處理這些診斷。
 /// 原始程式碼只用於分析，不保存也不執行。LLM 失敗時仍回傳 Roslyn 的結果。
 /// </summary>
 /// <param name="advisor">沒有設定 Ollama 時為 null，此時不提供 AI 建議。</param>
@@ -38,7 +40,8 @@ public sealed class CreateReviewHandler(
             timeProvider.GetUtcNow(),
             "分析中。");
 
-        var analysis = await analyzer.AnalyzeAsync(command.FileName, command.Code, cancellationToken);
+        var fullAnalysis = await analyzer.AnalyzeAsync(command.FileName, command.Code, cancellationToken);
+        var (analysis, scopeNote) = ApplyScope(fullAnalysis, command.ChangedLines);
         var references = await referenceFinder.FindAsync(analysis.Diagnostics, cancellationToken);
 
         var labeled = analysis.Diagnostics.Select((d, i) => new LabeledDiagnostic($"D{i + 1}", d)).ToList();
@@ -46,7 +49,7 @@ public sealed class CreateReviewHandler(
 
         var (findings, adviceNote, modelName) = await AdviseAsync(command, labeled, roslynFindings, references, cancellationToken);
 
-        review.Complete(Summarize(analysis, references, adviceNote), modelName, findings, timeProvider.GetUtcNow());
+        review.Complete(Summarize(analysis, references, adviceNote, scopeNote), modelName, findings, timeProvider.GetUtcNow());
 
         await repository.AddAsync(review, cancellationToken);
         return ReviewMapper.ToDetails(review);
@@ -106,8 +109,29 @@ public sealed class CreateReviewHandler(
                 validated.SuggestionsByDiagnosticLabel.GetValueOrDefault(d.Label)))
             .ToList();
 
-        return ([.. withSuggestions, .. validated.Findings], DescribeAdvice(advisor.ModelName, validated), advisor.ModelName);
+        // 額外建議也只保留落在異動行上的（模型看得到整個檔案）。
+        var additional = validated.Findings.Where(f => InScope(command.ChangedLines, f.Lines.Start, f.Lines.End)).ToList();
+
+        return ([.. withSuggestions, .. additional], DescribeAdvice(advisor.ModelName, validated with { Findings = additional }), advisor.ModelName);
     }
+
+    /// <summary>只保留與異動行重疊的診斷，並說明審查範圍；沒有指定異動行時審查整個檔案。</summary>
+    internal static (CodeAnalysisResult Analysis, string Note) ApplyScope(CodeAnalysisResult analysis, IReadOnlyList<ChangedLineRange>? changedLines)
+    {
+        if (changedLines is null)
+        {
+            return (analysis, string.Empty);
+        }
+
+        var inScope = analysis.Diagnostics.Where(d => InScope(changedLines, d.StartLine, d.EndLine)).ToList();
+        var lineCount = changedLines.SelectMany(r => Enumerable.Range(r.Start, r.End - r.Start + 1)).Distinct().Count();
+        var note = $"只審查異動的 {lineCount} 行（{changedLines.Count} 段），未異動行上的 {analysis.Diagnostics.Count - inScope.Count} 項診斷已略過。";
+
+        return (analysis with { Diagnostics = inScope }, note);
+    }
+
+    private static bool InScope(IReadOnlyList<ChangedLineRange>? changedLines, int startLine, int endLine) =>
+        changedLines is null || changedLines.Any(r => r.Overlaps(startLine, endLine));
 
     /// <summary>診斷引用的片段優先，再補上以程式碼檢索到的相關片段。</summary>
     private async Task<IReadOnlyList<LabeledEvidence>> CollectEvidenceAsync(
@@ -153,12 +177,13 @@ public sealed class CreateReviewHandler(
         return text;
     }
 
-    internal static string Summarize(CodeAnalysisResult analysis, GuidelineReferences references, string adviceSummary)
+    internal static string Summarize(CodeAnalysisResult analysis, GuidelineReferences references, string adviceSummary, string scopeNote = "")
     {
         var diagnostics = analysis.Diagnostics;
         var summary = diagnostics.Count == 0
             ? "Roslyn 分析完成，沒有發現問題。"
             : $"Roslyn 分析完成，共 {diagnostics.Count} 項（Error {Count(DomainSeverity.Error)}、Warning {Count(DomainSeverity.Warning)}、Info {Count(DomainSeverity.Info)}）。";
+        summary += scopeNote;
 
         if (analysis.SkippedDiagnostics > 0)
         {
