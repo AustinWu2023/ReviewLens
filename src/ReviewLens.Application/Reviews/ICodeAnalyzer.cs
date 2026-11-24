@@ -22,6 +22,7 @@ public sealed record CodeAnalysisResult(IReadOnlyList<CodeDiagnostic> Diagnostic
 /// <param name="EndLine">結束行。</param>
 /// <param name="Category">分類，例如 Compiler、Reliability、Naming。</param>
 /// <param name="GuidelinePaths">規則本身對應的官方文件（dotnet/docs 路徑）；CA / IDE 規則另由白名單的 ruleId 對應。</param>
+/// <param name="Suggestion">規則直接產生的修正方式（繁體中文）。有值時不需要請 LLM 撰寫建議，結果固定、也不增加耗時。</param>
 public sealed record CodeDiagnostic(
     string Id,
     string Title,
@@ -30,4 +31,5 @@ public sealed record CodeDiagnostic(
     int StartLine,
     int EndLine,
     string Category,
-    IReadOnlyList<string> GuidelinePaths);
+    IReadOnlyList<string> GuidelinePaths,
+    string? Suggestion = null);

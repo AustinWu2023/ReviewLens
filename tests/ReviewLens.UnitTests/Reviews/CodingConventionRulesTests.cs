@@ -30,6 +30,72 @@ public sealed class CodingConventionRulesTests
     }
 
     [Theory]
+    [MemberData(nameof(RuleCaseIds))]
+    public async Task ReviewEvaluationCase_RlRulesProvideChineseSuggestion(string id)
+    {
+        var testCase = LoadCases().Single(c => c.Id == id);
+        var result = await AnalyzeAsync(string.Join('\n', testCase.Code));
+
+        Assert.All(result.Diagnostics.Where(d => d.Id.StartsWith("RL2", StringComparison.Ordinal)), d =>
+            Assert.Matches(@"\p{IsCJKUnifiedIdeographs}", d.Suggestion!));
+    }
+
+    [Fact]
+    public async Task RuleSuggestions_ContainConcreteFixes()
+    {
+        var result = await AnalyzeAsync("""
+            public sealed class Samples
+            {
+                public string Greet(string name) => "Hello, {" + name + "!";
+
+                public int Count(System.Int32 seed)
+                {
+                    int a = 1, b = 2;
+                    var copy = Load();
+                    foreach (var item in copy) { a += item.Length; }
+                    return seed + a + b; // total
+                }
+
+                public string Read(string path)
+                {
+                    var reader = new StreamReader(path);
+                    try { return reader.ReadLine() ?? ""; }
+                    finally { reader.Dispose(); }
+                }
+
+                private static List<string> Load() => [];
+            }
+            """);
+
+        string Suggestion(string id) => result.Diagnostics.Single(d => d.Id == id).Suggestion!;
+
+        Assert.Contains("$\"Hello, {{{name}!\"", Suggestion("RL2007"));
+        Assert.Contains("'System.Int32' 改為語言關鍵字 'int'", Suggestion("RL2001"));
+        Assert.Contains("int a = 1;\nint b = 2;", Suggestion("RL2009"));
+        Assert.Contains("List<string> copy = ...;", Suggestion("RL2003"));
+        Assert.Contains("foreach (string item in copy)", Suggestion("RL2004"));
+        Assert.Contains("// total", Suggestion("RL2010"));
+        Assert.Contains("using var reader = new StreamReader(path);", Suggestion("RL2006"));
+    }
+
+    [Fact]
+    public async Task OfficialAndNamingRules_LeaveSuggestionToLlm()
+    {
+        var result = await AnalyzeAsync("""
+            public class order_service
+            {
+                public int Parse(string text)
+                {
+                    try { return int.Parse(text); }
+                    catch (Exception) { return 0; }
+                }
+            }
+            """);
+
+        Assert.All(result.Diagnostics.Where(d => d.Id is "RL1002" or "CA1031"), d => Assert.Null(d.Suggestion));
+    }
+
+    [Theory]
     [MemberData(nameof(CleanCaseIds))]
     public async Task ReviewEvaluationCleanCase_HasNoDiagnostics(string id)
     {

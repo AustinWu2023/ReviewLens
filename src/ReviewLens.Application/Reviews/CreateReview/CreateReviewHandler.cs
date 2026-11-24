@@ -10,7 +10,8 @@ namespace ReviewLens.Application.Reviews.CreateReview;
 /// Use case：提交 C# 原始碼並產生 Review（計畫書 9）。
 /// <list type="number">
 /// <item>Roslyn 靜態分析 → RoslynConfirmed Finding，附官方文件引用。</item>
-/// <item>有設定 LLM 時，把程式碼、診斷與官方片段交給模型，取得改善建議與額外建議；驗證後才採用。</item>
+/// <item>規則已提供修正方式的診斷（例如 RL2003：var 改為明確型別）直接採用，不交給模型。</item>
+/// <item>有設定 LLM 時，把程式碼、其餘診斷與官方片段交給模型，取得改善建議與額外建議；驗證後才採用。</item>
 /// </list>
 /// 指定異動行時，Roslyn 仍分析整個檔案（需要完整的語意），但只保留與異動行重疊的診斷，
 /// 官方引用查詢與 LLM 也只處理這些診斷。
@@ -48,12 +49,13 @@ public sealed class CreateReviewHandler(
         var (analysis, scopeNote) = ApplyScope(fullAnalysis, command.ChangedLines);
         var references = await referenceFinder.FindAsync(analysis.Diagnostics, cancellationToken);
 
-        var labeled = analysis.Diagnostics.Select((d, i) => new LabeledDiagnostic($"D{i + 1}", d)).ToList();
-        var roslynFindings = labeled.Select(d => ToFinding(d.Diagnostic, references.ReferencesFor(d.Diagnostic.Id), suggestion: null)).ToList();
+        // 只有規則沒有提供修正方式的診斷才交給 LLM；代號依序編為 D1、D2…
+        var labeled = analysis.Diagnostics.Where(d => d.Suggestion is null).Select((d, i) => new LabeledDiagnostic($"D{i + 1}", d)).ToList();
+        var roslynFindings = analysis.Diagnostics.Select(d => ToFinding(d, references.ReferencesFor(d.Id), d.Suggestion)).ToList();
 
-        var (findings, adviceNote, modelName) = await AdviseAsync(command, labeled, roslynFindings, references, trace, cancellationToken);
+        var (findings, adviceNote, modelName) = await AdviseAsync(command, analysis.Diagnostics, labeled, roslynFindings, references, trace, cancellationToken);
 
-        review.Complete(Summarize(analysis, references, adviceNote, scopeNote), modelName, findings, timeProvider.GetUtcNow());
+        review.Complete(Summarize(analysis, references, RuleSuggestionNote(analysis) + adviceNote, scopeNote), modelName, findings, timeProvider.GetUtcNow());
 
         await repository.AddAsync(review, cancellationToken);
         return ReviewMapper.ToDetails(review);
@@ -61,6 +63,7 @@ public sealed class CreateReviewHandler(
 
     private async Task<(IReadOnlyList<ReviewFinding> Findings, string AdviceNote, string? ModelName)> AdviseAsync(
         CreateReviewCommand command,
+        IReadOnlyList<CodeDiagnostic> allDiagnostics,
         IReadOnlyList<LabeledDiagnostic> diagnostics,
         IReadOnlyList<ReviewFinding> roslynFindings,
         GuidelineReferences references,
@@ -74,7 +77,8 @@ public sealed class CreateReviewHandler(
 
         if (diagnostics.Count == 0 && !advisor.AllowsAdditionalFindings)
         {
-            return (roslynFindings, "沒有已確認診斷，不需 AI 提供改善建議。", null);
+            var note = allDiagnostics.Count == 0 ? "沒有已確認診斷，不需 AI 提供改善建議。" : "不需 AI 提供改善建議。";
+            return (roslynFindings, note, null);
         }
 
         if (command.Code.Length > MaxCodeLengthForAdvice)
@@ -107,12 +111,13 @@ public sealed class CreateReviewHandler(
             return (roslynFindings, $"AI（{advisor.ModelName}）呼叫失敗（逾時或無法連線），已略過 AI 建議。", null);
         }
 
-        // Roslyn 診斷保留原本的證據等級，只補上 AI 的改善建議。
-        var withSuggestions = diagnostics
+        // Roslyn 診斷保留原本的證據等級，只補上 AI 的改善建議（規則已提供的修正方式維持不變）。
+        var labels = diagnostics.ToDictionary(d => d.Diagnostic, d => d.Label, ReferenceEqualityComparer.Instance);
+        var withSuggestions = allDiagnostics
             .Select(d => ToFinding(
-                d.Diagnostic,
-                references.ReferencesFor(d.Diagnostic.Id),
-                validated.SuggestionsByDiagnosticLabel.GetValueOrDefault(d.Label)))
+                d,
+                references.ReferencesFor(d.Id),
+                d.Suggestion ?? (labels.TryGetValue(d, out var label) ? validated.SuggestionsByDiagnosticLabel.GetValueOrDefault(label) : null)))
             .ToList();
 
         // 額外建議也只保留落在異動行上的（模型看得到整個檔案）。
@@ -175,6 +180,12 @@ public sealed class CreateReviewHandler(
         d.Id,
         DomainEvidence.RoslynConfirmed,
         references);
+
+    private static string RuleSuggestionNote(CodeAnalysisResult analysis)
+    {
+        var count = analysis.Diagnostics.Count(d => d.Suggestion is not null);
+        return count == 0 ? string.Empty : $"{count} 項診斷由規則直接提供修正方式。";
+    }
 
     internal static string DescribeAdvice(string modelName, ValidatedAdvice advice)
     {
