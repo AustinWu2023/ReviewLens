@@ -78,6 +78,23 @@ public sealed class ReviewAdviceValidatorTests
         Assert.Equal(2, result.Rejections.Duplicates);
     }
 
+    [Fact]
+    public void NamingCasingFindings_AreRejected_OtherNamingFindingsAreKept()
+    {
+        var result = Validate(
+            [
+                Finding(3, [], message: "參數名稱應使用駝式命名法 (camelCase)。"),
+                Finding(4, [], message: "Class name should be in PascalCase"),
+                Finding(5, [], message: "方法名稱應該是動詞，例如 GetDescription。"),
+                Finding(6, [], message: "類別名稱不應加上前綴 C。"),
+            ],
+            score: 0);
+
+        Assert.Equal([5, 6], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(2, result.Rejections.NamingCasing);
+        Assert.Equal(2, result.Rejections.RejectedFindings);
+    }
+
     [Theory]
     [InlineData("Error", DomainSeverity.Warning)]
     [InlineData("warning", DomainSeverity.Warning)]

@@ -360,6 +360,7 @@ scripts/review-changes.sh src/Orders/OrderService.cs origin/develop   # 與其�
 另外可以讓模型提出 Roslyn 以外的額外問題（`Ollama:AllowAdditionalFindings`，**預設關閉**）。開啟後，每項額外問題還要通過以下驗證：
 
 - 行號必須在程式碼範圍內，且不能與 Roslyn 診斷的行重疊（避免把診斷換句話說再提一次）。
+- 不採用命名大小寫（PascalCase、camelCase 等）的問題：大小寫已由 `RL1001`～`RL1006` 確定性檢查，沒有對應的 Roslyn 診斷就代表識別碼沒有問題（模型常把已經正確的名稱說成錯的）。縮寫、動詞、複數、前綴等需要語意判斷的命名問題仍會採用。
 - 引用的 E 代號必須真的存在，且建議內容與片段的 bge-m3 相似度至少 0.47（以 11 組配對校正）；通過的歸為 `GuidelineSupported`，沒有有效引用的歸為 `NeedsHumanReview`。
 - 嚴重程度最高只到 Warning（官方建議不等於編譯錯誤）。
 
@@ -560,7 +561,7 @@ dotnet test
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 198 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、程式碼慣例規則的正反例、規則產生的修正方式與 Review 評估案例、Nullable 註記、語法錯誤、缺少參考）、台灣用語轉換、建立 Review 與引用、規則提供修正方式時不呼叫 LLM、只審查異動行、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定 |
+| `ReviewLens.UnitTests` | 199 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、程式碼慣例規則的正反例、規則產生的修正方式與 Review 評估案例、Nullable 註記、語法錯誤、缺少參考）、台灣用語轉換、建立 Review 與引用、規則提供修正方式時不呼叫 LLM、只審查異動行、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、命名大小寫、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定 |
 | `ReviewLens.IntegrationTests` | 69 | 所有 API、驗證錯誤（含白名單、檢索模式、`sourcePath` 數量與 `changedLines` 範圍）、只審查異動行、除錯資訊（`debug=true` 與 `Reviews:AllowDebug`）、依文件路徑篩選、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、連不上 Ollama 時的 Review、bge-m3 與 qwen3.5 |
 
 有些測試需要外部服務，偵測不到時會自動略過：
@@ -614,7 +615,7 @@ flowchart LR
 | NuGet 套件 | 只參考 API 執行環境的 .NET 10 與 ASP.NET Core 共用架構（以及 API 本身附帶的 `Microsoft.*` 組件） | 其他套件的型別（例如 Newtonsoft.Json、Dapper）無法解析，影響同上 |
 | `targetFramework` | 只記錄在結果中 | 不論填哪個版本，都用 .NET 10 的參考組件與最新的 C# 語言版本分析 |
 | `.editorconfig` 與專案設定 | 不讀取；規則嚴重程度固定（見[建立 Code Review](#建立-code-review)）；Nullable 只開啟註記（可以使用 `string?`，不會出現 CS8632）；隱含 `using` 固定為一般主控台專案的那一組 | 團隊自訂的命名或樣式規則不會套用；不知道專案是否開啟 Nullable，因此不回報可能為 null 的警告（例如 CS8602） |
-| 規則範圍 | 編譯器、NetAnalyzers（CA 規則）與 ReviewLens 自訂規則（RL0001、RL1001～RL1006、RL2001～RL2011） | 不含 IDE 程式碼樣式規則（IDExxxx）；命名規範由 RL 規則代替 IDE1006，只涵蓋介面、型別、方法／屬性／事件、參數與欄位，不檢查區域變數；程式碼慣例由 RL2001～RL2011 代替 IDE0007／IDE0008、IDE0049 等規則，無法讀取專案的 `.editorconfig` 調整 |
+| 規則範圍 | 編譯器、NetAnalyzers（CA 規則）與 ReviewLens 自訂規則（RL0001、RL1001～RL1006、RL2001～RL2011） | 不含 IDE 程式碼樣式規則（IDExxxx）；命名規範由 RL 規則代替 IDE1006，只涵蓋介面、型別、方法／屬性／事件、參數與欄位，不檢查區域變數（AI 提出的大小寫問題也一律不採用，因此區域變數的大小寫不會被指出）；程式碼慣例由 RL2001～RL2011 代替 IDE0007／IDE0008、IDE0049 等規則，無法讀取專案的 `.editorconfig` 調整 |
 | 程式碼長度 | 上限 100,000 字元；超過 8,000 字元時只做 Roslyn 分析與官方引用 | 長檔案不會有 AI 改善建議 |
 | 審查範圍 | 可用 `changedLines` 只審查異動行，但仍需提交整個檔案 | 一次只能送一個檔案；要審查整個 Pull Request 時，需要逐一對每個異動的檔案呼叫（`scripts/review-changes.sh`） |
 

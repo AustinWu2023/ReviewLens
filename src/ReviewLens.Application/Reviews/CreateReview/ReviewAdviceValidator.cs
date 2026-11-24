@@ -13,6 +13,8 @@ namespace ReviewLens.Application.Reviews.CreateReview;
 /// <item>有有效引用的建議為 GuidelineSupported，沒有的為 NeedsHumanReview。</item>
 /// <item>AI 建議最高只到 Warning（官方建議不等於編譯錯誤）。</item>
 /// <item>與 Roslyn 診斷重複的建議捨棄：行號與 Roslyn 診斷重疊（該行已由 Roslyn 確認）或訊息相同。</item>
+/// <item>命名大小寫（PascalCase、camelCase 等）由 RL1001～RL1006 確定性檢查：AI 提出的大小寫問題沒有與 Roslyn 診斷重疊，
+/// 代表識別碼已通過規則，視為錯誤說法而捨棄。只限大小寫；縮寫、動詞、複數、前綴等需要語意判斷的命名問題仍由 AI 提出。</item>
 /// </list>
 /// </summary>
 public static class ReviewAdviceValidator
@@ -22,6 +24,13 @@ public static class ReviewAdviceValidator
     public const int MaxMessageLength = 1000;
     public const int MaxSuggestionLength = 2000;
     public const string DefaultCategory = "AI 建議";
+
+    /// <summary>判斷 AI 問題是否在談命名大小寫的用語（比對時不分大小寫）。</summary>
+    private static readonly string[] CasingTerms =
+    [
+        "pascalcase", "pascal case", "pascal casing", "camelcase", "camel case", "camel casing",
+        "駝峰", "駝式", "駱駝式", "帕斯卡", "大小寫", "大寫開頭", "小寫開頭", "首字母大寫", "首字母小寫", "首字大寫", "首字小寫",
+    ];
 
     public static ValidatedAdvice Validate(
         ReviewAdvice advice,
@@ -43,7 +52,7 @@ public static class ReviewAdviceValidator
         }
 
         var findings = new List<ReviewFinding>();
-        int invalidLines = 0, invalidEvidence = 0, irrelevantEvidence = 0, duplicates = 0;
+        int invalidLines = 0, invalidEvidence = 0, irrelevantEvidence = 0, duplicates = 0, namingCasing = 0;
 
         foreach (var (item, index) in advice.Findings.Take(MaxFindings).Select((f, i) => (f, i)))
         {
@@ -62,6 +71,12 @@ public static class ReviewAdviceValidator
             if (DuplicatesRoslyn(item, message, roslynFindings))
             {
                 duplicates++;
+                continue;
+            }
+
+            if (IsAboutNamingCasing(item, message))
+            {
+                namingCasing++;
                 continue;
             }
 
@@ -89,7 +104,7 @@ public static class ReviewAdviceValidator
 
         return new ValidatedAdvice(suggestions,
             findings,
-            new AdviceRejections(invalidLines, invalidEvidence, irrelevantEvidence, duplicates));
+            new AdviceRejections(invalidLines, invalidEvidence, irrelevantEvidence, duplicates, namingCasing));
     }
 
     /// <summary>AI 建議最高 Warning；無法辨識的嚴重程度視為 Info。</summary>
@@ -108,6 +123,12 @@ public static class ReviewAdviceValidator
             (r.Lines.Start <= item.EndLine && item.StartLine <= r.Lines.End) ||
             message.Contains(r.Message, StringComparison.OrdinalIgnoreCase) ||
             r.Message.Contains(message, StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsAboutNamingCasing(AdvisedFinding item, string message)
+    {
+        var text = $"{item.Category} {message} {item.Suggestion}";
+        return CasingTerms.Any(term => text.Contains(term, StringComparison.OrdinalIgnoreCase));
+    }
 
     private static string? Clean(string? text, int maxLength)
     {
@@ -129,7 +150,8 @@ public sealed record ValidatedAdvice(
 /// <param name="InvalidEvidence">引用了不存在的文件代號。</param>
 /// <param name="IrrelevantEvidence">引用的片段與建議內容無關（相似度不足）。</param>
 /// <param name="Duplicates">與 Roslyn 診斷重複的建議。</param>
-public sealed record AdviceRejections(int InvalidLines, int InvalidEvidence, int IrrelevantEvidence, int Duplicates)
+/// <param name="NamingCasing">命名大小寫的問題（已由 Roslyn 命名規則確認識別碼沒有問題）。</param>
+public sealed record AdviceRejections(int InvalidLines, int InvalidEvidence, int IrrelevantEvidence, int Duplicates, int NamingCasing = 0)
 {
-    public int RejectedFindings => InvalidLines + Duplicates;
+    public int RejectedFindings => InvalidLines + Duplicates + NamingCasing;
 }
