@@ -112,12 +112,13 @@ public sealed class CreateReviewHandler(
         }
 
         // Roslyn 診斷保留原本的證據等級，只補上 AI 的改善建議（規則已提供的修正方式維持不變）。
-        var labels = diagnostics.ToDictionary(d => d.Diagnostic, d => d.Label, ReferenceEqualityComparer.Instance);
         var withSuggestions = allDiagnostics
             .Select(d => ToFinding(
                 d,
                 references.ReferencesFor(d.Id),
-                d.Suggestion ?? (labels.TryGetValue(d, out var label) ? validated.SuggestionsByDiagnosticLabel.GetValueOrDefault(label) : null)))
+                d.Suggestion ?? (diagnostics.FirstOrDefault(l => ReferenceEquals(l.Diagnostic, d)) is { } labeled
+                    ? validated.SuggestionsByDiagnosticLabel.GetValueOrDefault(labeled.Label)
+                    : null)))
             .ToList();
 
         // 額外建議也只保留落在異動行上的（模型看得到整個檔案）。
