@@ -4,6 +4,7 @@
 #   1. 規範檢查（guidelineCases）：違反官方規範的程式碼，以及乾淨的程式碼。
 #      - 標註 roslynRule 的案例已改由 Roslyn 確定性檢查：驗證 Roslyn 在預期行號回報該規則，不計入 LLM 的指標。
 #      - 其餘案例需要語意判斷，衡量 LLM：
+#        - holdout：查詢產生器固定之後才撰寫的驗證案例，另外統計，用來檢查是否只針對調整用的案例最佳化。
 #        - 找到：AI 提出的問題與預期行號重疊，且訊息或建議提到預期的關鍵字。
 #        - 只有行號對：行號重疊，但沒有提到預期的關鍵字（理由可能不對）。
 #        - 誤報：乾淨程式碼出現 AI 問題，或違規程式碼出現與預期行號不重疊的 AI 問題。
@@ -72,7 +73,7 @@ jq -r -s --arg model "$MODEL" --argjson runs "$RUNS" --arg date "$(date '+%Y-%m-
     | if $r.kind == "guideline" then
         $r.case.expected as $e
         | ($r.response.debug.evidence // []) as $ev
-        | {kind, id: $r.case.id, run, violation: ($e != null), roslynRule: $r.case.roslynRule,
+        | {kind, id: $r.case.id, run, violation: ($e != null), roslynRule: $r.case.roslynRule, holdout: ($r.case.holdout // false),
            roslynHit: ($e != null and $r.case.roslynRule != null
                        and any($roslyn[]; .diagnosticId == $r.case.roslynRule and overlaps(.; $e))),
            evidence: ($ev | length),
@@ -103,6 +104,7 @@ jq -r -s --arg model "$MODEL" --argjson runs "$RUNS" --arg date "$(date '+%Y-%m-
 
   | ($all | map(select(.kind == "guideline" and .violation and .roslynRule == null))) as $v
   | ($all | map(select(.kind == "guideline" and .violation and .roslynRule != null))) as $d
+  | ($v | map(select(.holdout))) as $h
   | ($all | map(select(.kind == "guideline" and (.violation | not)))) as $c
   | ($all | map(select(.kind == "suggestion"))) as $s
   | ($all | map(.texts[])) as $texts
@@ -118,6 +120,8 @@ jq -r -s --arg model "$MODEL" --argjson runs "$RUNS" --arg date "$(date '+%Y-%m-
     "| 規範檢查：Roslyn 確定性回報 | \(pct($d | map(select(.roslynHit)) | length; $d | length)) | 標註 roslynRule 的違規案例（\($d | map(.id) | unique | length) 個），Roslyn 在預期行號回報該規則 |",
     "| 規範檢查：找到率 | \(pct($v | map(select(.result == "找到")) | length; $v | length)) | 需要語意判斷的違規案例（\($v | map(.id) | unique | length) 個）中，AI 在正確的行指出正確的問題；以下 LLM 指標都只計這些案例 |",
     "| 檢索：Retrieval Recall@K（章節） | \(pct($v | map(select(.retrieval == "章節")) | length; $v | length)) | 違規程式碼的預期規範章節有送給 LLM 的比例（K = 送出的片段數，最多 6） |",
+    "| 驗證案例：Retrieval Recall@K（章節） | \(pct($h | map(select(.retrieval == "章節")) | length; $h | length)) | holdout 案例（\($h | map(.id) | unique | length) 個），調整查詢時沒有使用 |",
+    "| 驗證案例：找到率 | \(pct($h | map(select(.result == "找到")) | length; $h | length)) | 同上 |",
     "| 檢索：Retrieval Recall@K（文件） | \(pct($v | map(select(.retrieval != "沒有")) | length; $v | length)) | 至少送出預期文件的任一章節 |",
     "| 檢索：Precision@K（章節） | \(pct($v | map(.precision // 0) | add // 0; $v | length)) | 送給 LLM 的片段中屬於預期章節的比例（平均） |",
     "| 條件式 Review Recall | \(pct($v | map(select(.retrieval == "章節" and .result == "找到")) | length; $v | map(select(.retrieval == "章節")) | length)) | 已送出預期章節時，AI 找到問題的比例（\($v | map(select(.retrieval == "章節")) | length) 次） |",
@@ -138,13 +142,13 @@ jq -r -s --arg model "$MODEL" --argjson runs "$RUNS" --arg date "$(date '+%Y-%m-
     "",
     "| 案例 | 檢索 | 結果 | AI 的第一個問題 |",
     "| --- | --- | --- | --- |",
-    ($v | group_by(.id)[] | "| `\(.[0].id)` | \(map(.retrieval) | group_by(.) | map("\(.[0]) \(length)") | join("、")) | \(map(.result) | group_by(.) | map("\(.[0]) \(length)") | join("、")) | \(.[0].sample | gsub("\\|"; "\\\\|") | gsub("\n"; " ")) |"),
+    ($v | group_by(.id)[] | "| `\(.[0].id)`\(if .[0].holdout then "（驗證）" else "" end) | \(map(.retrieval) | group_by(.) | map("\(.[0]) \(length)") | join("、")) | \(map(.result) | group_by(.) | map("\(.[0]) \(length)") | join("、")) | \(.[0].sample | gsub("\\|"; "\\\\|") | gsub("\n"; " ")) |"),
     "",
     "## 規範檢查（乾淨程式碼）",
     "",
     "| 案例 | 結果 | AI 的第一個問題 |",
     "| --- | --- | --- |",
-    ($c | group_by(.id)[] | "| `\(.[0].id)` | \(map(.result) | group_by(.) | map("\(.[0]) \(length)") | join("、"))\(if any(.[]; .roslyn | length > 0) then "（⚠️ Roslyn 也有回報：\(.[0].roslyn | join(", "))）" else "" end) | \(.[0].sample | gsub("\\|"; "\\\\|") | gsub("\n"; " ")) |"),
+    ($c | group_by(.id)[] | "| `\(.[0].id)`\(if .[0].holdout then "（驗證）" else "" end) | \(map(.result) | group_by(.) | map("\(.[0]) \(length)") | join("、"))\(if any(.[]; .roslyn | length > 0) then "（⚠️ Roslyn 也有回報：\(.[0].roslyn | join(", "))）" else "" end) | \(.[0].sample | gsub("\\|"; "\\\\|") | gsub("\n"; " ")) |"),
     "",
     "## 改善建議",
     "",

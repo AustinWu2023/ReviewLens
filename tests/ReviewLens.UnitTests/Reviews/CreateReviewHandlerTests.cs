@@ -9,6 +9,7 @@ namespace ReviewLens.UnitTests.Reviews;
 
 public sealed class CreateReviewHandlerTests
 {
+    private static readonly KnowledgeSource Guideline = new("docs/naming.md", "https://learn.microsoft.com/dotnet/naming", "Naming", null);
     private static readonly KnowledgeSource Ca2000 = new("docs/ca2000.md", "https://learn.microsoft.com/dotnet/ca2000", "Reliability", "CA2000");
     private static readonly CreateReviewCommand Command = new("A.cs", "line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9", null);
 
@@ -293,6 +294,8 @@ public sealed class CreateReviewHandlerTests
     {
         public string Revision => "test";
 
+        public IReadOnlyCollection<KnowledgeSource> Sources => [Ca2000, Guideline];
+
         public KnowledgeSource? Find(string sourcePath) => sourcePath == Ca2000.Path ? Ca2000 : null;
 
         public IReadOnlyList<KnowledgeSource> FindByRuleId(string ruleId) => ruleId == "CA2000" ? [Ca2000] : [];
@@ -305,7 +308,9 @@ public sealed class CreateReviewHandlerTests
         public Task<SearchKnowledgeResult> SearchAsync(
             string query, int topK, RetrievalStrategy? strategy, KnowledgeSearchFilter? filter, CancellationToken cancellationToken)
         {
-            if (filter is not null)
+            // 診斷引用只在規則對應的文件內查詢；相關規範只在一般規範文件內查詢（不含 CA 規則頁）。
+            var forDiagnostic = filter?.SourcePaths?.Contains(Ca2000.Path) == true;
+            if (forDiagnostic)
             {
                 Filters.Add(filter);
             }
@@ -317,7 +322,7 @@ public sealed class CreateReviewHandlerTests
 
             var hit = new KnowledgeSearchHit(Guid.NewGuid(), Guid.NewGuid(), "CA2000", "Rule description", "...", Ca2000.LearnUrl, "CA2000", 0.8);
             var relatedHit = new KnowledgeSearchHit(Guid.NewGuid(), Guid.NewGuid(), "Coding conventions", "String data", "...", "https://learn.microsoft.com/x", null, 0.6);
-            return Task.FromResult(new SearchKnowledgeResult("Vector", filter is not null ? [hit] : related ? [relatedHit] : []));
+            return Task.FromResult(new SearchKnowledgeResult("Vector", forDiagnostic ? [hit] : related ? [relatedHit] : []));
         }
     }
 }
