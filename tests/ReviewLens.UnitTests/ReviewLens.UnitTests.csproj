@@ -21,6 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\..\datasets\review-eval\cases.json" Link="ReviewEval\cases.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\ReviewLens.Application\ReviewLens.Application.csproj" />
     <ProjectReference Include="..\..\src\ReviewLens.Infrastructure\ReviewLens.Infrastructure.csproj" />
   </ItemGroup>

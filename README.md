@@ -168,7 +168,7 @@ PostgreSQL 與 Ollama 都正常時回傳 `"status": "Healthy"`：
 知識庫只接受白名單（[`datasets/microsoft-docs/sources.json`](datasets/microsoft-docs/sources.json)）內的 `dotnet/docs` Markdown。用 git sparse-checkout 只下載這些檔案，再透過 API 匯入：
 
 ```bash
-scripts/fetch-docs.sh                          # 下載 22 份文件，固定在 sources.json 記錄的 commit（需要 git、jq）
+scripts/fetch-docs.sh                          # 下載 23 份文件，固定在 sources.json 記錄的 commit（需要 git、jq）
 scripts/import-docs.sh http://localhost:5080   # 匯入知識庫，可重複執行
 ```
 
@@ -272,11 +272,30 @@ curl -X POST http://localhost:5080/api/reviews \
   | 來源 | 規則 | 說明 |
   | --- | --- | --- |
   | C# 編譯器 | `CSxxxx` | 語法錯誤與編譯器警告。單檔分析時因缺少其他檔案而必然出現的錯誤（例如 CS0246 找不到型別）會略過，並在 `summary` 註明略過幾項 |
-  | 官方分析器 | `CAxxxx` | Microsoft.CodeAnalysis.NetAnalyzers 的 Warning 以上規則；另外啟用知識庫有文件的 CA1001、CA1816、CA1849、CA2000（Warning）與 CA2007（Info，主要適用於類別庫） |
+  | 官方分析器 | `CAxxxx` | Microsoft.CodeAnalysis.NetAnalyzers 的 Warning 以上規則；另外啟用知識庫有文件的 CA1001、CA1031、CA1816、CA1849、CA2000（Warning）與 CA2007（Info，主要適用於類別庫） |
   | ReviewLens 規則 | `RL0001` | `async void`（事件處理常式除外） |
   | ReviewLens 規則 | `RL1001`～`RL1004` | 介面要加 `I` 前綴、型別與成員用 PascalCase、參數用 camelCase |
   | ReviewLens 規則 | `RL1005` | public／protected 欄位與常數用 PascalCase、不加前綴（設計指南） |
   | ReviewLens 規則 | `RL1006`（Info） | 私有／內部欄位用 `_camelCase`、static 用 `s_`、thread static 用 `t_`、常數用 PascalCase。依據是 C# 識別碼命名慣例（dotnet/docs 與 .NET Runtime 團隊的慣例，各團隊可採用不同慣例），因此列為 Info |
+  | ReviewLens 規則 | `RL2001`～`RL2011` | C# 程式碼慣例中可以確定判斷的條目，見下表 |
+
+  `RL2001`～`RL2011` 依據 [C# 程式碼慣例](https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions)。這份文件是 dotnet/docs 團隊的慣例，各團隊可以採用不同慣例，因此風格類規則列為 Info；可能造成執行階段錯誤或效能問題的列為 Warning：
+
+  | 規則 | 嚴重程度 | 檢查內容 | 不回報的情況 |
+  | --- | --- | --- | --- |
+  | `RL2001` | Info | 使用語言關鍵字（`int`、`string`），而不是 `Int32`、`System.String` | `using` 別名、`nameof`、XML 文件註解；`IntPtr`／`UIntPtr`（Interop 常用） |
+  | `RL2002` | Info | 宣告使用 `uint`、`ulong`、`ushort` | 覆寫、介面實作、`extern`／`DllImport` 方法、`StructLayout` 結構 |
+  | `RL2003` | Info | 型別無法從右側看出時使用 `var`（文件只認 `new`、明確轉型與常值） | 匿名型別、LINQ 查詢結果、`for` 迴圈變數、無法解析的型別 |
+  | `RL2004` | Info | `foreach` 的迴圈變數使用 `var` | 匿名型別 |
+  | `RL2005` | Warning | 比較時使用 `&`、`\|`（不會短路） | 兩邊都不是比較運算（例如刻意兩邊都要執行的 `StepOne() & StepTwo()`）、整數的位元運算 |
+  | `RL2006` | Info | `try-finally` 的 `finally` 只呼叫區域變數的 `Dispose`，應改用 `using` | 有 `catch`、`finally` 還有其他程式碼、處置的是欄位 |
+  | `RL2007` | Info | 以 `+` 串接字串常值與其他值，應改用字串插值 | 全部是常數的串接（例如把長字串拆成多行） |
+  | `RL2008` | Warning | 在迴圈中以 `s += x` 或 `s = s + x` 累加字串，應改用 `StringBuilder` | 在迴圈內宣告的變數（每次都重新開始） |
+  | `RL2009` | Info | 同一行宣告多個變數或欄位 | `for` 迴圈的初始化、分成多行的宣告 |
+  | `RL2010` | Info | 註解放在程式碼同一行的後面 | XML 文件註解、前置處理指示詞後的註解 |
+  | `RL2011` | Info | 自訂委派型別，應改用 `Func<>`／`Action<>` | 參數有 `ref`／`out`／`in`／`params`、指標、超過 16 個參數、`UnmanagedFunctionPointer` |
+
+  直接 catch `Exception` 由官方的 CA1031 回報。需要語意判斷的慣例（例如不使用縮寫、不用變數名稱表示型別）不在規則範圍內。
 
 - 引用的找法：由規則編號決定文件（白名單的 `ruleId`，或 RL 規則指定的設計指南），再在這幾份文件內檢索最相關的段落。沒有對應文件的診斷（例如 CS 編譯器警告）不附引用。
 - 新版 C# 編譯器已不再回報 CS1998（async 方法沒有 await），因此這類情況不會出現在結果中。
@@ -430,6 +449,7 @@ scripts/run-review-demo.sh http://localhost:5080
 | `EventHandlerExample.cs` | 合法事件處理常式不回報 `RL0001` |
 | `CompilerWarningExample.cs` | `CS0168` 沒有對應官方規範時不附引用 |
 | `FieldNamingExample.cs` | `RL1005`、`RL1006` 欄位命名；使用 `string?` 不會出現 CS8632 |
+| `CodingConventionExample.cs` | 程式碼慣例：`RL2011` 自訂委派、`RL2005` 比較時用 `&`、`RL2008` 迴圈內串接字串、`RL2006` try-finally 只有 Dispose、`CA1031` catch `Exception` |
 | `UserService.cs`（只審查第 4～7 行） | 只回報異動行上的 `RL0001`，不回報第 2 行的 `RL1002` |
 
 > 整體摘要由 Roslyn 已確認的診斷產生；LLM 只提供個別改善建議。Demo script 驗證的是 Roslyn 可確認的診斷、例外情境與引用規則。
@@ -536,7 +556,7 @@ dotnet test
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 144 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、Nullable 註記、語法錯誤、缺少參考）、台灣用語轉換、建立 Review 與引用、只審查異動行、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定 |
+| `ReviewLens.UnitTests` | 176 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、程式碼慣例規則的正反例與 Review 評估案例、Nullable 註記、語法錯誤、缺少參考）、台灣用語轉換、建立 Review 與引用、只審查異動行、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定 |
 | `ReviewLens.IntegrationTests` | 69 | 所有 API、驗證錯誤（含白名單、檢索模式、`sourcePath` 數量與 `changedLines` 範圍）、只審查異動行、除錯資訊（`debug=true` 與 `Reviews:AllowDebug`）、依文件路徑篩選、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、連不上 Ollama 時的 Review、bge-m3 與 qwen3.5 |
 
 有些測試需要外部服務，偵測不到時會自動略過：
@@ -548,7 +568,7 @@ dotnet test
 
 ### Smoke Test
 
-確認實際部署的組合（真正的 PostgreSQL + Release 版本的 API）能正常運作，包含匯入 22 份官方文件並查詢。需要 `curl`、`jq` 與 `git`：
+確認實際部署的組合（真正的 PostgreSQL + Release 版本的 API）能正常運作，包含匯入 23 份官方文件並查詢。需要 `curl`、`jq` 與 `git`：
 
 ```bash
 docker compose up -d --wait
@@ -590,7 +610,7 @@ flowchart LR
 | NuGet 套件 | 只參考 API 執行環境的 .NET 10 與 ASP.NET Core 共用架構（以及 API 本身附帶的 `Microsoft.*` 組件） | 其他套件的型別（例如 Newtonsoft.Json、Dapper）無法解析，影響同上 |
 | `targetFramework` | 只記錄在結果中 | 不論填哪個版本，都用 .NET 10 的參考組件與最新的 C# 語言版本分析 |
 | `.editorconfig` 與專案設定 | 不讀取；規則嚴重程度固定（見[建立 Code Review](#建立-code-review)）；Nullable 只開啟註記（可以使用 `string?`，不會出現 CS8632）；隱含 `using` 固定為一般主控台專案的那一組 | 團隊自訂的命名或樣式規則不會套用；不知道專案是否開啟 Nullable，因此不回報可能為 null 的警告（例如 CS8602） |
-| 規則範圍 | 編譯器、NetAnalyzers（CA 規則）與 ReviewLens 自訂規則（RL0001、RL1001～RL1006） | 不含 IDE 程式碼樣式規則（IDExxxx）；命名規範由 RL 規則代替 IDE1006，只涵蓋介面、型別、方法／屬性／事件、參數與欄位，不檢查區域變數 |
+| 規則範圍 | 編譯器、NetAnalyzers（CA 規則）與 ReviewLens 自訂規則（RL0001、RL1001～RL1006、RL2001～RL2011） | 不含 IDE 程式碼樣式規則（IDExxxx）；命名規範由 RL 規則代替 IDE1006，只涵蓋介面、型別、方法／屬性／事件、參數與欄位，不檢查區域變數；程式碼慣例由 RL2001～RL2011 代替 IDE0007／IDE0008、IDE0049 等規則，無法讀取專案的 `.editorconfig` 調整 |
 | 程式碼長度 | 上限 100,000 字元；超過 8,000 字元時只做 Roslyn 分析與官方引用 | 長檔案不會有 AI 改善建議 |
 | 審查範圍 | 可用 `changedLines` 只審查異動行，但仍需提交整個檔案 | 一次只能送一個檔案；要審查整個 Pull Request 時，需要逐一對每個異動的檔案呼叫（`scripts/review-changes.sh`） |
 
@@ -638,7 +658,7 @@ flowchart LR
 ## 知識來源與授權
 
 - 知識庫內容只取自 [`dotnet/docs`](https://github.com/dotnet/docs) 的 Markdown 原始檔，並固定在特定 commit；不爬取 learn.microsoft.com 網頁，Learn 網址只作為引用連結。
-- 目前白名單共 22 份（[`sources.json`](datasets/microsoft-docs/sources.json)）：C# 程式碼慣例、C# 識別碼命名慣例、.NET 命名設計指南、程式碼分析與程式碼樣式規則、非同步程式設計，以及 CA2007、CA1849、CA2000、CA1001、CA1816、IDE1006 等規則頁。
+- 目前白名單共 23 份（[`sources.json`](datasets/microsoft-docs/sources.json)）：C# 程式碼慣例、C# 識別碼命名慣例、.NET 命名設計指南、程式碼分析與程式碼樣式規則、非同步程式設計，以及 CA2007、CA1849、CA2000、CA1001、CA1031、CA1816、IDE1006 等規則頁。
 - `:::code` 引用的範例程式碼檔案不在白名單內，匯入時會略過；文件中直接寫在 Markdown 的程式碼區塊會保留。
 - `dotnet/docs` 的文件以 [CC-BY-4.0](https://github.com/dotnet/docs/blob/main/LICENSE) 授權、程式碼範例以 [MIT](https://github.com/dotnet/docs/blob/main/LICENSE-CODE) 授權。Review 結果會附上來源連結；本專案不重新散布下載的原始文件。
 - [`datasets/review-demo/`](datasets/review-demo/) 的 C# 範例與預期結果由本專案自行撰寫，不含公司、客戶或產品程式碼。

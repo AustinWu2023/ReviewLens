@@ -19,6 +19,9 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
     public static readonly IReadOnlyDictionary<string, ReportDiagnostic> EnabledRules = new Dictionary<string, ReportDiagnostic>
     {
         ["CA1001"] = ReportDiagnostic.Warn,
+
+        // C# 程式碼慣例：只 catch 能處理的例外，不 catch Exception 等一般例外。
+        ["CA1031"] = ReportDiagnostic.Warn,
         ["CA1816"] = ReportDiagnostic.Warn,
         ["CA1849"] = ReportDiagnostic.Warn,
         ["CA2000"] = ReportDiagnostic.Warn,

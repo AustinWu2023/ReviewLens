@@ -64,6 +64,17 @@
         "RL1002"
       ],
       "notes": "Reviews only the changed lines (4-7): the async void method is reported, the class name on line 2 is not."
+    },
+    {
+      "file": "CodingConventionExample.cs",
+      "mustContainDiagnosticIds": [
+        "RL2011",
+        "RL2005",
+        "RL2008",
+        "RL2006",
+        "CA1031"
+      ],
+      "notes": "Demonstrates C# coding conventions checked by Roslyn: Func<> instead of custom delegates, && for comparisons, StringBuilder in loops, using instead of try-finally, and not catching general exceptions."
     }
   ]
 }
