@@ -202,7 +202,7 @@ public sealed class CreateReviewHandler(
         if (rejected.RejectedFindings > 0 || rejected.InvalidEvidence > 0 || rejected.IrrelevantEvidence > 0)
         {
             text += $" 已排除不合規的 AI 內容：行號超出範圍 {rejected.InvalidLines} 項、與 Roslyn 重複 {rejected.Duplicates} 項、"
-                + $"命名大小寫已由 Roslyn 確認 {rejected.NamingCasing} 項、"
+                + $"命名大小寫已由 Roslyn 確認 {rejected.NamingCasing} 項、規範原文不符 {rejected.InvalidQuotes} 項、"
                 + $"不存在的引用 {rejected.InvalidEvidence} 個、與內容無關的引用 {rejected.IrrelevantEvidence} 個。";
         }
 

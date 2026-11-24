@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using ReviewLens.Domain.Reviews;
 using DomainEvidence = ReviewLens.Domain.Reviews.EvidenceLevel;
 using DomainSeverity = ReviewLens.Domain.Reviews.FindingSeverity;
@@ -15,10 +16,17 @@ namespace ReviewLens.Application.Reviews.CreateReview;
 /// <item>與 Roslyn 診斷重複的建議捨棄：行號與 Roslyn 診斷重疊（該行已由 Roslyn 確認）或訊息相同。</item>
 /// <item>命名大小寫（PascalCase、camelCase 等）由 RL1001～RL1006 確定性檢查：AI 提出的大小寫問題沒有與 Roslyn 診斷重疊，
 /// 代表識別碼已通過規則，視為錯誤說法而捨棄。只限大小寫；縮寫、動詞、複數、前綴等需要語意判斷的命名問題仍由 AI 提出。</item>
+/// <item>附有規範原文（<see cref="AdvisedFinding.Quote"/>）的問題，原文必須出現在引用的官方片段中（容許 Markdown 連結與標點的差異），否則捨棄。</item>
 /// </list>
 /// </summary>
-public static class ReviewAdviceValidator
+public static partial class ReviewAdviceValidator
 {
+    /// <summary>規範原文與片段比對時，原文的單字至少要有這個比例出現在片段中。</summary>
+    public const double QuoteWordCoverage = 0.8;
+
+    /// <summary>規範原文至少要有幾個單字，避免只引用一兩個字就通過。</summary>
+    public const int MinQuoteWords = 4;
+
     public const int MaxFindings = 10;
     public const int MaxCategoryLength = 50;
     public const int MaxMessageLength = 1000;
@@ -52,7 +60,7 @@ public static class ReviewAdviceValidator
         }
 
         var findings = new List<ReviewFinding>();
-        int invalidLines = 0, invalidEvidence = 0, irrelevantEvidence = 0, duplicates = 0, namingCasing = 0;
+        int invalidLines = 0, invalidEvidence = 0, irrelevantEvidence = 0, duplicates = 0, namingCasing = 0, invalidQuotes = 0;
 
         foreach (var (item, index) in advice.Findings.Take(MaxFindings).Select((f, i) => (f, i)))
         {
@@ -82,6 +90,13 @@ public static class ReviewAdviceValidator
 
             var labels = item.EvidenceLabels.Select(l => l.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var existing = labels.Where(evidence.ContainsKey).Select(l => evidence[l]).ToList();
+
+            if (item.Quote is not null && !existing.Any(e => QuoteAppearsIn(item.Quote, e.Hit.Content)))
+            {
+                invalidQuotes++;
+                continue;
+            }
+
             invalidEvidence += labels.Count - existing.Count;
 
             var relevant = existing
@@ -104,7 +119,7 @@ public static class ReviewAdviceValidator
 
         return new ValidatedAdvice(suggestions,
             findings,
-            new AdviceRejections(invalidLines, invalidEvidence, irrelevantEvidence, duplicates, namingCasing));
+            new AdviceRejections(invalidLines, invalidEvidence, irrelevantEvidence, duplicates, namingCasing, invalidQuotes));
     }
 
     /// <summary>AI 建議最高 Warning；無法辨識的嚴重程度視為 Info。</summary>
@@ -123,6 +138,25 @@ public static class ReviewAdviceValidator
             (r.Lines.Start <= item.EndLine && item.StartLine <= r.Lines.End) ||
             message.Contains(r.Message, StringComparison.OrdinalIgnoreCase) ||
             r.Message.Contains(message, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// 規範原文是否出現在片段中。片段是 Markdown（連結、xref、反引號），模型引用的是讀起來的文字，
+    /// 因此以單字比對：原文至少 <see cref="MinQuoteWords"/> 個單字，且 <see cref="QuoteWordCoverage"/> 以上出現在片段中。
+    /// </summary>
+    public static bool QuoteAppearsIn(string quote, string content)
+    {
+        var quoteWords = Word().Matches(quote.ToLowerInvariant()).Select(m => m.Value).ToList();
+        if (quoteWords.Count < MinQuoteWords)
+        {
+            return false;
+        }
+
+        var contentWords = Word().Matches(content.ToLowerInvariant()).Select(m => m.Value).ToHashSet(StringComparer.Ordinal);
+        return quoteWords.Count(contentWords.Contains) >= quoteWords.Count * QuoteWordCoverage;
+    }
+
+    [GeneratedRegex("[a-z0-9]+")]
+    private static partial Regex Word();
 
     private static bool IsAboutNamingCasing(AdvisedFinding item, string message)
     {
@@ -151,7 +185,9 @@ public sealed record ValidatedAdvice(
 /// <param name="IrrelevantEvidence">引用的片段與建議內容無關（相似度不足）。</param>
 /// <param name="Duplicates">與 Roslyn 診斷重複的建議。</param>
 /// <param name="NamingCasing">命名大小寫的問題（已由 Roslyn 命名規則確認識別碼沒有問題）。</param>
-public sealed record AdviceRejections(int InvalidLines, int InvalidEvidence, int IrrelevantEvidence, int Duplicates, int NamingCasing = 0)
+/// <param name="InvalidQuotes">引用的規範原文不在官方片段中。</param>
+public sealed record AdviceRejections(
+    int InvalidLines, int InvalidEvidence, int IrrelevantEvidence, int Duplicates, int NamingCasing = 0, int InvalidQuotes = 0)
 {
-    public int RejectedFindings => InvalidLines + Duplicates + NamingCasing;
+    public int RejectedFindings => InvalidLines + Duplicates + NamingCasing + InvalidQuotes;
 }

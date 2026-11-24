@@ -10,7 +10,7 @@
 以 Microsoft 官方 .NET 文件為知識來源，結合 Roslyn 靜態分析與本機 LLM（Ollama）的 **C# AI Code Review 系統**。所有元件都可以在本機執行，程式碼不需要送到外部服務。
 
 > **開發狀態：Phase 1～4 完成，Phase 5（測試與交付）進行中。目前一次只能 Review 一個 C# 檔案，見[限制](#限制)。**
-> API、Swagger、PostgreSQL + pgvector（EF Core 儲存、bge-m3 語意檢索，Top-5 命中率 100%）、Roslyn 靜態分析（附官方文件引用）、本機 LLM（qwen3.5:9b）改善建議、CI 都已就緒；摘要只由 Roslyn 已確認診斷產生，LLM 輸出會先驗證行號與引用才採用（依設計，不預填假資料）。詳見 [Roadmap](#roadmap)。
+> API、Swagger、PostgreSQL + pgvector（EF Core 儲存、bge-m3 語意檢索，Top-5 命中率 100%）、Roslyn 靜態分析（附官方文件引用）、本機 LLM（qwen3.6:35b-a3b）改善建議與規範檢查、CI 都已就緒；摘要只由 Roslyn 已確認診斷產生，LLM 輸出會先驗證行號與引用才採用（依設計，不預填假資料）。詳見 [Roadmap](#roadmap)。
 
 ---
 
@@ -52,7 +52,7 @@
 | 資料庫 | PostgreSQL 17 + [pgvector](https://github.com/pgvector/pgvector)（HNSW 索引、cosine 距離） | ✅ |
 | 資料存取 | EF Core 10 + Npgsql + Pgvector.EntityFrameworkCore（Migration） | ✅ |
 | Embedding | Ollama `bge-m3`（1024 維）+ Microsoft.Extensions.AI / OllamaSharp | ✅ |
-| 生成模型 | Ollama `qwen3.5:9b`（Microsoft.Extensions.AI，JSON Schema 結構化輸出，關閉思考模式） | ✅ 改善建議（摘要由 Roslyn 確定性產生） |
+| 生成模型 | Ollama `qwen3.6:35b-a3b`（MoE，每個 token 只啟用約 3B 參數；Microsoft.Extensions.AI，JSON Schema 結構化輸出，關閉思考模式） | ✅ 改善建議（摘要由 Roslyn 確定性產生） |
 | 靜態分析 | Roslyn（Microsoft.CodeAnalysis.CSharp）+ 官方 CA 規則（Microsoft.CodeAnalysis.NetAnalyzers） | ✅ |
 | 測試 | xUnit、WebApplicationFactory | ✅ |
 | CI | GitHub Actions | ✅ |
@@ -118,12 +118,14 @@ docker compose ps             # STATUS 應顯示 (healthy)
 ### 3. 啟動 Ollama（選用）
 
 ```bash
-ollama pull bge-m3       # Embedding 模型（1024 維）
-ollama pull qwen3.5:9b   # 產生 Review 的模型（約 6.6 GB）
-ollama list              # 確認兩個模型都已下載
+ollama pull bge-m3            # Embedding 模型（1024 維）
+ollama pull qwen3.6:35b-a3b   # 產生 Review 的模型（約 23 GB，執行時約需 25 GB 記憶體）
+ollama list                   # 確認兩個模型都已下載
 ```
 
-- Ollama 預設在 `http://localhost:11434` 提供服務；Development 環境的設定在 `src/ReviewLens.Api/appsettings.Development.json` 的 `Ollama` 區段（`BaseUrl`、`EmbeddingModel`、`EmbeddingDimensions`、`ChatModel`、`AllowAdditionalFindings`；另可調整 `ChatContextLength`（預設 8192）、`MaxOutputTokens`（預設 1500）、`ChatThink`（預設 `false`，關閉推理模型的思考模式；不支援思考模式的模型請設為 `null`）、`TimeoutSeconds`（預設 120））。
+- 記憶體不足時，可以改用較小的 `qwen3.5:9b`（約 6.6 GB）：把 `Ollama:ChatModel` 設為 `qwen3.5:9b`。兩者的差異見 [Review 評估](#review-評估)。
+
+- Ollama 預設在 `http://localhost:11434` 提供服務；Development 環境的設定在 `src/ReviewLens.Api/appsettings.Development.json` 的 `Ollama` 區段（`BaseUrl`、`EmbeddingModel`、`EmbeddingDimensions`、`ChatModel`、`AllowAdditionalFindings`；另可調整 `ChatContextLength`（預設 8192）、`MaxOutputTokens`（預設 1500）、`ChatThink`（預設 `false`，關閉推理模型的思考模式；不支援思考模式的模型請設為 `null`）、`SeparateGuidelineCheck`（預設 `true`，見 [LLM 改善建議](#llm-改善建議)）、`MaxGuidelineChecks`（預設 6）、`TimeoutSeconds`（預設 120））。
 - 沒有設定 `Ollama:BaseUrl` 時不會接上 Ollama，`/health` 會顯示 `NotConfigured`。
 
 ### 4. 啟動 API
@@ -227,7 +229,7 @@ curl -X POST http://localhost:5080/api/reviews \
   }'
 ```
 
-回應（節錄，實際由 qwen3.5:9b 產生，約 2～3 秒，見[效能量測](docs/performance.md)）：
+回應（節錄，實際由 qwen3.6:35b-a3b 產生，約 1～2 秒，見[效能量測](docs/performance.md)）：
 
 ```json
 {
@@ -235,8 +237,8 @@ curl -X POST http://localhost:5080/api/reviews \
   "fileName": "UserService.cs",
   "targetFramework": "net10.0",
   "status": "Completed",
-  "summary": "Roslyn 分析完成，共 3 項（Error 0、Warning 2、Info 1）。AI（qwen3.5:9b）已為 3 項已確認診斷提供改善建議。",
-  "modelName": "qwen3.5:9b",
+  "summary": "Roslyn 分析完成，共 3 項（Error 0、Warning 2、Info 1）。AI（qwen3.6:35b-a3b）已為 3 項已確認診斷提供改善建議。",
+  "modelName": "qwen3.6:35b-a3b",
   "createdAt": "2026-11-23T12:56:20.028347+00:00",
   "completedAt": "2026-11-23T12:56:23.00811+00:00",
   "findings": [
@@ -344,7 +346,7 @@ scripts/review-changes.sh src/Orders/OrderService.cs origin/develop   # 與其�
 
 #### LLM 改善建議
 
-設定 Ollama 時，Roslyn 分析完成後會把「加上行號的程式碼、診斷（D1、D2…）、官方文件片段（E1、E2…）」交給 `qwen3.5:9b`，取得每個診斷的改善建議（`suggestion`），`modelName` 記錄使用的模型。整體摘要只使用 Roslyn 已確認診斷的數量與嚴重程度產生，不採用模型文字。
+設定 Ollama 時，Roslyn 分析完成後會把「加上行號的程式碼、診斷（D1、D2…）、官方文件片段（E1、E2…）」交給 `qwen3.6:35b-a3b`，取得每個診斷的改善建議（`suggestion`），`modelName` 記錄使用的模型。整體摘要只使用 Roslyn 已確認診斷的數量與嚴重程度產生，不採用模型文字。
 
 官方文件片段的找法：先放診斷引用的片段，再補上相關規範（最多共 6 個）。相關規範不直接拿程式碼檢索（程式碼與規範文字的寫法差異很大，正確章節很少排進前幾名），而是由 Roslyn 語法樹找出程式碼中的結構，轉成規範用語的查詢，例如方法 → 「give methods names that are verbs」、Boolean 屬性 → 「name Boolean properties with an affirmative phrase」、`throw` → 「Use specific exception types」。每個查詢各取前 2 名，以 RRF 合併（最多 8 個查詢），同一章節只保留一個片段，並且只在一般規範文件內檢索：CA／IDE 規則頁由分析器檢查、引用已隨診斷提供，不放進相關規範。找不到可辨識的結構時，才以程式碼內容檢索。
 
@@ -359,14 +361,17 @@ scripts/review-changes.sh src/Orders/OrderService.cs origin/develop   # 與其�
 | 用語 | 模型常混用中國大陸用語，輸出後統一換成台灣用語 |
 | 失敗 | 逾時、連不上或格式錯誤時，仍回傳 Roslyn 的結果，並在 `summary` 註明 |
 
-另外可以讓模型提出 Roslyn 以外的額外問題（`Ollama:AllowAdditionalFindings`，**預設關閉**）。開啟後，每項額外問題還要通過以下驗證：
+另外可以讓模型提出 Roslyn 以外的額外問題（`Ollama:AllowAdditionalFindings`，**預設關閉**）。開啟後預設使用**獨立的規範檢查**（`Ollama:SeparateGuidelineCheck=true`）：主要呼叫只寫診斷的改善建議，再對每個官方片段（最多 `MaxGuidelineChecks` 個）各呼叫一次，只問「程式碼是否違反這段規範」，並要求模型附上規範原文。單一片段的檢查失敗時只略過那一段。設為 `false` 時，改回在同一次呼叫中一併找問題。
+
+每項額外問題還要通過以下驗證：
 
 - 行號必須在程式碼範圍內，且不能與 Roslyn 診斷的行重疊（避免把診斷換句話說再提一次）。
 - 不採用命名大小寫（PascalCase、camelCase 等）的問題：大小寫已由 `RL1001`～`RL1006` 確定性檢查，沒有對應的 Roslyn 診斷就代表識別碼沒有問題（模型常把已經正確的名稱說成錯的）。縮寫、動詞、複數、前綴等需要語意判斷的命名問題仍會採用。
 - 引用的 E 代號必須真的存在，且建議內容與片段的 bge-m3 相似度至少 0.47（以 11 組配對校正）；通過的歸為 `GuidelineSupported`，沒有有效引用的歸為 `NeedsHumanReview`。
+- 附有規範原文的問題（獨立規範檢查），原文必須出現在引用的官方片段中（以單字比對，容許 Markdown 連結與標點的差異；至少 4 個單字、80% 以上出現在片段中），否則不採用。
 - 嚴重程度最高只到 Warning（官方建議不等於編譯錯誤）。
 
-> 為什麼預設關閉：[Review 評估](docs/review-evaluation.md)中，qwen3.5:9b 只找到 14 項違規中的 2 項，並且會把乾淨的程式碼指出不存在的問題（誤報率 12.5%）；引用檢查只能確認「引用和建議講的是同一件事」，無法確認「問題真的存在」。改善建議本身仍可能有錯，請把它當成參考。
+> 為什麼預設關閉：qwen3.6:35b-a3b 加上獨立規範檢查，在 [Review 評估](#review-評估)中的找到率為 62.5%、誤報率 0%，已達到計畫的目標（找到率 ≥ 60%、誤報率 ≤ 5%）。但評估集只有 16 段語意案例與 16 段乾淨程式碼，而且沒參與調整的驗證案例，正確規範章節只有 40% 送給模型；擴充案例確認結果穩定後，再考慮預設開啟。改善建議本身仍可能有錯，請把它當成參考。
 - 驗證失敗時回傳 400，格式為 ProblemDetails：
 
 ```json
@@ -429,17 +434,32 @@ curl -G http://localhost:5080/api/knowledge/search --data-urlencode "query=Confi
 
 ### Review 評估
 
-用 22 段程式碼與 9 個建議案例衡量 LLM 在 Review 中的表現（開啟 AI 額外問題，每個案例 3 次），詳細結果見 [`docs/review-evaluation.md`](docs/review-evaluation.md)：
+用 [`datasets/review-eval/cases.json`](datasets/review-eval/cases.json) 衡量 LLM 在 Review 中的表現：28 段違規程式碼（12 段由 Roslyn 規則確定性回報，16 段需要語意判斷，其中 5 段是查詢產生器固定後才撰寫的驗證案例）、16 段乾淨程式碼與 9 個改善建議案例。開啟 AI 額外問題，每個案例 3 次，以 `scripts/evaluate-review.sh` 量測（2026-11-24，Apple M5 Pro 64 GB；三個模型使用同一套評估集與檢索流程）。
 
-| 指標 | qwen2.5:3b（舊） | **qwen3.5:9b（目前）** | 說明 |
-| --- | --- | --- | --- |
-| 規範檢查：找到率 | 0% | 14.3% | 違反官方規範、但 Roslyn 不會回報的程式碼（14 段），AI 在正確的行指出正確問題的比例 |
-| 規範檢查：誤報率 | 20.8% | 12.5% | 乾淨的程式碼（8 段）被 AI 指出不存在的問題 |
-| 改善建議正確率 | 81.5% | 100% | Roslyn 診斷的建議包含預期內容，例如正確的新名稱 |
-| 中文比例 | 49.1% | 100% | AI 文字中含有中文的比例 |
-| Review 平均耗時 | 1.08 秒 | 2.01 秒 | 預設設定（不開啟 AI 額外問題），見[效能量測](docs/performance.md) |
+**模型比較**（「單一呼叫」：同一次呼叫寫建議並找問題；「獨立檢查」：`SeparateGuidelineCheck=true`，每個官方片段各問一次）：
 
-qwen3.5:9b 替 Roslyn 已確認的診斷寫改善建議已經很可靠，但依官方文件找出新問題的能力仍然不足，所以「AI 額外問題」維持預設關閉。換用其他模型或調整 Prompt 後，用 `scripts/evaluate-review.sh` 重新比較。
+| 指標 | qwen2.5:3b 單一呼叫 | qwen2.5:3b 獨立檢查 | qwen3.5:9b 單一呼叫 | qwen3.5:9b 獨立檢查 | qwen3.6:35b-a3b 單一呼叫 | **qwen3.6:35b-a3b 獨立檢查（預設）** |
+| --- | --- | --- | --- | --- | --- | --- |
+| 規範檢查：找到率（16 段） | 20.8% | 50% | 33.3% | 54.2% | 77.1% | **62.5%** |
+| 驗證案例找到率（5 段） | 20% | 40% | 26.7% | 6.7% | 66.7% | **60%** |
+| 送出正確章節後的找到率 | 17.9% | 46.2% | 33.3% | 66.7% | 84.6% | **69.2%** |
+| 乾淨程式碼誤報率（16 段） | 87.5% | 87.5% | 20.8% | 33.3% | 81.3% | **0%** |
+| 改善建議正確率 | 100% | 92.6% | 100% | 100% | 96.3% | **100%** |
+| 中文比例 | 41% | 8.4% | 100% | 100% | 100% | **100%** |
+| 整輪評估耗時 | 202 秒 | 483 秒 | 316 秒 | 855 秒 | 486 秒 | **422 秒** |
+
+| Review 平均耗時（Demo 5 個檔案 × 3 次） | qwen3.5:9b | **qwen3.6:35b-a3b** |
+| --- | --- | --- |
+| 預設設定（不開啟額外問題） | 2.03 秒 | **1.46 秒** |
+| 開啟額外問題＋獨立檢查 | 9.63 秒 | **3.20 秒** |
+
+- **預設改用 qwen3.6:35b-a3b，並預設使用獨立檢查**：只有這個組合同時達到計畫的目標（找到率 ≥ 60%、誤報率 ≤ 5%）；它是 MoE 模型（每個 token 只啟用約 3B 參數），所以反而比 9B 快。
+- **單一呼叫容易誤報**：35B 在單一呼叫時幾乎對每段乾淨程式碼都提出問題，而且常是「符合規範但仍建議確認」這類自相矛盾的內容；改成一次只問一段規範、並要求附上規範原文後，誤報降為 0%。
+- **小模型不適合找問題**：qwen2.5:3b 不論哪種方式，乾淨程式碼都有 87.5% 被指出問題，而且大多改用英文；qwen3.5:9b 的獨立檢查雖然提高找到率，但會把「方法名稱應為動詞」套到 `GetLength`、`Contains` 等已合規的名稱上。
+- **檢索與模型無關**：三個模型的正確規範章節送出率都是 81.3%（調整用案例 100%、驗證案例 40%）；12 段交給 Roslyn 的案例都在預期行號回報（12 / 12）。
+- **每次執行仍有差異**：Temperature 為 0.1，同一設定重跑時數字會變動（例如 qwen3.5:9b 單一呼叫兩次分別為找到率 29.2%／33.3%、誤報率 12.5%／20.8%）；案例數也少，數字只適合比較相對高低。
+
+詳細結果與先前版本的評估見 [`docs/review-evaluation.md`](docs/review-evaluation.md)。換用其他模型或調整 Prompt 後，用 `scripts/evaluate-review.sh` 重新比較。
 
 ### 公開 Demo 範例
 
@@ -469,10 +489,10 @@ scripts/run-review-demo.sh http://localhost:5080
 | --- | --- | --- |
 | 文件索引（21 份、179 個片段） | 約 4.8 秒 | — |
 | 檢索 Vector（預設） | 17 ms | 21 ms |
-| Code Review（qwen3.5:9b，含 LLM 建議，Demo 6 個案例） | 2.01 秒 | 3.14 秒 |
+| Code Review（qwen3.6:35b-a3b，含 LLM 建議，Demo 7 個案例） | 1.37 秒 | 2.35 秒 |
 
 - Review 的耗時約 96% 花在 LLM 產生建議，Roslyn 分析與資料庫合計只有數十毫秒；診斷越多，耗時越長（1 個診斷約 1 秒、6 個約 3 秒）。
-- 改用 qwen3.5:9b 後，Review 比先前的 qwen2.5:3b（平均 1.08 秒）慢約一倍，換來建議正確率 100%、中文比例 100%（見 [Review 評估](#review-評估)）。
+- 改用 qwen3.6:35b-a3b 後，Review 平均由 2.01 秒（qwen3.5:9b）降為 1.37 秒：它是 MoE 模型，每個 token 只啟用約 3B 參數。開啟額外問題與獨立規範檢查時平均約 3.2 秒（見 [Review 評估](#review-評估)）。
 - 模型閒置 5 分鐘後 Ollama 會卸載模型，之後的第一次 Review 約 5 秒（載入模型）。
 
 ```bash
@@ -563,7 +583,7 @@ dotnet test
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 212 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、程式碼慣例規則的正反例、規則產生的修正方式與 Review 評估案例、Nullable 註記、語法錯誤、缺少參考、Source Generator 的 partial 成員）、台灣用語轉換、建立 Review 與引用、規則提供修正方式時不呼叫 LLM、只審查異動行、依程式碼結構產生規範查詢與 RRF 合併、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、命名大小寫、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定 |
+| `ReviewLens.UnitTests` | 219 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、程式碼慣例規則的正反例、規則產生的修正方式與 Review 評估案例、Nullable 註記、語法錯誤、缺少參考、Source Generator 的 partial 成員）、台灣用語轉換、建立 Review 與引用、規則提供修正方式時不呼叫 LLM、只審查異動行、依程式碼結構產生規範查詢與 RRF 合併、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、命名大小寫、規範原文、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定、獨立規範檢查 |
 | `ReviewLens.IntegrationTests` | 69 | 所有 API、驗證錯誤（含白名單、檢索模式、`sourcePath` 數量與 `changedLines` 範圍）、只審查異動行、除錯資訊（`debug=true` 與 `Reviews:AllowDebug`）、依文件路徑篩選、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、連不上 Ollama 時的 Review、bge-m3 與 qwen3.5 |
 
 有些測試需要外部服務，偵測不到時會自動略過：
@@ -571,7 +591,7 @@ dotnet test
 | 標記 | 數量 | 需要 | 說明 |
 | --- | --- | --- | --- |
 | `[PostgresFact]` | 9 | `docker compose up -d` | 使用獨立的 `reviewlens_test` 資料庫，每次執行都會重建；以假的向量產生器取代 Ollama。CI 會啟動 PostgreSQL 並設定 `REVIEWLENS_TEST_POSTGRES`，此時連不上會直接失敗，不會略過 |
-| `[OllamaFact]` | 5 | 本機 Ollama | 實際呼叫 bge-m3 與 qwen3.5:9b；CI 上沒有 Ollama，會顯示為「略過」。可用 `REVIEWLENS_TEST_OLLAMA_URL` 指定其他位址 |
+| `[OllamaFact]` | 5 | 本機 Ollama | 實際呼叫 bge-m3 與 qwen3.6:35b-a3b；CI 上沒有 Ollama，會顯示為「略過」。可用 `REVIEWLENS_TEST_OLLAMA_URL` 指定其他位址 |
 
 ### Smoke Test
 
@@ -647,8 +667,9 @@ flowchart LR
 
 ### Review 品質
 
-- **提升規範檢查能力**：qwen3.5:9b 的規範檢查找到率為 14.3%、誤報率 12.5%（[Review 評估](docs/review-evaluation.md)）。可以把規範檢查拆成獨立的 LLM 呼叫、一次只問一條規範，或比較 `qwen3.6:35b-a3b` 等更大的模型；能力足夠後，才適合開啟「額外問題」（`Ollama:AllowAdditionalFindings`），並讓它參與「有沒有問題」的判定。
-- **語言檢查**：qwen3.5:9b 在評估中 100% 使用中文（qwen2.5:3b 只有 49.1%），但程式沒有檢查語言；換用其他模型時應以評估的中文比例確認。
+- **擴充評估案例並預設開啟規範檢查**：qwen3.6:35b-a3b 加上獨立規範檢查已達到計畫的目標（[Review 評估](#review-評估)），但案例少。補上更多語意案例與驗證案例，結果穩定後預設開啟「額外問題」（`Ollama:AllowAdditionalFindings`），並讓它參與「有沒有問題」的判定。
+- **提高沒看過的結構的檢索命中率**：驗證案例的正確章節只有 40% 送給模型（調整用案例為 100%）；為更多程式碼結構（例如 `Exception` 子類別、同步方法中的 `.Result`）產生規範查詢，或評估 Reranking。
+- **語言檢查**：qwen3.6:35b-a3b 與 qwen3.5:9b 在評估中 100% 使用中文（qwen2.5:3b 只有 8～41%），但程式沒有檢查語言；換用其他模型時應以評估的中文比例確認。
 
 ### 知識庫與檢索
 
