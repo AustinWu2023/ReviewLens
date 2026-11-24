@@ -219,7 +219,7 @@ public sealed class CreateReviewHandler(
 
         if (analysis.SkippedDiagnostics > 0)
         {
-            summary += $"另有 {analysis.SkippedDiagnostics} 項診斷因單檔分析缺少參考（例如其他檔案的型別）而略過。";
+            summary += $"另有 {analysis.SkippedDiagnostics} 項診斷因單檔分析缺少參考（例如其他檔案的型別、Source Generator 產生的程式碼）而略過。";
         }
 
         if (references.FailedLookups > 0)

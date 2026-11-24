@@ -271,7 +271,7 @@ curl -X POST http://localhost:5080/api/reviews \
 
   | 來源 | 規則 | 說明 |
   | --- | --- | --- |
-  | C# 編譯器 | `CSxxxx` | 語法錯誤與編譯器警告。單檔分析時因缺少其他檔案而必然出現的錯誤（例如 CS0246 找不到型別）會略過，並在 `summary` 註明略過幾項 |
+  | C# 編譯器 | `CSxxxx` | 語法錯誤與編譯器警告。單檔分析時因缺少其他檔案而必然出現的錯誤（例如 CS0246 找不到型別），以及 Source Generator 產生實作的 partial 成員（例如 `[GeneratedRegex]`、`[LibraryImport]`、`[LoggerMessage]` 的 CS8795）會略過，並在 `summary` 註明略過幾項 |
   | 官方分析器 | `CAxxxx` | Microsoft.CodeAnalysis.NetAnalyzers 的 Warning 以上規則；另外啟用知識庫有文件的 CA1001、CA1031、CA1816、CA1849、CA2000（Warning）與 CA2007（Info，主要適用於類別庫） |
   | ReviewLens 規則 | `RL0001` | `async void`（事件處理常式除外） |
   | ReviewLens 規則 | `RL1001`～`RL1004` | 介面要加 `I` 前綴、型別與成員用 PascalCase、參數用 camelCase |
@@ -561,7 +561,7 @@ dotnet test
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 199 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、程式碼慣例規則的正反例、規則產生的修正方式與 Review 評估案例、Nullable 註記、語法錯誤、缺少參考）、台灣用語轉換、建立 Review 與引用、規則提供修正方式時不呼叫 LLM、只審查異動行、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、命名大小寫、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定 |
+| `ReviewLens.UnitTests` | 200 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、程式碼慣例規則的正反例、規則產生的修正方式與 Review 評估案例、Nullable 註記、語法錯誤、缺少參考、Source Generator 的 partial 成員）、台灣用語轉換、建立 Review 與引用、規則提供修正方式時不呼叫 LLM、只審查異動行、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、命名大小寫、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定 |
 | `ReviewLens.IntegrationTests` | 69 | 所有 API、驗證錯誤（含白名單、檢索模式、`sourcePath` 數量與 `changedLines` 範圍）、只審查異動行、除錯資訊（`debug=true` 與 `Reviews:AllowDebug`）、依文件路徑篩選、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、連不上 Ollama 時的 Review、bge-m3 與 qwen3.5 |
 
 有些測試需要外部服務，偵測不到時會自動略過：

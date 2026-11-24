@@ -102,6 +102,31 @@ public sealed class RoslynCodeAnalyzerTests
     }
 
     [Fact]
+    public async Task SourceGeneratedPartialMembers_AreSkipped_ButOtherMissingImplementationsAreReported()
+    {
+        var result = await AnalyzeAsync("""
+            using System.Text.RegularExpressions;
+
+            public static partial class Patterns
+            {
+                [GeneratedRegex("^[a-z]+$")]
+                private static partial Regex Word();
+
+                [System.Text.RegularExpressions.GeneratedRegexAttribute("^[0-9]+$")]
+                private static partial Regex Digits { get; }
+
+                private static partial int Missing();
+
+                public static bool IsWord(string text) => Word().IsMatch(text) && !Digits.IsMatch(text) && Missing() > 0;
+            }
+            """);
+
+        var error = Assert.Single(result.Diagnostics);
+        Assert.Equal(("CS8795", 11), (error.Id, error.StartLine));
+        Assert.Equal(2, result.SkippedDiagnostics);
+    }
+
+    [Fact]
     public async Task CleanCode_HasNoDiagnostics()
     {
         var result = await AnalyzeAsync("""
