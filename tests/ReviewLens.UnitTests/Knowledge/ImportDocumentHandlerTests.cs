@@ -97,6 +97,8 @@ public sealed class ImportDocumentHandlerTests
     {
         public string Revision => "test";
 
+        public IReadOnlyCollection<KnowledgeSource> Sources => sources;
+
         public KnowledgeSource? Find(string sourcePath) => sources.FirstOrDefault(s => s.Path == sourcePath);
 
         public IReadOnlyList<KnowledgeSource> FindByRuleId(string ruleId) => sources.Where(s => s.RuleId == ruleId).ToList();

@@ -339,12 +339,14 @@ scripts/review-changes.sh src/Orders/OrderService.cs origin/develop   # 與其�
 }
 ```
 
-- `source`：`Diagnostic` 是依 Roslyn 診斷的規則編號找到的引用；`Related` 是以程式碼內容檢索到的相關片段。
+- `source`：`Diagnostic` 是依 Roslyn 診斷的規則編號找到的引用；`Related` 是依程式碼結構檢索到的相關規範片段（見下方 LLM 改善建議）。
 - 需要設定 `Reviews:AllowDebug=true`（Development 環境已開啟）；未開啟時帶 `debug=true` 會回傳 400。
 
 #### LLM 改善建議
 
 設定 Ollama 時，Roslyn 分析完成後會把「加上行號的程式碼、診斷（D1、D2…）、官方文件片段（E1、E2…）」交給 `qwen3.5:9b`，取得每個診斷的改善建議（`suggestion`），`modelName` 記錄使用的模型。整體摘要只使用 Roslyn 已確認診斷的數量與嚴重程度產生，不採用模型文字。
+
+官方文件片段的找法：先放診斷引用的片段，再補上相關規範（最多共 6 個）。相關規範不直接拿程式碼檢索（程式碼與規範文字的寫法差異很大，正確章節很少排進前幾名），而是由 Roslyn 語法樹找出程式碼中的結構，轉成規範用語的查詢，例如方法 → 「give methods names that are verbs」、Boolean 屬性 → 「name Boolean properties with an affirmative phrase」、`throw` → 「Use specific exception types」。每個查詢各取前 2 名，以 RRF 合併（最多 8 個查詢），同一章節只保留一個片段，並且只在一般規範文件內檢索：CA／IDE 規則頁由分析器檢查、引用已隨診斷提供，不放進相關規範。找不到可辨識的結構時，才以程式碼內容檢索。
 
 程式碼慣例規則（`RL2001`～`RL2011`）的修正方式是機械式的（例如 `var` 改為明確型別、`"Hello, " + name` 改為 `$"Hello, {name}"`），由規則直接產生 `suggestion`，**不交給模型**：結果固定，也不會因為診斷變多而拖慢 Review；`summary` 會註明有幾項由規則提供。所有診斷都有規則提供的修正方式、且沒有開啟額外問題時，不呼叫模型。
 
@@ -561,7 +563,7 @@ dotnet test
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 200 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、程式碼慣例規則的正反例、規則產生的修正方式與 Review 評估案例、Nullable 註記、語法錯誤、缺少參考、Source Generator 的 partial 成員）、台灣用語轉換、建立 Review 與引用、規則提供修正方式時不呼叫 LLM、只審查異動行、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、命名大小寫、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定 |
+| `ReviewLens.UnitTests` | 212 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、程式碼慣例規則的正反例、規則產生的修正方式與 Review 評估案例、Nullable 註記、語法錯誤、缺少參考、Source Generator 的 partial 成員）、台灣用語轉換、建立 Review 與引用、規則提供修正方式時不呼叫 LLM、只審查異動行、依程式碼結構產生規範查詢與 RRF 合併、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、命名大小寫、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定 |
 | `ReviewLens.IntegrationTests` | 69 | 所有 API、驗證錯誤（含白名單、檢索模式、`sourcePath` 數量與 `changedLines` 範圍）、只審查異動行、除錯資訊（`debug=true` 與 `Reviews:AllowDebug`）、依文件路徑篩選、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、連不上 Ollama 時的 Review、bge-m3 與 qwen3.5 |
 
 有些測試需要外部服務，偵測不到時會自動略過：

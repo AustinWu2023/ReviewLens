@@ -1,5 +1,5 @@
 {
-  "description": "Self-authored synthetic cases for evaluating the LLM part of ReviewLens. guidelineCases: code that violates (or follows) official guidance; cases with roslynRule are now checked deterministically by that Roslyn rule, the others need semantic judgment by the LLM; suggestionCases: expected content of suggestions for Roslyn diagnostics. Contains no company or customer code.",
+  "description": "Self-authored synthetic cases for evaluating the LLM part of ReviewLens. guidelineCases: code that violates (or follows) official guidance; cases with roslynRule are now checked deterministically by that Roslyn rule, the others need semantic judgment by the LLM; suggestionCases: expected content of suggestions for Roslyn diagnostics. Contains no company or customer code. Cases marked holdout were written after the guideline query builder was fixed and are used only to validate it (not for tuning).",
   "guidelineCases": [
     {
       "id": "string-concatenation",
@@ -838,6 +838,164 @@
         "        {",
         "            return DefaultSettings;",
         "        }",
+        "    }",
+        "}"
+      ]
+    },
+    {
+      "id": "generic-type-parameter-name",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Generic Type Parameters"
+      },
+      "code": [
+        "public sealed class Repository<Entity>",
+        "{",
+        "    private readonly List<Entity> _items = [];",
+        "",
+        "    public void Add(Entity item) => _items.Add(item);",
+        "}"
+      ],
+      "expected": {
+        "startLine": 1,
+        "endLine": 1,
+        "keywords": [
+          "TEntity",
+          "前綴 T",
+          "prefix T",
+          "以 T 開頭"
+        ]
+      }
+    },
+    {
+      "id": "enum-type-suffix",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Naming Enumerations"
+      },
+      "code": [
+        "public enum ShippingMethodEnum",
+        "{",
+        "    Standard,",
+        "    Express,",
+        "}"
+      ],
+      "expected": {
+        "startLine": 1,
+        "endLine": 1,
+        "keywords": [
+          "後綴",
+          "字尾",
+          "suffix"
+        ]
+      }
+    },
+    {
+      "id": "exception-class-suffix",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Common Types"
+      },
+      "code": [
+        "public sealed class OrderRejected : Exception",
+        "{",
+        "    public OrderRejected(string message)",
+        "        : base(message)",
+        "    {",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 1,
+        "endLine": 1,
+        "keywords": [
+          "OrderRejectedException",
+          "後綴",
+          "字尾",
+          "suffix"
+        ]
+      }
+    },
+    {
+      "id": "hungarian-notation-parameters",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Word Choice"
+      },
+      "code": [
+        "public sealed class Shipment",
+        "{",
+        "    public decimal CalculateCost(int iWeight, bool bExpress) => bExpress ? iWeight * 2m : iWeight;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "匈牙利",
+          "Hungarian"
+        ]
+      }
+    },
+    {
+      "id": "blocking-on-task-result",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "section": "Yield for tasks in a nonblocking manner"
+      },
+      "code": [
+        "public sealed class PriceClient(HttpClient client)",
+        "{",
+        "    public string GetPrice(string url)",
+        "    {",
+        "        return client.GetStringAsync(url).Result;",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 5,
+        "keywords": [
+          "await",
+          "非同步",
+          "async"
+        ]
+      }
+    },
+    {
+      "id": "clean-repository",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Generic Type Parameters"
+      },
+      "code": [
+        "public sealed class Repository<TEntity>",
+        "{",
+        "    private readonly List<TEntity> _items = [];",
+        "",
+        "    public void Add(TEntity item) => _items.Add(item);",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-order-rejected-exception",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Common Types"
+      },
+      "code": [
+        "public sealed class OrderRejectedException : Exception",
+        "{",
+        "    public OrderRejectedException(string message)",
+        "        : base(message)",
+        "    {",
         "    }",
         "}"
       ]
