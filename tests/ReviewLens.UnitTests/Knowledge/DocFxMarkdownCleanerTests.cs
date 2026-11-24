@@ -62,4 +62,77 @@ public sealed class MarkdownHeadingChunkerTests
         var chunk = Assert.Single(chunks);
         Assert.Equal("Rule description", chunk.Heading);
     }
+
+    [Fact]
+    public void Chunk_SplitsDesignGuidelineItems_KeepingSectionHeading()
+    {
+        const string markdown = """
+            # Names of Type Members
+
+            ## Names of Properties
+
+            Properties should be given noun phrase names.
+
+             ✔️ DO name properties using a noun, noun phrase, or adjective.
+
+             ✔️ DO name Boolean properties with an affirmative phrase (`CanSeek` instead of `CantSeek`).
+
+             For example, `IsEnabled`.
+
+            ## Names of Methods
+
+             ✔️ DO give methods names that are verbs or verb phrases.
+            """;
+
+        var chunks = new ReviewLens.Infrastructure.Knowledge.MarkdownHeadingChunker().Chunk(markdown);
+
+        Assert.Equal(
+            [
+                ("Names of Properties", "Properties should be given noun phrase names."),
+                ("Names of Properties", "✔️ DO name properties using a noun, noun phrase, or adjective."),
+                ("Names of Properties", "✔️ DO name Boolean properties with an affirmative phrase (`CanSeek` instead of `CantSeek`).\n\n For example, `IsEnabled`."),
+                ("Names of Methods", "✔️ DO give methods names that are verbs or verb phrases."),
+            ],
+            chunks.Select(c => (c.Heading!, c.Content)).ToList());
+    }
+
+    [Fact]
+    public void Chunk_SplitsTableRowsAndListItems_MergingNameOnlyItems()
+    {
+        const string markdown = """
+            ## Names of Common Types
+
+            |Base Type|Guideline|
+            |---|---|
+            |`System.Attribute`|✔️ DO add the suffix "Attribute".|
+            |`System.EventArgs`|✔️ DO add the suffix "EventArgs."|
+
+            ## Using directives
+
+            The namespace could resolve to:
+
+            - `CoolStuff.Azure`
+            - `Azure`
+
+            ## Language guidelines
+
+            - Use specific exception types to provide meaningful error messages.
+            - Use `int` rather than unsigned types.
+              ```csharp
+              - not an item inside code
+              ```
+            """;
+
+        var chunks = new ReviewLens.Infrastructure.Knowledge.MarkdownHeadingChunker().Chunk(markdown);
+
+        Assert.Equal(
+            [
+                "|`System.Attribute`|✔️ DO add the suffix \"Attribute\".|",
+                "|`System.EventArgs`|✔️ DO add the suffix \"EventArgs.\"|",
+                "The namespace could resolve to:\n- `CoolStuff.Azure`\n- `Azure`",
+                "- Use specific exception types to provide meaningful error messages.",
+                "- Use `int` rather than unsigned types.\n  ```csharp\n  - not an item inside code\n  ```",
+            ],
+            chunks.Select(c => c.Content).ToList());
+    }
 }

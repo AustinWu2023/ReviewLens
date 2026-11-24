@@ -28,14 +28,16 @@ public sealed class ImportDocumentHandler(
             string.IsNullOrEmpty(command.RuleId) ? null : RuleId.Create(command.RuleId),
             command.TargetFramework);
 
-        // 以 SourceKey（路徑優先）判斷是否為同一份文件；版本不同但內容相同時視為未變更。
+        // 以 SourceKey（路徑優先）判斷是否為同一份文件；版本不同但內容相同、且切塊結果相同時視為未變更。
+        // 切塊方式改變時（例如改以規範條目切塊），內容相同也要重新切塊並產生向量。
+        var chunks = chunker.Chunk(command.Content);
         var existing = await repository.FindBySourceKeyAsync(document.SourceKey, cancellationToken);
-        if (existing is not null && existing.ContentHash == hash)
+        if (existing is not null && existing.ContentHash == hash && SameChunks(existing, chunks))
         {
             return new ImportDocumentResult(existing.Id.Value, ImportOutcome.Unchanged, existing.Chunks.Count, hash.Value);
         }
 
-        foreach (var chunk in chunker.Chunk(command.Content))
+        foreach (var chunk in chunks)
         {
             document.AddChunk(chunk.Heading, chunk.Content);
         }
@@ -46,6 +48,10 @@ public sealed class ImportDocumentHandler(
         var outcome = existing is null ? ImportOutcome.Imported : ImportOutcome.Updated;
         return new ImportDocumentResult(document.Id.Value, outcome, document.Chunks.Count, hash.Value);
     }
+
+    private static bool SameChunks(KnowledgeDocument existing, IReadOnlyList<DocumentChunk> chunks) =>
+        existing.Chunks.Count == chunks.Count &&
+        existing.Chunks.OrderBy(c => c.ChunkIndex).Zip(chunks).All(pair => pair.First.Heading == pair.Second.Heading && pair.First.Content == pair.Second.Content);
 
     private async Task<ChunkEmbeddings?> EmbedChunksAsync(KnowledgeDocument document, CancellationToken cancellationToken)
     {

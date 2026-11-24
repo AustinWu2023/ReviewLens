@@ -23,10 +23,13 @@ public sealed class GuidelineReferenceFinder(
     public const int MaxCodeQueryLength = 1500;
 
     /// <summary>規範查詢的數量上限（每個查詢都要一次 Embedding 與檢索）。</summary>
-    public const int MaxGuidelineQueries = 8;
+    public const int MaxGuidelineQueries = 10;
 
     /// <summary>每個規範查詢取前幾名參與合併。</summary>
     public const int HitsPerGuidelineQuery = 2;
+
+    /// <summary>同一章節最多保留幾個片段：知識庫以規範條目切塊，同一章節的不同條目是不同的規範，但不讓單一章節佔滿名額。</summary>
+    public const int MaxHitsPerSection = 2;
 
     /// <summary>Reciprocal Rank Fusion 的常數（與 Hybrid 檢索相同的慣用值）。</summary>
     public const int RrfK = 60;
@@ -70,7 +73,7 @@ public sealed class GuidelineReferenceFinder(
         return new GuidelineReferences(hits, failed);
     }
 
-    /// <summary>檢索與程式碼相關的規範片段，作為 LLM 的額外參考；同一章節只保留一個片段；失敗時回傳空清單。</summary>
+    /// <summary>檢索與程式碼相關的規範片段，作為 LLM 的額外參考；同一章節最多保留 2 個片段；失敗時回傳空清單。</summary>
     public async Task<IReadOnlyList<KnowledgeSearchHit>> FindRelatedAsync(string code, int topK, CancellationToken cancellationToken)
     {
         try
@@ -108,9 +111,21 @@ public sealed class GuidelineReferenceFinder(
             .ThenBy(x => x.First)
             .Select(x => x.Hit);
 
-    /// <summary>同一份文件的同一個章節只保留第一個片段，避免重複的章節佔用名額。</summary>
-    internal static IEnumerable<KnowledgeSearchHit> DistinctSections(IEnumerable<KnowledgeSearchHit> hits) =>
-        hits.DistinctBy(h => (h.DocumentId, h.Heading));
+    /// <summary>同一份文件的同一個章節最多保留 <see cref="MaxHitsPerSection"/> 個片段，避免單一章節佔用名額。</summary>
+    internal static IEnumerable<KnowledgeSearchHit> DistinctSections(IEnumerable<KnowledgeSearchHit> hits)
+    {
+        var counts = new Dictionary<(Guid, string?), int>();
+        foreach (var hit in hits.DistinctBy(h => h.ChunkId))
+        {
+            var key = (hit.DocumentId, hit.Heading);
+            var count = counts.GetValueOrDefault(key);
+            if (count < MaxHitsPerSection)
+            {
+                counts[key] = count + 1;
+                yield return hit;
+            }
+        }
+    }
 
     public static FindingReference ToReference(KnowledgeSearchHit hit) => new(
         hit.Heading is null ? hit.Title : $"{hit.Title} › {hit.Heading}",

@@ -14,24 +14,25 @@ public sealed class GuidelineReferenceFinderTests
     private static readonly Guid NamingDocument = Guid.NewGuid();
     private static readonly KnowledgeSearchHit Methods = Hit(NamingDocument, "Names of Methods");
     private static readonly KnowledgeSearchHit MethodsSecondChunk = Hit(NamingDocument, "Names of Methods");
+    private static readonly KnowledgeSearchHit MethodsThirdChunk = Hit(NamingDocument, "Names of Methods");
     private static readonly KnowledgeSearchHit Properties = Hit(NamingDocument, "Names of Properties");
     private static readonly KnowledgeSearchHit Exceptions = Hit(Guid.NewGuid(), "Language guidelines");
 
     [Fact]
-    public async Task GuidelineQueries_AreFusedWithRrf_DistinctBySection_AndExcludeRulePages()
+    public async Task GuidelineQueries_AreFusedWithRrf_AtMostTwoPerSection_AndExcludeRulePages()
     {
         var retriever = new ScriptedRetriever(new Dictionary<string, IReadOnlyList<KnowledgeSearchHit>>
         {
             ["exceptions"] = [Exceptions, Methods],
             ["methods"] = [Methods, MethodsSecondChunk],
-            ["properties"] = [Properties],
+            ["properties"] = [Properties, MethodsThirdChunk],
         });
         var finder = new GuidelineReferenceFinder(retriever, new Catalog(), new FixedQueries("exceptions", "methods", "properties"));
 
         var hits = await finder.FindRelatedAsync("class A { }", topK: 6, CancellationToken.None);
 
-        // Methods 在兩個查詢都出現，分數最高；同章節的第二個片段被略過；分數相同時依查詢的優先順序。
-        Assert.Equal([Methods, Exceptions, Properties], hits);
+        // Methods 在兩個查詢都出現，分數最高；分數相同時依查詢的優先順序；同章節的第三個片段被略過。
+        Assert.Equal([Methods, Exceptions, Properties, MethodsSecondChunk], hits);
         Assert.Equal(["exceptions", "methods", "properties"], retriever.Queries);
         Assert.All(retriever.Filters, f => Assert.Equal([Naming.Path], f!.SourcePaths));
     }
@@ -41,13 +42,13 @@ public sealed class GuidelineReferenceFinderTests
     {
         var retriever = new ScriptedRetriever(new Dictionary<string, IReadOnlyList<KnowledgeSearchHit>>
         {
-            ["int x = 1;"] = [Methods, MethodsSecondChunk, Properties],
+            ["int x = 1;"] = [Methods, MethodsSecondChunk, MethodsThirdChunk, Properties],
         });
         var finder = new GuidelineReferenceFinder(retriever, new Catalog(), new FixedQueries());
 
         var hits = await finder.FindRelatedAsync("int x = 1;", topK: 6, CancellationToken.None);
 
-        Assert.Equal([Methods, Properties], hits);
+        Assert.Equal([Methods, MethodsSecondChunk, Properties], hits);
         Assert.Equal(["int x = 1;"], retriever.Queries);
     }
 

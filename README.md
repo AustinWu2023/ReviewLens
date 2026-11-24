@@ -175,7 +175,7 @@ scripts/import-docs.sh http://localhost:5080   # 匯入知識庫，可重複執�
 ```
 
 - 下載的文件放在 `datasets/microsoft-docs/dotnet-docs/`，不會進版控（避免重新散布原始文件）。
-- 本機約 10 秒下載、5 秒匯入（PostgreSQL + Ollama，共 187 個片段，見[效能量測](docs/performance.md)）；內容沒變的文件回傳 `Unchanged`，全部合計約 40 ms。
+- 本機約 10 秒下載、9 秒匯入（PostgreSQL + Ollama，共 454 個片段，見[效能量測](docs/performance.md)）；內容沒變的文件回傳 `Unchanged`，全部合計約 40 ms。
 - 要更新文件時，修改 `sources.json` 的 `revision` 後重新執行這兩個腳本。
 
 試著查詢（中文也可以找到英文規範）：
@@ -348,7 +348,7 @@ scripts/review-changes.sh src/Orders/OrderService.cs origin/develop   # 與其�
 
 設定 Ollama 時，Roslyn 分析完成後會把「加上行號的程式碼、診斷（D1、D2…）、官方文件片段（E1、E2…）」交給 `qwen3.6:35b-a3b`，取得每個診斷的改善建議（`suggestion`），`modelName` 記錄使用的模型。整體摘要只使用 Roslyn 已確認診斷的數量與嚴重程度產生，不採用模型文字。
 
-官方文件片段的找法：先放診斷引用的片段，再補上相關規範（最多共 6 個）。相關規範不直接拿程式碼檢索（程式碼與規範文字的寫法差異很大，正確章節很少排進前幾名），而是由 Roslyn 語法樹找出程式碼中的結構，轉成規範用語的查詢，例如方法 → 「give methods names that are verbs」、Boolean 屬性 → 「name Boolean properties with an affirmative phrase」、`throw` → 「Use specific exception types」。每個查詢各取前 2 名，以 RRF 合併（最多 8 個查詢），同一章節只保留一個片段，並且只在一般規範文件內檢索：CA／IDE 規則頁由分析器檢查、引用已隨診斷提供，不放進相關規範。找不到可辨識的結構時，才以程式碼內容檢索。
+官方文件片段的找法：先放診斷引用的片段，再補上相關規範（最多共 6 個）。相關規範不直接拿程式碼檢索（程式碼與規範文字的寫法差異很大，正確章節很少排進前幾名），而是由 Roslyn 語法樹找出程式碼中的結構，轉成規範用語的查詢，例如方法 → 「give methods names that are verbs」、Boolean 屬性 → 「name Boolean properties with an affirmative phrase」、`throw` → 「Use specific exception types」。知識庫以規範條目切塊，所以每個查詢都對應一條規範（例如列舉分成「單數名稱」「不加 Enum 後綴」「列舉值不加前綴」「`[Flags]` 用複數」各一個查詢）。每個查詢各取前 2 名，以 RRF 合併（最多 10 個查詢），同一章節最多保留 2 個片段，並且只在一般規範文件內檢索：CA／IDE 規則頁由分析器檢查、引用已隨診斷提供，不放進相關規範。找不到可辨識的結構時，才以程式碼內容檢索。
 
 程式碼慣例規則（`RL2001`～`RL2011`）的修正方式是機械式的（例如 `var` 改為明確型別、`"Hello, " + name` 改為 `$"Hello, {name}"`），由規則直接產生 `suggestion`，**不交給模型**：結果固定，也不會因為診斷變多而拖慢 Review；`summary` 會註明有幾項由規則提供。所有診斷都有規則提供的修正方式、且沒有開啟額外問題時，不呼叫模型。
 
@@ -371,7 +371,7 @@ scripts/review-changes.sh src/Orders/OrderService.cs origin/develop   # 與其�
 - 附有規範原文的問題（獨立規範檢查），原文必須出現在引用的官方片段中（以單字比對，容許 Markdown 連結與標點的差異；至少 4 個單字、80% 以上出現在片段中），否則不採用。
 - 嚴重程度最高只到 Warning（官方建議不等於編譯錯誤）。
 
-> 為什麼預設關閉：qwen3.6:35b-a3b 加上獨立規範檢查的誤報率很低（[Review 評估](#review-評估)中 0～2.4%），但擴充到 28 段語意案例後，找到率只有 38～44%，低於計畫的目標（≥ 60%），且每次執行差異大。開啟後找到的問題大多正確，但不能當成「沒有問題」的依據。改善建議本身仍可能有錯，請把它當成參考。
+> 為什麼預設關閉：qwen3.6:35b-a3b 加上獨立規範檢查，在 [Review 評估](#review-評估)最新的 38 段語意案例中找到率為 59.6～61.4%、誤報率 5.3～7%，兩項都在計畫目標（找到率 ≥ 60%、誤報率 ≤ 5%）的邊緣，還不夠穩定。開啟後找到的問題大多正確，但不能當成「沒有問題」的依據。改善建議本身仍可能有錯，請把它當成參考。
 - 驗證失敗時回傳 400，格式為 ProblemDetails：
 
 ```json
@@ -409,8 +409,9 @@ curl -G http://localhost:5080/api/knowledge/search --data-urlencode "query=Confi
 
 - `sourcePath` 與 `sourceRevision` 必填；`sourcePath` 必須在白名單內，`sourceUrl` 必須與白名單記錄的 Learn 網址相同，否則回傳 400。
 - 匯入時先清除 DocFX 語法（`:::code`、`[!INCLUDE]`、`> [!NOTE]`、`<xref:>`、連結網址等），再依 H2/H3 標題切塊，並用 bge-m3 為每個片段產生向量。
+- 章節內有兩條以上規範條目時，再**以條目切塊**：設計指南以 ✔️／❌ 開頭的規範（含表格列）、程式碼慣例的頂層清單項目各自成為一個片段，片段的章節仍是原本的標題；只列出名稱的項目（例如 `` `CoolStuff.Azure` ``）併回前一個片段。一個片段只有一條規範，引用與規範檢查都能對準單一規範。
 - 以 `sourcePath` 判斷是否為同一份文件，`sourceRevision` 只是版本資訊：
-  - 內容沒變：回傳 `"outcome": "Unchanged"`，不會重複累積。
+  - 內容與切塊結果都沒變：回傳 `"outcome": "Unchanged"`，不會重複累積；切塊方式改變時，內容沒變也會重新切塊並產生向量（`Updated`）。
   - 內容有變（例如新的 commit）：取代舊版並回傳 `"outcome": "Updated"`，舊版的片段會一起刪除。
 - 查詢結果包含片段內容、章節、來源網址與分數。可用 `mode` 參數指定檢索策略（PostgreSQL + Ollama 時才支援 `Vector` 與 `Hybrid`）：
 
@@ -420,6 +421,8 @@ curl -G http://localhost:5080/api/knowledge/search --data-urlencode "query=Confi
   | `Keyword` | PostgreSQL 全文檢索（英文斷詞，章節標題權重較高），只比對查詢中的英文詞 | `ts_rank_cd` |
   | `Hybrid` | 兩者各取前幾名，以 Reciprocal Rank Fusion（k = 60）合併 | RRF 分數 |
 
+- 同一份文件最多回傳 2 個片段（只指定一份文件時不限），避免同一份文件的多條相似規範佔滿結果。
+
 ### 檢索評估
 
 用 26 題（以中文為主，混合識別字）評估三種檢索策略，詳細結果見 [`docs/retrieval-evaluation.md`](docs/retrieval-evaluation.md)：
@@ -428,9 +431,11 @@ curl -G http://localhost:5080/api/knowledge/search --data-urlencode "query=Confi
 | --- | --- | --- | --- | --- |
 | **Vector（預設）** | **92.3%** | **100%** | **0.962** | 18 ms |
 | Hybrid | 84.6% | 100% | 0.923 | 18 ms |
-| Keyword | 42.3% | 65.4% | 0.538 | 3 ms |
+| Keyword | 42.3% | 69.2% | 0.551 | 3 ms |
 
-目前文件只有 22 份，bge-m3 本身就能處理 `CA2007` 這類識別字，混合檢索沒有帶來改善，因此預設使用 Vector；文件增加後再用 `scripts/evaluate-retrieval.sh` 重新比較。
+改以規範條目切塊（454 個片段）並限制同一份文件最多 2 個片段後重新評估：Vector 與 Hybrid 的結果不變，Keyword 的 Hit@5 由 65.4% 提升為 69.2%。若不限制每份文件的片段數，Vector 的 Hit@5 會降為 96.2%（「類別名稱應該用名詞還是動詞？」被「Names of Type Members」的多條命名規範擠出前 5 名）。
+
+目前文件只有 23 份，bge-m3 本身就能處理 `CA2007` 這類識別字，混合檢索沒有帶來改善，因此預設使用 Vector；文件增加後再用 `scripts/evaluate-retrieval.sh` 重新比較。
 
 ### Review 評估
 
@@ -472,6 +477,21 @@ curl -G http://localhost:5080/api/knowledge/search --data-urlencode "query=Confi
 - **誤報率穩定，找到率沒有達標**：擴充後找到率降到 4 成左右，而且兩輪之間、與先前的評估之間差異很大（例如「方法名稱不是動詞」先前 3 / 3 找到，這兩輪都是 0 / 3），因此「額外問題」維持預設關閉。
 - **檢索沒命中**：`Attribute`／`EventArgs`／`Exception` 子類別的後綴、`async` 方法缺少 `Async` 後綴、`Ex` 後綴、`.Result` 封鎖等待，都沒有對應的規範查詢。
 - **送出但沒指出**：類別名稱是動詞、列舉值加前綴、`[Flags]` 列舉用單數、事件名稱是名詞、少見的縮寫；這些規範與其他條目在同一個章節片段中，模型容易漏看。
+
+**以規範條目切塊並逐條產生查詢後**（2026-11-24，qwen3.6:35b-a3b＋獨立檢查）：知識庫改以規範條目切塊，查詢產生器改為一條查詢對一條規範，並加入基底型別後綴、`Async` 後綴、`.Result`／`.Wait()`、`[Flags]` 列舉、列舉值前綴、`Ex` 後綴、匈牙利命名法等結構。上述 17 段驗證案例因為參與了這次調整，改為一般案例；**調整完成、查詢固定後**再撰寫 10 段違規與 10 段乾淨的新驗證案例，共 38 段語意案例與 38 段乾淨程式碼，重跑兩輪：
+
+| 指標 | 第一輪 | 第二輪 | 計畫目標 |
+| --- | --- | --- | --- |
+| 規範檢查：找到率（38 段） | 61.4% | 59.6% | ≥ 60% |
+| 新驗證案例找到率（10 段） | 50% | 50% | — |
+| 送出正確章節後的找到率 | 63.8% | 61.9% | — |
+| 乾淨程式碼誤報率（38 段） | 7% | 5.3% | ≤ 5% |
+| 正確章節送給模型的比例（全部／新驗證案例） | 92.1%／90% | 92.1%／90% | — |
+| 改善建議正確率 | 88.9% | 88.9% | — |
+
+- **檢索已大致解決**：新驗證案例的正確章節有 90% 送給模型（先前的驗證案例只有 58.8%），找到率由約 4 成提升為約 6 成，沒參與調整的案例也由 2～3 成提升為 5 成。
+- **仍未穩定達標**：找到率在 60% 上下，誤報率 5.3～7% 略高於目標。誤報幾乎都是同一種錯誤：名稱已經是複數的 `[Flags]` 列舉（`Permissions`、`Options`），模型仍回報「應使用複數名稱」。因此「額外問題」維持預設關閉。
+- **模型仍會漏看**：送出正確規範後的找到率約 62～64%，例如 `Length()` 方法名稱不是動詞、`NameCollection` 屬性、`Qty` 縮寫都送出了正確條目卻沒有指出。
 
 詳細結果與先前版本的評估見 [`docs/review-evaluation.md`](docs/review-evaluation.md)。換用其他模型或調整 Prompt 後，用 `scripts/evaluate-review.sh` 重新比較。
 
@@ -597,8 +617,8 @@ dotnet test
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 231 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、程式碼慣例規則的正反例、規則產生的修正方式與 Review 評估案例、Nullable 註記、語法錯誤、缺少參考、Source Generator 的 partial 成員）、台灣用語轉換、建立 Review 與引用、規則提供修正方式時不呼叫 LLM、只審查異動行、依程式碼結構產生規範查詢與 RRF 合併、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、命名大小寫、規範原文、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定、獨立規範檢查 |
-| `ReviewLens.IntegrationTests` | 69 | 所有 API、驗證錯誤（含白名單、檢索模式、`sourcePath` 數量與 `changedLines` 範圍）、只審查異動行、除錯資訊（`debug=true` 與 `Reviews:AllowDebug`）、依文件路徑篩選、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、連不上 Ollama 時的 Review、bge-m3 與 qwen3.5 |
+| `ReviewLens.UnitTests` | 245 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊（含規範條目切塊）、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、程式碼慣例規則的正反例、規則產生的修正方式與 Review 評估案例、Nullable 註記、語法錯誤、缺少參考、Source Generator 的 partial 成員）、台灣用語轉換、建立 Review 與引用、規則提供修正方式時不呼叫 LLM、只審查異動行、依程式碼結構產生規範查詢與 RRF 合併、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、命名大小寫、規範原文、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定、獨立規範檢查 |
+| `ReviewLens.IntegrationTests` | 70 | 所有 API、驗證錯誤（含白名單、檢索模式、`sourcePath` 數量與 `changedLines` 範圍）、只審查異動行、除錯資訊（`debug=true` 與 `Reviews:AllowDebug`）、依文件路徑篩選、每份文件的片段數上限、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、連不上 Ollama 時的 Review、bge-m3 與 qwen3.5 |
 
 有些測試需要外部服務，偵測不到時會自動略過：
 
@@ -681,9 +701,9 @@ flowchart LR
 
 ### Review 品質
 
-- **以規範條目切塊**：一個章節片段常包含多條規範（例如「Naming Enumerations」），模型只看到其中幾條；改以條目為單位切塊或建立條目索引，讓每次規範檢查只問一條規範。
-- **提高沒看過的結構的檢索命中率**：驗證案例的正確章節只有 58.8% 送給模型；為更多程式碼結構（基底類別 `Attribute`／`EventArgs`／`Exception`、`async` 方法名稱、同步方法中的 `.Result`）產生規範查詢，或評估 Reranking。調整後需要另一批未參與調整的驗證案例。
-- **預設開啟規範檢查**：找到率穩定達到 60% 以上後，預設開啟「額外問題」（`Ollama:AllowAdditionalFindings`），並讓它參與「有沒有問題」的判定。
+- **降低規範誤用**：最主要的誤報是把「`[Flags]` 列舉使用複數名稱」套到已經是複數的名稱上；可在規範檢查的 Prompt 中要求模型先引用程式碼中的實際名稱並說明哪裡不符，或對命名類違規以 Roslyn 檢查名稱是否已符合（例如複數、`Async`、`Attribute` 後綴）。
+- **提高送出規範後的找到率**：正確條目送出後模型約 6 成會指出；可評估提高 `MaxGuidelineChecks`、或在檢查時一併提供條目所屬章節的說明。每次調整後都需要另一批未參與調整的驗證案例。
+- **預設開啟規範檢查**：找到率穩定達到 60% 以上、誤報率 ≤ 5% 後，預設開啟「額外問題」（`Ollama:AllowAdditionalFindings`），並讓它參與「有沒有問題」的判定。
 - **語言檢查**：qwen3.6:35b-a3b 與 qwen3.5:9b 在評估中 100% 使用中文（qwen2.5:3b 只有 8～41%），但程式沒有檢查語言；換用其他模型時應以評估的中文比例確認。
 
 ### 知識庫與檢索

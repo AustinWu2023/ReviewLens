@@ -29,7 +29,8 @@ public sealed class RoslynGuidelineQueryBuilderTests
         Assert.Equal(
             [
                 Q.SpecificExceptions, Q.CatchOnlyHandled, Q.LanguageSpecificNames, Q.BooleanProperties, Q.CollectionProperties,
-                Q.EventNames, Q.GenericTypeParameters, Q.TypeNames, Q.MethodNames, Q.PropertyNames, Q.ParameterNames, Q.Abbreviations,
+                Q.EventBeforeAfter, Q.EventNames, Q.GenericTypeParameters, Q.ClassPrefix, Q.TypeNames, Q.MethodNames, Q.PropertyNames,
+                Q.ParameterNames, Q.Abbreviations, Q.Readability,
             ],
             queries);
     }
@@ -39,18 +40,40 @@ public sealed class RoslynGuidelineQueryBuilderTests
     {
         var queries = Builder.BuildQueries("""
             public interface IStore { }
-            public enum Color { Red }
+            [Flags] public enum Access { None = 0, Read = 1 }
             public static class Loader
             {
                 public static async Task Load() { var x = 1; await Task.Delay(x); }
             }
             """);
 
+        Assert.Contains(Q.AsyncSuffix, queries);
         Assert.Contains(Q.AsyncGuidelines, queries);
         Assert.Contains(Q.InterfaceNames, queries);
-        Assert.Contains(Q.EnumNames, queries);
+        Assert.Contains(Q.FlagsEnumNames, queries);
+        Assert.Contains(Q.EnumValuePrefix, queries);
+        Assert.DoesNotContain(Q.EnumNames, queries);
         Assert.Contains(Q.VariableNames, queries);
         Assert.DoesNotContain(Q.ParameterNames, queries);
+    }
+
+    [Fact]
+    public void DerivedTypes_BlockingCalls_NewVersions_PropertyGetMethods_AndHungarianNames_AreRecognized()
+    {
+        var queries = Builder.BuildQueries("""
+            public sealed class Audit : System.Attribute { }
+            public sealed class Failed : Exception { }
+            public sealed class Client
+            {
+                public int Count => 0;
+                public int GetCount() => 0;
+                public int ParseEx(string strText) => Task.FromResult(strText.Length).Result;
+            }
+            """);
+
+        Assert.Equal(
+            [Q.BlockingTasks, Q.SuffixQuery("Attribute"), Q.SuffixQuery("Exception"), Q.DerivedClassNames, Q.NewVersionNames, Q.HungarianNotation, Q.PropertiesMatchingGetMethods],
+            queries.Take(7));
     }
 
     [Fact]

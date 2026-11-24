@@ -118,13 +118,34 @@ public sealed class KnowledgePersistenceTests(PostgresDatabaseFixture database) 
         var client = factory.CreateClient();
         await ImportAsync(client, "rev-1", "# Disposal\n\n" + string.Join("\n\n", sections));
 
-        var json = await client.GetFromJsonAsync<JsonElement>("/api/knowledge/search?query=Dispose&mode=Keyword&topK=8");
+        // 只指定一份文件，才不受「同一份文件最多 2 個片段」的限制。
+        var json = await client.GetFromJsonAsync<JsonElement>($"/api/knowledge/search?query=Dispose&mode=Keyword&topK=8&sourcePath={SourcePath}");
 
         var results = json.GetProperty("results").EnumerateArray().ToList();
         Assert.Single(results.Select(r => r.GetProperty("score").GetDouble()).Distinct());
         Assert.Equal(
             Enumerable.Range(1, 8).Select(i => $"Part {i}"),
             results.Select(r => r.GetProperty("heading").GetString()));
+    }
+
+    [PostgresFact]
+    public async Task Search_WithoutSingleDocumentFilter_ReturnsAtMostTwoChunksPerDocument()
+    {
+        var sections = Enumerable.Range(1, 8).Select(i => $"## Part {i}\n\nCall Dispose before the object goes out of scope.");
+        await using var factory = new PostgresApiFactory();
+        var client = factory.CreateClient();
+        await ImportAsync(client, "rev-1", "# Disposal\n\n" + string.Join("\n\n", sections));
+
+        foreach (var mode in new[] { "Keyword", "Vector", "Hybrid" })
+        {
+            var json = await client.GetFromJsonAsync<JsonElement>($"/api/knowledge/search?query=Dispose&mode={mode}&topK=8");
+
+            Assert.Equal(2, json.GetProperty("results").GetArrayLength());
+        }
+
+        // Keyword 模式同分，依文件中的順序取前 2 個。
+        var keyword = await client.GetFromJsonAsync<JsonElement>("/api/knowledge/search?query=Dispose&mode=Keyword&topK=8");
+        Assert.Equal(["Part 1", "Part 2"], keyword.GetProperty("results").EnumerateArray().Select(r => r.GetProperty("heading").GetString()));
     }
 
     [PostgresFact]

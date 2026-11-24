@@ -28,12 +28,19 @@ public sealed class PostgresKnowledgeRetriever(ReviewLensDbContext db, ITextEmbe
     /// <summary>RRF 的平滑常數，常用值為 60。</summary>
     public const int RrfK = 60;
 
+    /// <summary>
+    /// 同一份文件最多回傳幾個片段（只指定一份文件時不限）。知識庫以規範條目切塊後，同一份文件的多條相似規範
+    /// （例如方法、屬性、事件的命名都提到 noun／verb）會佔滿前幾名，擠掉其他相關文件。
+    /// </summary>
+    public const int MaxChunksPerDocument = 2;
+
     public async Task<SearchKnowledgeResult> SearchAsync(
         string query, int topK, RetrievalStrategy? strategy, KnowledgeSearchFilter? filter, CancellationToken cancellationToken)
     {
         var paths = filter?.SourcePaths?.ToArray();
         var mode = strategy ?? DefaultStrategy;
-        var candidates = mode == RetrievalStrategy.Hybrid ? Math.Max(topK * 4, 20) : topK;
+        var limitPerDocument = paths is { Length: 1 } ? int.MaxValue : MaxChunksPerDocument;
+        var candidates = mode == RetrievalStrategy.Hybrid || limitPerDocument != int.MaxValue ? Math.Max(topK * 4, 20) : topK;
 
         var ranked = mode switch
         {
@@ -44,8 +51,8 @@ public sealed class PostgresKnowledgeRetriever(ReviewLensDbContext db, ITextEmbe
                 await KeywordSearchAsync(query, candidates, paths, cancellationToken)),
         };
 
-        var top = ranked.Take(topK).ToList();
-        return new SearchKnowledgeResult(mode.ToString(), await LoadHitsAsync(top, cancellationToken));
+        var hits = await LoadHitsAsync(ranked, cancellationToken);
+        return new SearchKnowledgeResult(mode.ToString(), LimitPerDocument(hits, limitPerDocument).Take(topK).ToList());
     }
 
     private async Task<List<(KnowledgeChunkId Id, double Score)>> VectorSearchAsync(
@@ -115,6 +122,21 @@ public sealed class PostgresKnowledgeRetriever(ReviewLensDbContext db, ITextEmbe
         var rows = await db.Database.SqlQuery<KeywordRow>(sql).ToListAsync(cancellationToken);
 
         return rows.Select(r => (new KnowledgeChunkId(r.ChunkId), r.Rank)).ToList();
+    }
+
+    /// <summary>依名次保留結果，同一份文件超過 <paramref name="limit"/> 個片段的略過。</summary>
+    public static IEnumerable<KnowledgeSearchHit> LimitPerDocument(IEnumerable<KnowledgeSearchHit> hits, int limit)
+    {
+        var counts = new Dictionary<Guid, int>();
+        foreach (var hit in hits)
+        {
+            var count = counts.GetValueOrDefault(hit.DocumentId);
+            if (count < limit)
+            {
+                counts[hit.DocumentId] = count + 1;
+                yield return hit;
+            }
+        }
     }
 
     /// <summary>Reciprocal Rank Fusion：每個結果的分數為各清單中 1 / (k + 名次) 的總和。</summary>
