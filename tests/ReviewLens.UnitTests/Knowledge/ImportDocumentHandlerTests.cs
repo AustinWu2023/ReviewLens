@@ -42,6 +42,21 @@ public sealed class ImportDocumentHandlerTests
     }
 
     [Fact]
+    public async Task Reimport_SameContentWithDifferentChunking_IsUpdated()
+    {
+        var store = new InMemoryKnowledgeStore();
+        await new ImportDocumentHandler(store, new FixedChunker("old"), Catalog, TimeProvider.System)
+            .HandleAsync(Command(revision: "a", content: Markdown), CancellationToken.None);
+
+        var second = await new ImportDocumentHandler(store, new FixedChunker("new"), Catalog, TimeProvider.System)
+            .HandleAsync(Command(revision: "a", content: Markdown), CancellationToken.None);
+
+        Assert.Equal(ImportOutcome.Updated, second.Outcome);
+        var stored = await store.FindBySourceKeyAsync("docs/async.md", CancellationToken.None);
+        Assert.Equal("new", Assert.Single(stored!.Chunks).Content);
+    }
+
+    [Fact]
     public async Task Import_WithEmbedder_PassesOneVectorPerChunk_WithTitleAndHeading()
     {
         var repository = new RecordingRepository();
@@ -92,6 +107,11 @@ public sealed class ImportDocumentHandlerTests
 
     private static ImportDocumentCommand Command(string revision, string content) =>
         new("Async", Url, content, "docs/async.md", revision, null, null, null);
+
+    private sealed class FixedChunker(string content) : IDocumentChunker
+    {
+        public IReadOnlyList<DocumentChunk> Chunk(string markdown) => [new DocumentChunk("Heading", content)];
+    }
 
     private sealed class FakeCatalog(params KnowledgeSource[] sources) : IKnowledgeSourceCatalog
     {
