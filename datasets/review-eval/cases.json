@@ -508,6 +508,339 @@
       ],
       "expected": null,
       "notes": "StringBuilder in a loop."
+    },
+    {
+      "id": "method-name-not-verb",
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Methods"
+      },
+      "code": [
+        "public sealed class StatusText",
+        "{",
+        "    public string Description(int code) => code == 0 ? \"OK\" : \"Error\";",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "動詞",
+          "verb",
+          "GetDescription",
+          "Describe"
+        ]
+      }
+    },
+    {
+      "id": "negative-boolean-property",
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Properties"
+      },
+      "code": [
+        "public sealed class Account",
+        "{",
+        "    public bool IsNotActive { get; set; }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "肯定",
+          "affirmative",
+          "IsActive"
+        ]
+      }
+    },
+    {
+      "id": "collection-property-list-suffix",
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Properties"
+      },
+      "code": [
+        "public sealed class Customer",
+        "{",
+        "    public List<string> OrderList { get; } = [];",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "複數",
+          "plural",
+          "Orders"
+        ]
+      }
+    },
+    {
+      "id": "event-before-after-prefix",
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Events"
+      },
+      "code": [
+        "public sealed class Document",
+        "{",
+        "    public event EventHandler? BeforeSave;",
+        "",
+        "    public event EventHandler? AfterSave;",
+        "",
+        "    public void Save()",
+        "    {",
+        "        BeforeSave?.Invoke(this, EventArgs.Empty);",
+        "        AfterSave?.Invoke(this, EventArgs.Empty);",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 5,
+        "keywords": [
+          "Saving",
+          "Saved",
+          "時態",
+          "tense"
+        ]
+      }
+    },
+    {
+      "id": "class-name-prefix",
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": ""
+      },
+      "code": [
+        "public sealed class CCustomer",
+        "{",
+        "    public string Name { get; set; } = string.Empty;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 1,
+        "endLine": 1,
+        "keywords": [
+          "前綴",
+          "prefix"
+        ]
+      }
+    },
+    {
+      "id": "language-specific-method-name",
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Avoiding Language-Specific Names"
+      },
+      "code": [
+        "public sealed class Message",
+        "{",
+        "    public int GetInt(string text) => text.Length;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "GetLength",
+          "語意",
+          "semantic"
+        ]
+      }
+    },
+    {
+      "id": "parameter-named-by-type",
+      "guideline": {
+        "path": "docs/standard/design-guidelines/naming-parameters.md",
+        "section": ""
+      },
+      "code": [
+        "public sealed class Formatter",
+        "{",
+        "    public string Repeat(string str, int integer) => string.Concat(Enumerable.Repeat(str, integer));",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "意義",
+          "meaning",
+          "描述性",
+          "descriptive"
+        ]
+      }
+    },
+    {
+      "id": "throw-general-exception",
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "Language guidelines"
+      },
+      "code": [
+        "public sealed class Cart",
+        "{",
+        "    public void Add(int quantity)",
+        "    {",
+        "        if (quantity <= 0)",
+        "        {",
+        "            throw new Exception(\"Quantity must be positive.\");",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 7,
+        "endLine": 7,
+        "keywords": [
+          "ArgumentOutOfRangeException",
+          "ArgumentException",
+          "特定的例外",
+          "特定例外",
+          "specific exception"
+        ]
+      }
+    },
+    {
+      "id": "swallowed-exception",
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "Language guidelines"
+      },
+      "code": [
+        "public sealed class SettingsLoader",
+        "{",
+        "    public string Load(string path)",
+        "    {",
+        "        try",
+        "        {",
+        "            return File.ReadAllText(path);",
+        "        }",
+        "        catch (IOException)",
+        "        {",
+        "        }",
+        "",
+        "        return string.Empty;",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 9,
+        "endLine": 11,
+        "keywords": [
+          "吞",
+          "swallow",
+          "記錄",
+          "logging",
+          "忽略",
+          "ignor"
+        ]
+      }
+    },
+    {
+      "id": "clean-status-text",
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Methods"
+      },
+      "code": [
+        "public sealed class StatusText",
+        "{",
+        "    public string GetDescription(int code) => code == 0 ? \"OK\" : \"Error\";",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-account",
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Properties"
+      },
+      "code": [
+        "public sealed class Account",
+        "{",
+        "    public bool IsActive { get; set; }",
+        "",
+        "    public List<string> Orders { get; } = [];",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-document",
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Events"
+      },
+      "code": [
+        "public sealed class Document",
+        "{",
+        "    public event EventHandler? Saving;",
+        "",
+        "    public event EventHandler? Saved;",
+        "",
+        "    public void Save()",
+        "    {",
+        "        Saving?.Invoke(this, EventArgs.Empty);",
+        "        Saved?.Invoke(this, EventArgs.Empty);",
+        "    }",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-message",
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Avoiding Language-Specific Names"
+      },
+      "code": [
+        "public sealed class Message",
+        "{",
+        "    public int GetLength(string text) => text.Length;",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-cart",
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "Language guidelines"
+      },
+      "code": [
+        "public sealed class Cart",
+        "{",
+        "    public void Add(int quantity)",
+        "    {",
+        "        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);",
+        "    }",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-settings-loader",
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "Language guidelines"
+      },
+      "code": [
+        "public sealed class SettingsLoader",
+        "{",
+        "    private const string DefaultSettings = \"{}\";",
+        "",
+        "    public string Load(string path)",
+        "    {",
+        "        try",
+        "        {",
+        "            return File.ReadAllText(path);",
+        "        }",
+        "        catch (FileNotFoundException)",
+        "        {",
+        "            return DefaultSettings;",
+        "        }",
+        "    }",
+        "}"
+      ]
     }
   ],
   "suggestionCases": [
