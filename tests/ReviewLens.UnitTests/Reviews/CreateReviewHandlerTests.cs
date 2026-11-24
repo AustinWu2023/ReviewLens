@@ -253,7 +253,7 @@ public sealed class CreateReviewHandlerTests
             "AI。");
 
         Assert.Equal(
-            "Roslyn 分析完成，共 2 項（Error 1、Warning 1、Info 0）。另有 3 項診斷因單檔分析缺少參考（例如其他檔案的型別）而略過。AI。",
+            "Roslyn 分析完成，共 2 項（Error 1、Warning 1、Info 0）。另有 3 項診斷因單檔分析缺少參考（例如其他檔案的型別、Source Generator 產生的程式碼）而略過。AI。",
             summary);
     }
 

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using ReviewLens.Application.Reviews;
 using DomainSeverity = ReviewLens.Domain.Reviews.FindingSeverity;
@@ -46,6 +47,20 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
         "CS0105", // 重複的 using（與隱含的全域 using 重複）
         "CS8933", // using 已以全域 using 宣告
     };
+
+    /// <summary>
+    /// 由 Source Generator 產生實作的 partial 方法／屬性所使用的屬性。單檔分析不執行 Source Generator，
+    /// 這些宣告必然出現「缺少實作」的錯誤（CS8795、CS9248），略過並計數。
+    /// </summary>
+    public static readonly IReadOnlySet<string> SourceGeneratorAttributes = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "GeneratedRegex", // System.Text.RegularExpressions
+        "LibraryImport",  // System.Runtime.InteropServices
+        "LoggerMessage",  // Microsoft.Extensions.Logging
+        "JSImport",       // System.Runtime.InteropServices.JavaScript
+    };
+
+    private static readonly IReadOnlySet<string> MissingPartialImplementation = new HashSet<string>(StringComparer.Ordinal) { "CS8795", "CS9248" };
 
     /// <summary>與 Microsoft.NET.Sdk 的 ImplicitUsings 相同，讓省略 using 的現代 C# 程式碼也能解析。</summary>
     private const string ImplicitUsings = """
@@ -99,7 +114,7 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
                 continue;
             }
 
-            if (MissingReferenceDiagnostics.Contains(diagnostic.Id))
+            if (MissingReferenceDiagnostics.Contains(diagnostic.Id) || IsGeneratedPartialMember(diagnostic))
             {
                 skipped++;
                 continue;
@@ -121,6 +136,31 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
         return new CodeAnalysisResult(
             diagnostics.OrderBy(d => d.StartLine).ThenBy(d => d.Id, StringComparer.Ordinal).ToList(),
             skipped);
+    }
+
+    /// <summary>缺少實作的 partial 方法／屬性帶有 Source Generator 的屬性（例如 [GeneratedRegex]）。</summary>
+    private static bool IsGeneratedPartialMember(Diagnostic diagnostic)
+    {
+        if (!MissingPartialImplementation.Contains(diagnostic.Id) || diagnostic.Location.SourceTree is not { } tree)
+        {
+            return false;
+        }
+
+        var member = tree.GetRoot().FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<MemberDeclarationSyntax>();
+        return member?.AttributeLists.SelectMany(l => l.Attributes).Any(a => SourceGeneratorAttributes.Contains(AttributeName(a.Name))) == true;
+    }
+
+    private static string AttributeName(NameSyntax name)
+    {
+        var simple = name switch
+        {
+            QualifiedNameSyntax q => q.Right.Identifier.ValueText,
+            AliasQualifiedNameSyntax a => a.Name.Identifier.ValueText,
+            SimpleNameSyntax s => s.Identifier.ValueText,
+            _ => name.ToString(),
+        };
+
+        return simple.EndsWith("Attribute", StringComparison.Ordinal) ? simple[..^"Attribute".Length] : simple;
     }
 
     /// <summary>回報 Warning 以上的診斷、明確啟用的規則（例如列為 Info 的 CA2007），以及所有 ReviewLens 自訂規則（RL1006 為 Info）。</summary>
