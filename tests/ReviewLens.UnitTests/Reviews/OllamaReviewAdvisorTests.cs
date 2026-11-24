@@ -97,12 +97,87 @@ public sealed class OllamaReviewAdvisorTests
     }
 
     [Fact]
-    public void DefaultOptions_UseQwen35WithoutThinking()
+    public void DefaultOptions_UseQwen36WithoutThinking_AndSeparateGuidelineCheck()
     {
         var options = new OllamaOptions();
 
-        Assert.Equal("qwen3.5:9b", options.ChatModel);
+        Assert.Equal("qwen3.6:35b-a3b", options.ChatModel);
         Assert.False(options.ChatThink);
+        Assert.True(options.SeparateGuidelineCheck);
+        Assert.False(options.AllowAdditionalFindings);
+    }
+
+    [Fact]
+    public async Task SeparateGuidelineCheck_AsksOneExcerptPerCall_AndSkipsFailedChecks()
+    {
+        var request = Request with
+        {
+            Evidence =
+            [
+                new LabeledEvidence("E1", new KnowledgeSearchHit(Guid.NewGuid(), Guid.NewGuid(), "Members", "Names of Methods", "DO give methods names that are verbs.", "https://x", null, 1)),
+                new LabeledEvidence("E2", new KnowledgeSearchHit(Guid.NewGuid(), Guid.NewGuid(), "Members", "Names of Events", "events", "https://y", null, 1)),
+            ],
+        };
+        var chat = new ScriptedChatClient(messages =>
+        {
+            var user = messages[^1].Text;
+            return messages[0].Text == OllamaReviewAdvisor.SystemPrompt
+                ? """{"diagnosticSuggestions":[{"diagnostic":"D1","suggestion":"改名"}],"findings":[]}"""
+                : user.Contains("[E1]", StringComparison.Ordinal)
+                    ? """{"violations":[{"startLine":2,"endLine":2,"severity":"Info","message":"方法名稱不是動詞","suggestion":"改為 GetName","quote":"DO give methods names that are verbs."}]}"""
+                    : "not json";
+        });
+        var options = new OllamaOptions { AllowAdditionalFindings = true, SeparateGuidelineCheck = true };
+        var advisor = new OllamaReviewAdvisor(chat, options, NullLogger<OllamaReviewAdvisor>.Instance);
+
+        var advice = await advisor.AdviseAsync(request, CancellationToken.None);
+
+        Assert.Equal(3, chat.Calls.Count);
+        var main = chat.Calls.Single(c => c.Messages[0].Text == OllamaReviewAdvisor.SystemPrompt);
+        Assert.Contains("additional findings are disabled", main.Messages[1].Text);
+        Assert.Equal("改名", Assert.Single(advice.DiagnosticSuggestions).Suggestion);
+
+        var finding = Assert.Single(advice.Findings);
+        Assert.Equal(["E1"], finding.EvidenceLabels);
+        Assert.Equal("Names of Methods", finding.Category);
+        Assert.Equal("DO give methods names that are verbs.", finding.Quote);
+    }
+
+    [Fact]
+    public async Task SeparateGuidelineCheck_WithoutDiagnostics_SkipsSuggestionCall()
+    {
+        var chat = new ScriptedChatClient(_ => """{"violations":[]}""");
+        var advisor = new OllamaReviewAdvisor(chat, new OllamaOptions { AllowAdditionalFindings = true, SeparateGuidelineCheck = true }, NullLogger<OllamaReviewAdvisor>.Instance);
+
+        var advice = await advisor.AdviseAsync(Request with { Diagnostics = [] }, CancellationToken.None);
+
+        Assert.Equal(OllamaReviewAdvisor.GuidelineCheckPrompt, Assert.Single(chat.Calls).Messages[0].Text);
+        Assert.Empty(advice.Findings);
+    }
+
+    private sealed class ScriptedChatClient(Func<IReadOnlyList<ChatMessage>, string> reply) : IChatClient
+    {
+        public List<(IReadOnlyList<ChatMessage> Messages, ChatOptions? Options)> Calls { get; } = [];
+
+        public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            var list = messages.ToList();
+            lock (Calls)
+            {
+                Calls.Add((list, options));
+            }
+
+            return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, reply(list))));
+        }
+
+        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose()
+        {
+        }
     }
 
     private sealed class FakeChatClient(string reply) : IChatClient

@@ -95,6 +95,29 @@ public sealed class ReviewAdviceValidatorTests
         Assert.Equal(2, result.Rejections.RejectedFindings);
     }
 
+    [Fact]
+    public void Quote_MustAppearInCitedExcerpt()
+    {
+        var hit = Hit with { Content = "- Use [string interpolation](../tokens.md) to concatenate short strings, as shown in the following code." };
+        var request = Request with { Evidence = [new LabeledEvidence("E1", hit)] };
+        AdvisedFinding Quoted(int line, string quote) => new(line, line, "Info", "Style", $"訊息 {line}", "建議", ["E1"], quote);
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], [Quoted(4, "Use string interpolation to concatenate short strings."), Quoted(5, "Avoid catching general exceptions in samples."), Quoted(6, "")]),
+            request, [Roslyn], new Dictionary<(int, string), double>());
+
+        Assert.Equal(4, Assert.Single(result.Findings).Lines.Start);
+        Assert.Equal(2, result.Rejections.InvalidQuotes);
+    }
+
+    [Theory]
+    [InlineData("Use string interpolation to concatenate short strings", true)]
+    [InlineData("use STRING interpolation, to concatenate short strings!", true)]
+    [InlineData("Use string interpolation", false)]
+    [InlineData("Prefer raw string literals to escape sequences", false)]
+    public void QuoteAppearsIn_ToleratesMarkdownAndPunctuation(string quote, bool expected) =>
+        Assert.Equal(expected, ReviewAdviceValidator.QuoteAppearsIn(quote, "- Use [string interpolation](../x.md) to concatenate short strings."));
+
     [Theory]
     [InlineData("Error", DomainSeverity.Warning)]
     [InlineData("warning", DomainSeverity.Warning)]
