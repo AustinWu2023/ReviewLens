@@ -71,6 +71,35 @@ public sealed class CreateReviewHandlerTests
     }
 
     [Fact]
+    public async Task RuleSuggestions_AreUsedDirectly_AndOnlyOtherDiagnosticsGoToTheModel()
+    {
+        var advisor = new FakeAdvisor(_ => new ReviewAdvice([new DiagnosticSuggestion("D1", "用 using 宣告。")], []));
+        var ruled = Diagnostic("RL2003", 3) with { Suggestion = "將 'var' 改為明確型別。" };
+        var handler = Handler([ruled, Diagnostic("CA2000", 5)], new FakeRetriever(), advisor);
+
+        var review = await handler.HandleAsync(Command, CancellationToken.None);
+
+        var sent = Assert.Single(advisor.LastRequest!.Diagnostics);
+        Assert.Equal(("D1", "CA2000"), (sent.Label, sent.Diagnostic.Id));
+        Assert.Equal("將 'var' 改為明確型別。", review.Findings.Single(f => f.DiagnosticId == "RL2003").Suggestion);
+        Assert.Equal("用 using 宣告。", review.Findings.Single(f => f.DiagnosticId == "CA2000").Suggestion);
+        Assert.Contains("1 項診斷由規則直接提供修正方式。AI（qwen-test）已為 1 項已確認診斷提供改善建議。", review.Summary);
+    }
+
+    [Fact]
+    public async Task AllDiagnosticsWithRuleSuggestions_DoNotCallAdvisor()
+    {
+        var advisor = new FakeAdvisor(_ => throw new InvalidOperationException("不應呼叫"));
+        var ruled = Diagnostic("RL2003", 3) with { Suggestion = "將 'var' 改為明確型別。" };
+
+        var review = await Handler([ruled], new FakeRetriever(), advisor).HandleAsync(Command, CancellationToken.None);
+
+        Assert.Null(review.ModelName);
+        Assert.Equal("將 'var' 改為明確型別。", Assert.Single(review.Findings).Suggestion);
+        Assert.EndsWith("1 項診斷由規則直接提供修正方式。不需 AI 提供改善建議。", review.Summary);
+    }
+
+    [Fact]
     public async Task AdditionalFindings_AreDiscarded_WhenAdvisorDoesNotAllowThem()
     {
         var advisor = new FakeAdvisor(_ => new ReviewAdvice([], [new AdvisedFinding(8, 8, "Info", "Design", "x", null, [])]), allowFindings: false);

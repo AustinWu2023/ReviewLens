@@ -344,7 +344,11 @@ scripts/review-changes.sh src/Orders/OrderService.cs origin/develop   # 與其�
 
 #### LLM 改善建議
 
-設定 Ollama 時，Roslyn 分析完成後會把「加上行號的程式碼、診斷（D1、D2…）、官方文件片段（E1、E2…）」交給 `qwen3.5:9b`，取得每個診斷的改善建議（`suggestion`），`modelName` 記錄使用的模型。整體摘要只使用 Roslyn 已確認診斷的數量與嚴重程度產生，不採用模型文字。模型的輸出不直接採用：
+設定 Ollama 時，Roslyn 分析完成後會把「加上行號的程式碼、診斷（D1、D2…）、官方文件片段（E1、E2…）」交給 `qwen3.5:9b`，取得每個診斷的改善建議（`suggestion`），`modelName` 記錄使用的模型。整體摘要只使用 Roslyn 已確認診斷的數量與嚴重程度產生，不採用模型文字。
+
+程式碼慣例規則（`RL2001`～`RL2011`）的修正方式是機械式的（例如 `var` 改為明確型別、`"Hello, " + name` 改為 `$"Hello, {name}"`），由規則直接產生 `suggestion`，**不交給模型**：結果固定，也不會因為診斷變多而拖慢 Review；`summary` 會註明有幾項由規則提供。所有診斷都有規則提供的修正方式、且沒有開啟額外問題時，不呼叫模型。
+
+模型的輸出不直接採用：
 
 | 檢查 | 做法 |
 | --- | --- |
@@ -556,7 +560,7 @@ dotnet test
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 176 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、程式碼慣例規則的正反例與 Review 評估案例、Nullable 註記、語法錯誤、缺少參考）、台灣用語轉換、建立 Review 與引用、只審查異動行、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定 |
+| `ReviewLens.UnitTests` | 192 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、程式碼慣例規則的正反例、規則產生的修正方式與 Review 評估案例、Nullable 註記、語法錯誤、缺少參考）、台灣用語轉換、建立 Review 與引用、規則提供修正方式時不呼叫 LLM、只審查異動行、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定 |
 | `ReviewLens.IntegrationTests` | 69 | 所有 API、驗證錯誤（含白名單、檢索模式、`sourcePath` 數量與 `changedLines` 範圍）、只審查異動行、除錯資訊（`debug=true` 與 `Reviews:AllowDebug`）、依文件路徑篩選、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、連不上 Ollama 時的 Review、bge-m3 與 qwen3.5 |
 
 有些測試需要外部服務，偵測不到時會自動略過：

@@ -114,7 +114,8 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
                 span.StartLinePosition.Line + 1,
                 span.EndLinePosition.Line + 1,
                 diagnostic.Id.StartsWith("CS", StringComparison.Ordinal) ? "Compiler" : diagnostic.Descriptor.Category,
-                ReviewLensRules.GuidelinePaths.GetValueOrDefault(diagnostic.Id, [])));
+                ReviewLensRules.GuidelinePaths.GetValueOrDefault(diagnostic.Id, []),
+                diagnostic.Properties.GetValueOrDefault(ReviewLensRules.SuggestionProperty)));
         }
 
         return new CodeAnalysisResult(

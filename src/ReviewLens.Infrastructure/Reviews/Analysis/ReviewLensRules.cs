@@ -148,6 +148,13 @@ public static class ReviewLensRules
 
     private const string CodingConventions = "docs/csharp/fundamentals/coding-style/coding-conventions.md";
 
+    /// <summary>診斷屬性中「規則直接產生的修正方式」的鍵值。</summary>
+    public const string SuggestionProperty = "ReviewLens.Suggestion";
+
+    /// <summary>附上規則直接產生的修正方式（繁體中文），Review 會直接採用，不交給 LLM。</summary>
+    public static ImmutableDictionary<string, string?> Suggest(string suggestion) =>
+        ImmutableDictionary<string, string?>.Empty.Add(SuggestionProperty, suggestion);
+
     private static DiagnosticDescriptor Rule(
         string id, string title, string message, string category, DiagnosticSeverity severity = DiagnosticSeverity.Warning) =>
         new(id, title, message, category, severity, isEnabledByDefault: true);

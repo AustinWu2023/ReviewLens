@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -9,6 +10,7 @@ namespace ReviewLens.Infrastructure.Reviews.Analysis;
 /// <summary>
 /// RL2001～RL2008、RL2011：C# 程式碼慣例的「Language guidelines」。只處理可以由語法與型別確定判斷的條目；
 /// 判斷條件依文件的描述（例如「型別明顯」只認 <c>new</c>、明確轉型與常值），不明確的情況寧可不回報。
+/// 修正方式是機械式的，因此由規則直接產生（<see cref="ReviewLensRules.Suggest"/>），不交給 LLM。
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class LanguageGuidelinesAnalyzer : DiagnosticAnalyzer
@@ -80,7 +82,9 @@ public sealed class LanguageGuidelinesAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        context.ReportDiagnostic(Diagnostic.Create(ReviewLensRules.LanguageKeyword, target.GetLocation(), keyword, target.ToString()));
+        context.ReportDiagnostic(Diagnostic.Create(
+            ReviewLensRules.LanguageKeyword, target.GetLocation(),
+            ReviewLensRules.Suggest($"將 '{target}' 改為語言關鍵字 '{keyword}'。"), keyword, target.ToString()));
     }
 
     private static string RuntimeName(SpecialType type) => type.ToString()["System_".Length..];
@@ -119,7 +123,11 @@ public sealed class LanguageGuidelinesAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        context.ReportDiagnostic(Diagnostic.Create(ReviewLensRules.UnsignedType, typeNode.GetLocation(), typeNode.ToString()));
+        var replacement = typeNode.ToString().Replace(predefined.Keyword.Text, predefined.Keyword.IsKind(SyntaxKind.UShortKeyword) ? "int" : predefined.Keyword.IsKind(SyntaxKind.ULongKeyword) ? "long" : "int", StringComparison.Ordinal);
+        context.ReportDiagnostic(Diagnostic.Create(
+            ReviewLensRules.UnsignedType, typeNode.GetLocation(),
+            ReviewLensRules.Suggest($"將 '{typeNode}' 改為 '{replacement}'；只有這個值本身就是無號資料（例如與外部系統的格式對應）時才保留無號型別。"),
+            typeNode.ToString()));
     }
 
     private static bool IsSignatureFixedExternally(SyntaxNodeAnalysisContext context, SyntaxNode typeNode)
@@ -193,9 +201,11 @@ public sealed class LanguageGuidelinesAnalyzer : DiagnosticAnalyzer
 
             if (context.SemanticModel.GetDeclaredSymbol(variable, context.CancellationToken) is ILocalSymbol { Type: var type } && IsReportableType(type))
             {
+                var typeName = type.ToMinimalDisplayString(context.SemanticModel, variable.SpanStart);
                 context.ReportDiagnostic(Diagnostic.Create(
-                    ReviewLensRules.VarTypeNotApparent, variable.GetLocation(), variable.Identifier.ValueText,
-                    type.ToMinimalDisplayString(context.SemanticModel, variable.SpanStart)));
+                    ReviewLensRules.VarTypeNotApparent, variable.GetLocation(),
+                    ReviewLensRules.Suggest($"將 'var' 改為明確型別，例如：{typeName} {variable.Identifier.ValueText} = ...;"),
+                    variable.Identifier.ValueText, typeName));
             }
         }
     }
@@ -212,8 +222,11 @@ public sealed class LanguageGuidelinesAnalyzer : DiagnosticAnalyzer
         }
 
         var location = Location.Create(loop.SyntaxTree, Microsoft.CodeAnalysis.Text.TextSpan.FromBounds(loop.Type.SpanStart, loop.Identifier.Span.End));
+        var typeName = type.ToMinimalDisplayString(context.SemanticModel, loop.SpanStart);
         context.ReportDiagnostic(Diagnostic.Create(
-            ReviewLensRules.VarInForeach, location, loop.Identifier.ValueText, type.ToMinimalDisplayString(context.SemanticModel, loop.SpanStart)));
+            ReviewLensRules.VarInForeach, location,
+            ReviewLensRules.Suggest($"將 'var' 改為元素型別，例如：foreach ({typeName} {loop.Identifier.ValueText} in {loop.Expression})"),
+            loop.Identifier.ValueText, typeName));
     }
 
     /// <summary>排除名稱剛好是 var 的自訂型別。</summary>
@@ -266,7 +279,10 @@ public sealed class LanguageGuidelinesAnalyzer : DiagnosticAnalyzer
         }
 
         var (preferred, actual) = binary.IsKind(SyntaxKind.BitwiseAndExpression) ? ("&&", "&") : ("||", "|");
-        context.ReportDiagnostic(Diagnostic.Create(ReviewLensRules.ConditionalLogicalOperator, binary.OperatorToken.GetLocation(), preferred, actual));
+        context.ReportDiagnostic(Diagnostic.Create(
+            ReviewLensRules.ConditionalLogicalOperator, binary.OperatorToken.GetLocation(),
+            ReviewLensRules.Suggest($"將 '{actual}' 改為 '{preferred}'，例如：{binary.Left} {preferred} {binary.Right}（第一個條件已決定結果時，就不會執行第二個條件）。"),
+            preferred, actual));
     }
 
     private static bool IsBoolean(SyntaxNodeAnalysisContext context, ExpressionSyntax expression) =>
@@ -308,7 +324,20 @@ public sealed class LanguageGuidelinesAnalyzer : DiagnosticAnalyzer
         }
 
         var location = Location.Create(statement.SyntaxTree, Microsoft.CodeAnalysis.Text.TextSpan.FromBounds(statement.TryKeyword.SpanStart, statement.Finally!.FinallyKeyword.Span.End));
-        context.ReportDiagnostic(Diagnostic.Create(ReviewLensRules.UsingInsteadOfTryFinally, location, local.Name));
+        context.ReportDiagnostic(Diagnostic.Create(
+            ReviewLensRules.UsingInsteadOfTryFinally, location, ReviewLensRules.Suggest(UsingSuggestion(local)), local.Name));
+    }
+
+    /// <summary>變數是以單一宣告建立時，直接寫出 using 宣告；否則說明做法。</summary>
+    private static string UsingSuggestion(ILocalSymbol local)
+    {
+        var example = local.DeclaringSyntaxReferences is [var reference] &&
+                      reference.GetSyntax() is VariableDeclaratorSyntax { Initializer: not null, Parent: VariableDeclarationSyntax { Variables.Count: 1 } declaration }
+                      && declaration.Parent is LocalDeclarationStatementSyntax
+            ? $"using {declaration};"
+            : $"using var {local.Name} = ...;";
+
+        return $"移除 try-finally，改用 using 宣告，例如：{example}（離開範圍時會自動呼叫 Dispose）。";
     }
 
     private static ILocalSymbol? DisposedLocal(SyntaxNodeAnalysisContext context, ExpressionSyntax expression)
@@ -344,8 +373,43 @@ public sealed class LanguageGuidelinesAnalyzer : DiagnosticAnalyzer
         if (operands.Any(o => o is LiteralExpressionSyntax { RawKind: (int)SyntaxKind.StringLiteralExpression }) &&
             operands.Any(o => !context.SemanticModel.GetConstantValue(o, context.CancellationToken).HasValue))
         {
-            context.ReportDiagnostic(Diagnostic.Create(ReviewLensRules.StringInterpolation, binary.GetLocation()));
+            var suggestion = ToInterpolatedString(operands) is { } interpolated
+                ? $"改用字串插值，例如：{interpolated}"
+                : "改用字串插值（$\"...{變數}...\"）串接字串。";
+            context.ReportDiagnostic(Diagnostic.Create(ReviewLensRules.StringInterpolation, binary.GetLocation(), ReviewLensRules.Suggest(suggestion)));
         }
+    }
+
+    /// <summary>把 <c>"Hello, " + name + "!"</c> 改寫為 <c>$"Hello, {name}!"</c>；逐字或原始字串常值、跨行的運算式不改寫。</summary>
+    internal static string? ToInterpolatedString(IEnumerable<ExpressionSyntax> operands)
+    {
+        var builder = new StringBuilder("$\"");
+        foreach (var operand in operands)
+        {
+            if (operand is LiteralExpressionSyntax { RawKind: (int)SyntaxKind.StringLiteralExpression } literal)
+            {
+                var text = literal.Token.Text;
+                if (text.Length < 2 || text[0] != '"' || text.StartsWith("\"\"\"", StringComparison.Ordinal))
+                {
+                    return null;
+                }
+
+                builder.Append(text[1..^1].Replace("{", "{{", StringComparison.Ordinal).Replace("}", "}}", StringComparison.Ordinal));
+            }
+            else
+            {
+                var expression = operand.ToString();
+                if (expression.Contains('\n', StringComparison.Ordinal))
+                {
+                    return null;
+                }
+
+                // 插值中的 : 會被當成格式字串，條件運算式與含 :: 的名稱要加括號。
+                builder.Append('{').Append(expression.Contains(':', StringComparison.Ordinal) ? $"({expression})" : expression).Append('}');
+            }
+        }
+
+        return builder.Append('"').ToString();
     }
 
     private static IEnumerable<ExpressionSyntax> Operands(BinaryExpressionSyntax binary)
@@ -396,7 +460,10 @@ public sealed class LanguageGuidelinesAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        context.ReportDiagnostic(Diagnostic.Create(ReviewLensRules.StringBuilderInLoop, assignment.GetLocation(), target.Name));
+        context.ReportDiagnostic(Diagnostic.Create(
+            ReviewLensRules.StringBuilderInLoop, assignment.GetLocation(),
+            ReviewLensRules.Suggest($"在迴圈前建立 StringBuilder（例如 StringBuilder builder = new();），迴圈內改用 builder.Append(...)，迴圈結束後再以 builder.ToString() 取得 '{target.Name}' 的結果。"),
+            target.Name));
     }
 
     /// <summary>找出包含這個運算式的迴圈；遇到 Lambda、區域函式或方法就停止（不同的執行範圍）。</summary>
@@ -444,7 +511,10 @@ public sealed class LanguageGuidelinesAnalyzer : DiagnosticAnalyzer
             ? display.Count == 0 ? "Action" : $"Action<{string.Join(", ", display)}>"
             : $"Func<{string.Join(", ", display)}>";
 
-        context.ReportDiagnostic(Diagnostic.Create(ReviewLensRules.FuncAndActionDelegates, declaration.Identifier.GetLocation(), type.Name, suggestion));
+        context.ReportDiagnostic(Diagnostic.Create(
+            ReviewLensRules.FuncAndActionDelegates, declaration.Identifier.GetLocation(),
+            ReviewLensRules.Suggest($"移除委派型別 '{type.Name}' 的宣告，使用的地方改用 '{suggestion}'。"),
+            type.Name, suggestion));
     }
 }
 
@@ -476,7 +546,10 @@ public sealed class StyleGuidelinesAnalyzer : DiagnosticAnalyzer
         if (lines.Distinct().Count() < lines.Count)
         {
             var names = string.Join(", ", declaration.Variables.Select(v => v.Identifier.ValueText));
-            context.ReportDiagnostic(Diagnostic.Create(ReviewLensRules.OneDeclarationPerLine, declaration.GetLocation(), names));
+            var separate = string.Join("\n", declaration.Variables.Select(v => $"{declaration.Type} {v};"));
+            context.ReportDiagnostic(Diagnostic.Create(
+                ReviewLensRules.OneDeclarationPerLine, declaration.GetLocation(),
+                ReviewLensRules.Suggest($"分成多行，每行只宣告一個：\n{separate}"), names));
         }
     }
 
@@ -500,7 +573,11 @@ public sealed class StyleGuidelinesAnalyzer : DiagnosticAnalyzer
                 continue;
             }
 
-            context.ReportDiagnostic(Diagnostic.Create(ReviewLensRules.CommentOnSeparateLine, trivia.GetLocation()));
+            var comment = trivia.ToString();
+            comment = comment.Length <= 80 ? comment : comment[..80] + "…";
+            context.ReportDiagnostic(Diagnostic.Create(
+                ReviewLensRules.CommentOnSeparateLine, trivia.GetLocation(),
+                ReviewLensRules.Suggest($"將註解 {comment} 移到這行程式碼的上一行。")));
         }
     }
 }
