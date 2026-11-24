@@ -999,6 +999,497 @@
         "    }",
         "}"
       ]
+    },
+    {
+      "id": "property-verb-name",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Properties"
+      },
+      "code": [
+        "public sealed class Customer",
+        "{",
+        "    public string GetName { get; set; } = string.Empty;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "名詞",
+          "noun",
+          "動詞",
+          "verb"
+        ]
+      }
+    },
+    {
+      "id": "property-matches-get-method",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Properties"
+      },
+      "code": [
+        "public sealed class Basket",
+        "{",
+        "    private readonly List<string> _items = [];",
+        "",
+        "    public int Count => _items.Count;",
+        "",
+        "    public int GetCount() => _items.Count;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 7,
+        "keywords": [
+          "GetCount",
+          "相同",
+          "same name",
+          "重複"
+        ]
+      }
+    },
+    {
+      "id": "event-noun-name",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Events"
+      },
+      "code": [
+        "public sealed class Download",
+        "{",
+        "    public event EventHandler? Completion;",
+        "",
+        "    public void Finish() => Completion?.Invoke(this, EventArgs.Empty);",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "Completed",
+          "動詞",
+          "verb",
+          "過去式",
+          "時態",
+          "tense"
+        ]
+      }
+    },
+    {
+      "id": "attribute-class-suffix",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Common Types"
+      },
+      "code": [
+        "[AttributeUsage(AttributeTargets.Class)]",
+        "public sealed class Audit : Attribute",
+        "{",
+        "}"
+      ],
+      "expected": {
+        "startLine": 2,
+        "endLine": 2,
+        "keywords": [
+          "AuditAttribute",
+          "後綴",
+          "字尾",
+          "suffix"
+        ]
+      }
+    },
+    {
+      "id": "event-args-suffix",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Common Types"
+      },
+      "code": [
+        "public sealed class OrderPlacedArgs(string orderId) : EventArgs",
+        "{",
+        "    public string OrderId { get; } = orderId;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 1,
+        "endLine": 1,
+        "keywords": [
+          "OrderPlacedEventArgs",
+          "後綴",
+          "字尾",
+          "suffix"
+        ]
+      }
+    },
+    {
+      "id": "flags-enum-singular",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Naming Enumerations"
+      },
+      "code": [
+        "[Flags]",
+        "public enum Permission",
+        "{",
+        "    None = 0,",
+        "    Read = 1,",
+        "    Write = 2,",
+        "}"
+      ],
+      "expected": {
+        "startLine": 2,
+        "endLine": 2,
+        "keywords": [
+          "Permissions",
+          "複數",
+          "plural"
+        ]
+      }
+    },
+    {
+      "id": "enum-value-prefix",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Naming Enumerations"
+      },
+      "code": [
+        "public enum Color",
+        "{",
+        "    ClrRed,",
+        "    ClrGreen,",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 4,
+        "keywords": [
+          "前綴",
+          "prefix"
+        ]
+      }
+    },
+    {
+      "id": "uncommon-acronym",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Using Abbreviations and Acronyms"
+      },
+      "code": [
+        "public sealed class Funnel",
+        "{",
+        "    public decimal ComputeCvr(int visits, int orders) => visits == 0 ? 0 : (decimal)orders / visits;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "縮寫",
+          "縮略",
+          "acronym",
+          "abbreviation",
+          "ConversionRate"
+        ]
+      }
+    },
+    {
+      "id": "ex-suffix-new-version",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Naming New Versions of Existing APIs"
+      },
+      "code": [
+        "public sealed class Reader",
+        "{",
+        "    public int Parse(string text) => int.Parse(text);",
+        "",
+        "    public int ParseEx(string text, int fallback) => int.TryParse(text, out int value) ? value : fallback;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 5,
+        "keywords": [
+          "版本",
+          "version",
+          "Parse2",
+          "多載",
+          "overload"
+        ]
+      }
+    },
+    {
+      "id": "unreadable-word-order",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Word Choice"
+      },
+      "code": [
+        "public sealed class Label",
+        "{",
+        "    public int AlignmentHorizontal { get; set; }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "HorizontalAlignment",
+          "易讀",
+          "可讀",
+          "readab"
+        ]
+      }
+    },
+    {
+      "id": "async-method-without-suffix",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "section": "Add \"Async\" suffix to asynchronous method names"
+      },
+      "code": [
+        "public sealed class FileStore",
+        "{",
+        "    public async Task<string> Load(string path)",
+        "    {",
+        "        string text = await File.ReadAllTextAsync(path).ConfigureAwait(false);",
+        "        return text.Trim();",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "LoadAsync",
+          "Async 後綴",
+          "Async suffix",
+          "後綴",
+          "suffix"
+        ]
+      }
+    },
+    {
+      "id": "class-verb-name",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": ""
+      },
+      "code": [
+        "public sealed class ProcessOrders",
+        "{",
+        "    public int Run(int count) => count * 2;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 1,
+        "endLine": 1,
+        "keywords": [
+          "名詞",
+          "noun",
+          "OrderProcessor"
+        ]
+      }
+    },
+    {
+      "id": "clean-customer-name",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Properties"
+      },
+      "code": [
+        "public sealed class Customer",
+        "{",
+        "    public string Name { get; set; } = string.Empty;",
+        "",
+        "    public string Describe() => $\"Customer {Name}\";",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-basket",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Properties"
+      },
+      "code": [
+        "public sealed class Basket",
+        "{",
+        "    private readonly List<string> _items = [];",
+        "",
+        "    public int Count => _items.Count;",
+        "",
+        "    public void Add(string item) => _items.Add(item);",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-download",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Events"
+      },
+      "code": [
+        "public sealed class Download",
+        "{",
+        "    public event EventHandler? Completed;",
+        "",
+        "    public void Finish() => Completed?.Invoke(this, EventArgs.Empty);",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-audit-attribute",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Common Types"
+      },
+      "code": [
+        "[AttributeUsage(AttributeTargets.Class)]",
+        "public sealed class AuditAttribute : Attribute",
+        "{",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-event-args",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Common Types"
+      },
+      "code": [
+        "public sealed class OrderPlacedEventArgs(string orderId) : EventArgs",
+        "{",
+        "    public string OrderId { get; } = orderId;",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-flags-enum",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Naming Enumerations"
+      },
+      "code": [
+        "[Flags]",
+        "public enum Permissions",
+        "{",
+        "    None = 0,",
+        "    Read = 1,",
+        "    Write = 2,",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-color-enum",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Naming Enumerations"
+      },
+      "code": [
+        "public enum Color",
+        "{",
+        "    Red,",
+        "    Green,",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-html-encoder",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Using Abbreviations and Acronyms"
+      },
+      "code": [
+        "public sealed class HtmlEncoder",
+        "{",
+        "    public string Encode(string text) => System.Net.WebUtility.HtmlEncode(text);",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-reader-overloads",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Naming New Versions of Existing APIs"
+      },
+      "code": [
+        "public sealed class Reader",
+        "{",
+        "    public int Parse(string text) => int.Parse(text);",
+        "",
+        "    public int Parse(string text, int fallback) => int.TryParse(text, out int value) ? value : fallback;",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-label",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Word Choice"
+      },
+      "code": [
+        "public sealed class Label",
+        "{",
+        "    public int HorizontalAlignment { get; set; }",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-file-store",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "section": "Add \"Async\" suffix to asynchronous method names"
+      },
+      "code": [
+        "public sealed class FileStore",
+        "{",
+        "    public async Task<string> LoadAsync(string path)",
+        "    {",
+        "        string text = await File.ReadAllTextAsync(path).ConfigureAwait(false);",
+        "        return text.Trim();",
+        "    }",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-order-processor",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": ""
+      },
+      "code": [
+        "public sealed class OrderProcessor",
+        "{",
+        "    public int Run(int count) => count * 2;",
+        "}"
+      ]
     }
   ],
   "suggestionCases": [
