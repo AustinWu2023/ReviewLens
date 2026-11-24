@@ -53,6 +53,73 @@ public static class ReviewLensRules
         "Naming",
         DiagnosticSeverity.Info);
 
+    // RL2001～RL2011：C# 程式碼慣例（coding-conventions.md）。這份文件是 dotnet/docs 團隊的慣例，
+    // 各團隊可以採用不同慣例，因此風格類規則列為 Info；可能造成執行階段錯誤或效能問題的列為 Warning。
+
+    public static readonly DiagnosticDescriptor LanguageKeyword = Rule(
+        "RL2001", "Use the language keywords for data types instead of the runtime types",
+        "Use the language keyword '{0}' instead of the runtime type '{1}'",
+        "Style",
+        DiagnosticSeverity.Info);
+
+    public static readonly DiagnosticDescriptor UnsignedType = Rule(
+        "RL2002", "Use int rather than unsigned types",
+        "Use 'int' or 'long' rather than the unsigned type '{0}', unless the value is specific to unsigned data",
+        "Style",
+        DiagnosticSeverity.Info);
+
+    public static readonly DiagnosticDescriptor VarTypeNotApparent = Rule(
+        "RL2003", "Don't use var when the type isn't apparent from the right side of the assignment",
+        "Use the explicit type '{1}' for '{0}'; the type isn't apparent from the right side of the assignment",
+        "Style",
+        DiagnosticSeverity.Info);
+
+    public static readonly DiagnosticDescriptor VarInForeach = Rule(
+        "RL2004", "Don't use implicit typing for the loop variable in foreach loops",
+        "Use the explicit type '{1}' for the foreach loop variable '{0}' instead of var",
+        "Style",
+        DiagnosticSeverity.Info);
+
+    public static readonly DiagnosticDescriptor ConditionalLogicalOperator = Rule(
+        "RL2005", "Use && and || instead of & and | when you perform comparisons",
+        "Use '{0}' instead of '{1}' when you perform comparisons; '{0}' short-circuits and doesn't evaluate the second expression when it isn't needed",
+        "Reliability");
+
+    public static readonly DiagnosticDescriptor UsingInsteadOfTryFinally = Rule(
+        "RL2006", "Use a using statement instead of try-finally that only calls Dispose",
+        "The finally block only calls Dispose on '{0}'; use a using statement instead",
+        "Style",
+        DiagnosticSeverity.Info);
+
+    public static readonly DiagnosticDescriptor StringInterpolation = Rule(
+        "RL2007", "Use string interpolation to concatenate short strings",
+        "Use string interpolation instead of '+' to concatenate short strings",
+        "Style",
+        DiagnosticSeverity.Info);
+
+    public static readonly DiagnosticDescriptor StringBuilderInLoop = Rule(
+        "RL2008", "Use StringBuilder to append strings in loops",
+        "String '{0}' is appended in a loop; use a System.Text.StringBuilder object instead",
+        "Performance");
+
+    public static readonly DiagnosticDescriptor OneDeclarationPerLine = Rule(
+        "RL2009", "Write only one declaration per line",
+        "Declare '{0}' on separate lines; write only one declaration per line",
+        "Style",
+        DiagnosticSeverity.Info);
+
+    public static readonly DiagnosticDescriptor CommentOnSeparateLine = Rule(
+        "RL2010", "Place the comment on a separate line, not at the end of a line of code",
+        "Place the comment on a separate line, not at the end of a line of code",
+        "Style",
+        DiagnosticSeverity.Info);
+
+    public static readonly DiagnosticDescriptor FuncAndActionDelegates = Rule(
+        "RL2011", "Use Func<> and Action<> instead of defining delegate types",
+        "Use '{1}' instead of defining the delegate type '{0}'",
+        "Style",
+        DiagnosticSeverity.Info);
+
     /// <summary>各規則對應的官方文件（必須在 sources.json 白名單內）。</summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> GuidelinePaths = new Dictionary<string, IReadOnlyList<string>>
     {
@@ -63,9 +130,23 @@ public static class ReviewLensRules
         ["RL1004"] = [Docs + "naming-parameters.md", Docs + "capitalization-conventions.md"],
         ["RL1005"] = [Docs + "names-of-type-members.md", Docs + "capitalization-conventions.md"],
         ["RL1006"] = ["docs/csharp/fundamentals/coding-style/identifier-names.md"],
+        ["RL2001"] = [CodingConventions],
+        ["RL2002"] = [CodingConventions],
+        ["RL2003"] = [CodingConventions],
+        ["RL2004"] = [CodingConventions],
+        ["RL2005"] = [CodingConventions],
+        ["RL2006"] = [CodingConventions],
+        ["RL2007"] = [CodingConventions],
+        ["RL2008"] = [CodingConventions],
+        ["RL2009"] = [CodingConventions],
+        ["RL2010"] = [CodingConventions],
+        ["RL2011"] = [CodingConventions],
     };
 
-    public static ImmutableArray<DiagnosticAnalyzer> Analyzers { get; } = [new AsyncVoidAnalyzer(), new NamingAnalyzer()];
+    public static ImmutableArray<DiagnosticAnalyzer> Analyzers { get; } =
+        [new AsyncVoidAnalyzer(), new NamingAnalyzer(), new LanguageGuidelinesAnalyzer(), new StyleGuidelinesAnalyzer()];
+
+    private const string CodingConventions = "docs/csharp/fundamentals/coding-style/coding-conventions.md";
 
     private static DiagnosticDescriptor Rule(
         string id, string title, string message, string category, DiagnosticSeverity severity = DiagnosticSeverity.Warning) =>

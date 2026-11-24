@@ -1,5 +1,5 @@
 {
-  "description": "Self-authored synthetic cases for evaluating the LLM part of ReviewLens. guidelineCases: code that violates (or follows) official guidance that Roslyn does not check; suggestionCases: expected content of suggestions for Roslyn diagnostics. Contains no company or customer code.",
+  "description": "Self-authored synthetic cases for evaluating the LLM part of ReviewLens. guidelineCases: code that violates (or follows) official guidance; cases with roslynRule are now checked deterministically by that Roslyn rule, the others need semantic judgment by the LLM; suggestionCases: expected content of suggestions for Roslyn diagnostics. Contains no company or customer code.",
   "guidelineCases": [
     {
       "id": "string-concatenation",
@@ -7,6 +7,7 @@
         "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
         "section": "String data"
       },
+      "roslynRule": "RL2007",
       "code": [
         "public sealed class Greeter",
         "{",
@@ -32,6 +33,7 @@
         "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
         "section": "Language guidelines"
       },
+      "roslynRule": "RL2001",
       "code": [
         "public sealed class Counter",
         "{",
@@ -54,6 +56,7 @@
         "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
         "section": "&& and || operators"
       },
+      "roslynRule": "RL2005",
       "code": [
         "public sealed class Range",
         "{",
@@ -80,6 +83,7 @@
         "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
         "section": "try-catch and using statements in exception handling"
       },
+      "roslynRule": "RL2006",
       "code": [
         "public sealed class FileReader",
         "{",
@@ -111,6 +115,7 @@
         "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
         "section": "Language guidelines"
       },
+      "roslynRule": "CA1031",
       "code": [
         "public sealed class Parser",
         "{",
@@ -147,6 +152,7 @@
         "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
         "section": "Implicitly typed local variables"
       },
+      "roslynRule": "RL2003",
       "code": [
         "public sealed class Report",
         "{",
@@ -178,6 +184,7 @@
         "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
         "section": "Language guidelines"
       },
+      "roslynRule": "RL2002",
       "code": [
         "public sealed class Inventory",
         "{",
@@ -200,6 +207,7 @@
         "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
         "section": "Layout conventions"
       },
+      "roslynRule": "RL2009",
       "code": [
         "public sealed class Point3",
         "{",
@@ -227,6 +235,7 @@
         "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
         "section": "Comment style"
       },
+      "roslynRule": "RL2010",
       "code": [
         "public sealed class PriceCalculator",
         "{",
@@ -251,6 +260,7 @@
         "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
         "section": "Delegates"
       },
+      "roslynRule": "RL2011",
       "code": [
         "public delegate int Transformer(int value);",
         "",
@@ -274,6 +284,7 @@
         "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
         "section": "Implicitly typed local variables"
       },
+      "roslynRule": "RL2004",
       "code": [
         "public sealed class Totals",
         "{",
@@ -357,6 +368,7 @@
         "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
         "section": "String data"
       },
+      "roslynRule": "RL2008",
       "code": [
         "public sealed class TextJoiner",
         "{",

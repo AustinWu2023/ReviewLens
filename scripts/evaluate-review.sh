@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Review 評估：以 datasets/review-eval/cases.json 衡量 LLM 在 Review 中的表現，輸出 Markdown。
 #
-#   1. 規範檢查（guidelineCases）：違反官方規範、但 Roslyn 不會回報的程式碼，以及乾淨的程式碼。
-#      - 找到：AI 提出的問題與預期行號重疊，且訊息或建議提到預期的關鍵字。
-#      - 只有行號對：行號重疊，但沒有提到預期的關鍵字（理由可能不對）。
-#      - 誤報：乾淨程式碼出現 AI 問題，或違規程式碼出現與預期行號不重疊的 AI 問題。
+#   1. 規範檢查（guidelineCases）：違反官方規範的程式碼，以及乾淨的程式碼。
+#      - 標註 roslynRule 的案例已改由 Roslyn 確定性檢查：驗證 Roslyn 在預期行號回報該規則，不計入 LLM 的指標。
+#      - 其餘案例需要語意判斷，衡量 LLM：
+#        - 找到：AI 提出的問題與預期行號重疊，且訊息或建議提到預期的關鍵字。
+#        - 只有行號對：行號重疊，但沒有提到預期的關鍵字（理由可能不對）。
+#        - 誤報：乾淨程式碼出現 AI 問題，或違規程式碼出現與預期行號不重疊的 AI 問題。
 #   2. 改善建議（suggestionCases）：Roslyn 診斷的 AI 建議是否包含預期的內容（例如正確的新名稱）；
 #      案例可指定 changedLines，以只審查異動的方式送出。
 #   3. 語言：所有 AI 文字（問題、建議）是否含有中文（\p{Han}）。
@@ -70,7 +72,9 @@ jq -r -s --arg model "$MODEL" --argjson runs "$RUNS" --arg date "$(date '+%Y-%m-
     | if $r.kind == "guideline" then
         $r.case.expected as $e
         | ($r.response.debug.evidence // []) as $ev
-        | {kind, id: $r.case.id, run, violation: ($e != null),
+        | {kind, id: $r.case.id, run, violation: ($e != null), roslynRule: $r.case.roslynRule,
+           roslynHit: ($e != null and $r.case.roslynRule != null
+                       and any($roslyn[]; .diagnosticId == $r.case.roslynRule and overlaps(.; $e))),
            evidence: ($ev | length),
            retrieval: (if $e == null then null
                        elif any($ev[]; section_hit(.; $r.case.guideline)) then "章節"
@@ -97,7 +101,8 @@ jq -r -s --arg model "$MODEL" --argjson runs "$RUNS" --arg date "$(date '+%Y-%m-
            sample: ($f.suggestion // "")}
       end) as $all
 
-  | ($all | map(select(.kind == "guideline" and .violation))) as $v
+  | ($all | map(select(.kind == "guideline" and .violation and .roslynRule == null))) as $v
+  | ($all | map(select(.kind == "guideline" and .violation and .roslynRule != null))) as $d
   | ($all | map(select(.kind == "guideline" and (.violation | not)))) as $c
   | ($all | map(select(.kind == "suggestion"))) as $s
   | ($all | map(.texts[])) as $texts
@@ -110,7 +115,8 @@ jq -r -s --arg model "$MODEL" --argjson runs "$RUNS" --arg date "$(date '+%Y-%m-
     "",
     "| 指標 | 結果 | 說明 |",
     "| --- | --- | --- |",
-    "| 規範檢查：找到率 | \(pct($v | map(select(.result == "找到")) | length; $v | length)) | 違規程式碼中，AI 在正確的行指出正確的問題 |",
+    "| 規範檢查：Roslyn 確定性回報 | \(pct($d | map(select(.roslynHit)) | length; $d | length)) | 標註 roslynRule 的違規案例（\($d | map(.id) | unique | length) 個），Roslyn 在預期行號回報該規則 |",
+    "| 規範檢查：找到率 | \(pct($v | map(select(.result == "找到")) | length; $v | length)) | 需要語意判斷的違規案例（\($v | map(.id) | unique | length) 個）中，AI 在正確的行指出正確的問題；以下 LLM 指標都只計這些案例 |",
     "| 檢索：Retrieval Recall@K（章節） | \(pct($v | map(select(.retrieval == "章節")) | length; $v | length)) | 違規程式碼的預期規範章節有送給 LLM 的比例（K = 送出的片段數，最多 6） |",
     "| 檢索：Retrieval Recall@K（文件） | \(pct($v | map(select(.retrieval != "沒有")) | length; $v | length)) | 至少送出預期文件的任一章節 |",
     "| 檢索：Precision@K（章節） | \(pct($v | map(.precision // 0) | add // 0; $v | length)) | 送給 LLM 的片段中屬於預期章節的比例（平均） |",
@@ -122,7 +128,13 @@ jq -r -s --arg model "$MODEL" --argjson runs "$RUNS" --arg date "$(date '+%Y-%m-
     "| 改善建議正確率 | \(pct($s | map(select(.result == "正確")) | length; $s | length)) | Roslyn 診斷的建議包含預期內容（例如正確的新名稱） |",
     "| 中文比例 | \(pct($texts | map(select(chinese)) | length; $texts | length)) | 所有 AI 問題與建議中，含有中文的比例（共 \($texts | length) 段） |",
     "",
-    "## 規範檢查（違規程式碼）",
+    "## 規範檢查（Roslyn 確定性檢查）",
+    "",
+    "| 案例 | 規則 | 結果 |",
+    "| --- | --- | --- |",
+    ($d | group_by(.id)[] | "| `\(.[0].id)` | `\(.[0].roslynRule)` | \(map(if .roslynHit then "回報" else "沒有回報" end) | group_by(.) | map("\(.[0]) \(length)") | join("、")) |"),
+    "",
+    "## 規範檢查（需要語意判斷的違規程式碼）",
     "",
     "| 案例 | 檢索 | 結果 | AI 的第一個問題 |",
     "| --- | --- | --- | --- |",

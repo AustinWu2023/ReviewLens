@@ -134,6 +134,12 @@
       "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1816",
       "category": "Usage",
       "ruleId": "CA1816"
+    },
+    {
+      "path": "docs/fundamentals/code-analysis/quality-rules/ca1031.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1031",
+      "category": "Design",
+      "ruleId": "CA1031"
     }
   ]
 }
