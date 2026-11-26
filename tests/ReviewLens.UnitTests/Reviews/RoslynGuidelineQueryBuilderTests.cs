@@ -51,7 +51,7 @@ public sealed class RoslynGuidelineQueryBuilderTests
         Assert.Contains(Q.AsyncGuidelines, queries);
         Assert.Contains(Q.InterfaceNames, queries);
         Assert.Contains(Q.FlagsEnumNames, queries);
-        Assert.Contains(Q.EnumValuePrefix, queries);
+        Assert.DoesNotContain(Q.EnumValuePrefix, queries);
         Assert.DoesNotContain(Q.EnumNames, queries);
         Assert.Contains(Q.VariableNames, queries);
         Assert.DoesNotContain(Q.ParameterNames, queries);
@@ -74,6 +74,29 @@ public sealed class RoslynGuidelineQueryBuilderTests
         Assert.Equal(
             [Q.BlockingTasks, Q.SuffixQuery("Attribute"), Q.SuffixQuery("Exception"), Q.DerivedClassNames, Q.NewVersionNames, Q.HungarianNotation, Q.PropertiesMatchingGetMethods],
             queries.Take(7));
+    }
+
+    [Theory]
+    [InlineData("public enum Shapes { Circle, Square }", new[] { Q.EnumNames })]
+    [InlineData("[Flags] public enum OptionsFlags { None = 0, Compress = 1 }", new[] { Q.FlagsEnumNames, Q.EnumFlagsSuffix })]
+    [InlineData("public enum ShippingMethodEnum { Standard, Express }", new[] { Q.EnumNames, Q.EnumSuffix })]
+    [InlineData("public enum Color { ClrRed, ClrGreen }", new[] { Q.EnumNames, Q.EnumValuePrefix })]
+    [InlineData("public enum Color { Red, Green }", new[] { Q.EnumNames })]
+    public void EnumSuffixAndPrefixQueries_RequireASignal_SoTheyDoNotCrowdOutNamingRules(string code, string[] expected) =>
+        Assert.Equal(expected, Builder.BuildQueries(code).Where(q => q.Contains("enum", StringComparison.OrdinalIgnoreCase)));
+
+    [Fact]
+    public void IndirectBaseTypes_AndCollectionInterfaces_MapToSuffixQueries()
+    {
+        Assert.Contains(Q.SuffixQuery("Stream"), Builder.BuildQueries("public sealed class EncryptedData : MemoryStream { }"));
+        Assert.Contains(Q.SuffixQuery("Exception"), Builder.BuildQueries("public sealed class BadInput : ArgumentException { }"));
+
+        var collection = Builder.BuildQueries("public sealed class Orders : IEnumerable<string> { }");
+        Assert.Equal([Q.InterfaceSuffixQuery("Collection"), Q.DerivedClassNames], collection.Take(2));
+
+        var dictionary = Builder.BuildQueries("public sealed class Prices : IDictionary<string, decimal>, ICollection<KeyValuePair<string, decimal>> { }");
+        Assert.Contains(Q.InterfaceSuffixQuery("Dictionary"), dictionary);
+        Assert.DoesNotContain(Q.InterfaceSuffixQuery("Collection"), dictionary);
     }
 
     [Fact]

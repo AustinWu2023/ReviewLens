@@ -25,8 +25,11 @@ public sealed class GuidelineReferenceFinder(
     /// <summary>規範查詢的數量上限（每個查詢都要一次 Embedding 與檢索）。</summary>
     public const int MaxGuidelineQueries = 10;
 
-    /// <summary>每個規範查詢取前幾名參與合併。</summary>
-    public const int HitsPerGuidelineQuery = 2;
+    /// <summary>
+    /// 每個規範查詢只取第一名：查詢文字就是一條規範的原句，第一名即為那一條；
+    /// 取第二名會把相鄰但不適用的條目送給模型（例如一般列舉收到「[Flags] 列舉用複數」），增加誤報。
+    /// </summary>
+    public const int HitsPerGuidelineQuery = 1;
 
     /// <summary>同一章節最多保留幾個片段：知識庫以規範條目切塊，同一章節的不同條目是不同的規範，但不讓單一章節佔滿名額。</summary>
     public const int MaxHitsPerSection = 2;

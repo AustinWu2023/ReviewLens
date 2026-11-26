@@ -33,7 +33,8 @@ public sealed record ReviewDebugResponse(bool AdviceRequested, IReadOnlyList<Evi
 /// <summary>送給 LLM 的單一官方片段。</summary>
 /// <param name="Label">代號，例如 E1。</param>
 /// <param name="Source">來源：診斷的引用（Diagnostic）或以程式碼內容檢索到的相關片段（Related）。</param>
-public sealed record EvidenceResponse(string Label, EvidenceSource Source, Guid ChunkId, string Title, string? Heading, string Url);
+/// <param name="Content">片段內容，用來確認送出的是哪一條規範（同一章節可能有多條）。</param>
+public sealed record EvidenceResponse(string Label, EvidenceSource Source, Guid ChunkId, string Title, string? Heading, string Url, string Content);
 
 /// <summary>單項審查發現。</summary>
 public sealed record FindingResponse(

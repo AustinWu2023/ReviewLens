@@ -115,15 +115,55 @@ public sealed class ReviewAdviceValidatorTests
             Finding(4, [], message: "非同步方法名稱應以 'Async' 結尾。"),
             Finding(5, [], message: "例外類別名稱應以 Exception 結尾。"),
             Finding(6, [], message: "'OrderRejectedException' 不應使用 Ex 後綴。"),
+            Finding(3, [], message: "該列舉包含位欄位（flags），應使用複數型別名稱。"),
         ];
 
         var result = ReviewAdviceValidator.Validate(
             new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
 
         Assert.Equal([2, 5, 6], result.Findings.Select(f => f.Lines.Start).ToList());
-        Assert.Equal(3, result.Rejections.CompliantNames);
-        Assert.Equal(3, result.Rejections.RejectedFindings);
+        Assert.Equal(4, result.Rejections.CompliantNames);
+        Assert.Equal(4, result.Rejections.RejectedFindings);
     }
+
+    [Fact]
+    public void BaseTypeSuffixClaims_AreRejected_WhenTheNameAlreadyHasTheSuffix()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("EncryptedDataStream", DeclarationKind.Type, 1, TypeName: "MemoryStream"),
+            new("EncryptedData", DeclarationKind.Type, 2, TypeName: "MemoryStream"),
+            new("OrderCollection", DeclarationKind.Type, 3, TypeName: "IEnumerable"),
+            new("OrderCollection", DeclarationKind.Type, 3, TypeName: "IDisposable"),
+            new("OrderPlacedArgs", DeclarationKind.Type, 4, TypeName: "EventArgs"),
+            new("DataStream", DeclarationKind.Type, 5, TypeName: "Exception"),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "派生類別的名稱建議以基底類別名稱結尾，以清楚表達繼承關係。"),
+            Finding(2, [], message: "類別名稱 'EncryptedData' 未以 'Stream' 為後綴。"),
+            Finding(3, [], message: "實作 IEnumerable 的類別應加上 Collection 後綴。"),
+            Finding(4, [], message: "類別名稱應以基底類別名稱結尾。"),
+            Finding(5, [], message: "類別名稱應以基底類別名稱結尾。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([2, 4, 5], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(2, result.Rejections.CompliantNames);
+    }
+
+    [Theory]
+    [InlineData("MemoryStream", "Stream")]
+    [InlineData("ArgumentException", "Exception")]
+    [InlineData("EventArgs", "EventArgs")]
+    [InlineData("IDictionary", "Dictionary")]
+    [InlineData("IList", "Collection")]
+    [InlineData("TextReader", "Reader")]
+    [InlineData("IDisposable", null)]
+    public void ExpectedSuffix_FollowsCommonTypeGuidelines(string baseType, string? expected) =>
+        Assert.Equal(expected, ReviewAdviceValidator.ExpectedSuffix(baseType));
 
     [Fact]
     public void EventTenseAndConventionalParameterClaims_AreRejected()

@@ -24,13 +24,15 @@ public sealed class ReviewTrace
 /// <summary>送給 LLM 的單一官方片段。</summary>
 /// <param name="Label">代號，例如 E1。</param>
 /// <param name="Source">片段的來源：診斷的引用，或以程式碼內容檢索到的相關片段。</param>
+/// <param name="Content">片段內容，用來確認送出的是哪一條規範（同一章節可能有多條）。</param>
 public sealed record EvidenceTrace(
     string Label,
     EvidenceSource Source,
     Guid ChunkId,
     string Title,
     string? Heading,
-    string SourceUrl);
+    string SourceUrl,
+    string Content);
 
 /// <summary>官方片段的來源。</summary>
 public enum EvidenceSource

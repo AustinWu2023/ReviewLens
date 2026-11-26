@@ -57,6 +57,25 @@ public sealed class RoslynCodeAnalyzerTests
     }
 
     [Fact]
+    public async Task Declarations_ListEachBaseTypeOfAType()
+    {
+        var result = await AnalyzeAsync("""
+            public sealed class EncryptedData : System.IO.MemoryStream, IEnumerable<byte>
+            {
+                IEnumerator<byte> IEnumerable<byte>.GetEnumerator() => throw new NotSupportedException();
+                System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => throw new NotSupportedException();
+            }
+            """);
+
+        Assert.Equal(
+            [
+                new CodeDeclaration("EncryptedData", DeclarationKind.Type, 1, TypeName: "MemoryStream"),
+                new CodeDeclaration("EncryptedData", DeclarationKind.Type, 1, TypeName: "IEnumerable"),
+            ],
+            result.Declarations.Where(d => d.Kind == DeclarationKind.Type));
+    }
+
+    [Fact]
     public async Task Declarations_ListEventsAndParametersWithTheirLines()
     {
         var result = await AnalyzeAsync("""

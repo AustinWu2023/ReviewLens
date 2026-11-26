@@ -170,7 +170,8 @@ public sealed class CreateReviewHandler(
             e.Hit.ChunkId,
             e.Hit.Title,
             e.Hit.Heading,
-            e.Hit.SourceUrl));
+            e.Hit.SourceUrl,
+            e.Hit.Content));
     }
 
     private static ReviewFinding ToFinding(CodeDiagnostic d, IReadOnlyList<FindingReference> references, string? suggestion) => new(

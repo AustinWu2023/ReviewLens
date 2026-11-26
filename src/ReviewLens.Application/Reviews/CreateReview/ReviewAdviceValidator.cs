@@ -47,6 +47,7 @@ public static partial class ReviewAdviceValidator
     private static readonly (string Suffix, DeclarationKind Kind)[] RequiredSuffixes =
     [
         ("Async", DeclarationKind.Method), ("Attribute", DeclarationKind.Type), ("EventArgs", DeclarationKind.Type), ("Exception", DeclarationKind.Type),
+        ("Stream", DeclarationKind.Type), ("Collection", DeclarationKind.Type), ("Dictionary", DeclarationKind.Type),
     ];
 
     private static readonly string[] SuffixTerms = ["後綴", "字尾", "結尾", "suffix"];
@@ -186,8 +187,10 @@ public static partial class ReviewAdviceValidator
     /// <summary>
     /// AI 對同一行宣告名稱的說法與名稱本身矛盾：
     /// <list type="bullet">
-    /// <item>[Flags] 列舉的名稱已經是複數，卻說應使用複數；一般列舉的名稱是單數，卻說應使用單數。</item>
-    /// <item>名稱已經以 Async（方法）或 Attribute、EventArgs、Exception（型別）結尾，卻說要加上這個後綴。</item>
+    /// <item>[Flags] 列舉的名稱已經是複數，卻說應使用複數；一般列舉的名稱是單數，卻說應使用單數；
+    /// 沒有 [Flags] 的列舉，卻說它是位欄位、應使用複數。</item>
+    /// <item>名稱已經以 Async（方法）或 Attribute、EventArgs、Exception、Stream、Collection、Dictionary（型別）結尾，卻說要加上這個後綴；
+    /// 或名稱已經有基底型別應有的後綴，卻說沒有以基底型別的名稱結尾。</item>
     /// <item>事件名稱已使用現在式或過去式（例如 Completed、Closing），卻說不是動詞或時態不對。</item>
     /// <item>說參數名稱太通用，但提到的參數都是 .NET 慣用名稱（例如 value、item、key）。</item>
     /// <item>說參數依型別而不是意義命名，但參數名稱不像它的型別（例如 string message、byte[] buffer）。</item>
@@ -205,9 +208,11 @@ public static partial class ReviewAdviceValidator
 
         var claimsPlural = ContainsAny(text, "複數", "plural");
         var claimsSingular = ContainsAny(text, "單數", "singular");
+        var claimsBitFields = ContainsAny(text, "位欄位", "位元欄位", "旗標", "bit field", "flags enum");
         if (onLines.Any(d => d.Kind == DeclarationKind.Enum && (
                 (d.IsFlagsEnum && claimsPlural && !claimsSingular && IsPlural(d.Name)) ||
-                (!d.IsFlagsEnum && claimsSingular && !claimsPlural && IsSingular(d.Name)))))
+                (!d.IsFlagsEnum && claimsSingular && !claimsPlural && IsSingular(d.Name)) ||
+                (!d.IsFlagsEnum && claimsPlural && claimsBitFields))))
         {
             return true;
         }
@@ -215,6 +220,18 @@ public static partial class ReviewAdviceValidator
         if (ContainsAny(text, SuffixTerms) && RequiredSuffixes.Any(s =>
             StandaloneWord(text, s.Suffix) &&
             onLines.Any(d => d.Kind == s.Kind && d.Name.Length > s.Suffix.Length && d.Name.EndsWith(s.Suffix, StringComparison.Ordinal))))
+        {
+            return true;
+        }
+
+        // 說型別沒有以基底型別的名稱結尾，但名稱已經有每個基底型別應有的後綴（例如 EncryptedDataStream : MemoryStream）。
+        var baseSuffixes = onLines
+            .Where(d => d.Kind == DeclarationKind.Type && d.TypeName is not null)
+            .Select(d => (d.Name, Suffix: ExpectedSuffix(d.TypeName!)))
+            .Where(b => b.Suffix is not null)
+            .ToList();
+        if (ContainsAny(text, SuffixTerms) && baseSuffixes.Count > 0 &&
+            baseSuffixes.All(b => b.Name.Length > b.Suffix!.Length && b.Name.EndsWith(b.Suffix, StringComparison.Ordinal)))
         {
             return true;
         }
@@ -236,6 +253,30 @@ public static partial class ReviewAdviceValidator
         var typed = parameters.Count > 0 ? parameters : onLines.Where(d => d.Kind == DeclarationKind.Parameter).ToList();
         return ContainsAny(text, ParameterTerms) && ContainsAny(text, MeaningTerms) && ContainsAny(text, TypeTerms) && typed.Count > 0 &&
             typed.All(d => d.TypeName is { } typeName && !ResemblesTypeName(d.Name, typeName));
+    }
+
+    /// <summary>
+    /// 衍生型別名稱應有的後綴（設計指南 Names of Common Types 與「以基底類別名稱結尾」）：
+    /// 常見基底型別用固定的後綴（MemoryStream → Stream、ArgumentException → Exception），集合介面用 Collection 或 Dictionary，
+    /// 其他類別用基底名稱的最後一個單字（TextReader → Reader）；其他介面沒有後綴規範，回傳 null。
+    /// </summary>
+    internal static string? ExpectedSuffix(string baseType)
+    {
+        foreach (var (suffix, kind) in RequiredSuffixes)
+        {
+            if (kind == DeclarationKind.Type && baseType.EndsWith(suffix, StringComparison.Ordinal))
+            {
+                return suffix;
+            }
+        }
+
+        return baseType switch
+        {
+            "IDictionary" => "Dictionary",
+            "IEnumerable" or "ICollection" or "IList" => "Collection",
+            _ when baseType.Length > 1 && baseType[0] == 'I' && char.IsUpper(baseType[1]) => null,
+            _ => LastWord(baseType),
+        };
     }
 
     /// <summary>只處理明確在說參數的說法，避免同一行的型別名稱問題（例如主要建構函式的類別）被誤擋。</summary>

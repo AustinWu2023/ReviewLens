@@ -19,7 +19,7 @@ public static class ReviewResponseMapper
     public static ReviewDebugResponse ToDebug(AppReviews.CreateReview.ReviewTrace trace) => new(
         trace.AdviceRequested,
         trace.Evidence
-            .Select(e => new EvidenceResponse(e.Label, ToEvidenceSource(e.Source), e.ChunkId, e.Title, e.Heading, e.SourceUrl))
+            .Select(e => new EvidenceResponse(e.Label, ToEvidenceSource(e.Source), e.ChunkId, e.Title, e.Heading, e.SourceUrl, e.Content))
             .ToList());
 
     public static EvidenceSource ToEvidenceSource(AppReviews.CreateReview.EvidenceSource source) => source switch
