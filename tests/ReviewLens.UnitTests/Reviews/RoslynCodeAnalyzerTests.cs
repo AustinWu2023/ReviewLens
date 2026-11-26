@@ -34,6 +34,53 @@ public sealed class RoslynCodeAnalyzerTests
     }
 
     [Fact]
+    public async Task Declarations_ListTypesEnumsAndMethodsWithTheirLines()
+    {
+        var result = await AnalyzeAsync("""
+            [Flags]
+            public enum Permissions { None = 0, Read = 1 }
+            public enum Color { Red }
+            public sealed class Store<T>
+            {
+                public Task SaveAsync() => Task.CompletedTask;
+            }
+            """);
+
+        Assert.Equal(
+            [
+                new CodeDeclaration("Permissions", DeclarationKind.Enum, 2, IsFlagsEnum: true),
+                new CodeDeclaration("Color", DeclarationKind.Enum, 3),
+                new CodeDeclaration("Store", DeclarationKind.Type, 4),
+                new CodeDeclaration("SaveAsync", DeclarationKind.Method, 6),
+            ],
+            result.Declarations);
+    }
+
+    [Fact]
+    public async Task Declarations_ListEventsAndParametersWithTheirLines()
+    {
+        var result = await AnalyzeAsync("""
+            public sealed class Download
+            {
+                public event EventHandler? Completed, Failed;
+                public bool Contains(int value, byte[] buffer, System.Collections.Generic.List<string>? names) => value > 0;
+            }
+            """);
+
+        Assert.Equal(
+            [
+                new CodeDeclaration("Download", DeclarationKind.Type, 1),
+                new CodeDeclaration("Completed", DeclarationKind.Event, 3),
+                new CodeDeclaration("Failed", DeclarationKind.Event, 3),
+                new CodeDeclaration("Contains", DeclarationKind.Method, 4),
+                new CodeDeclaration("value", DeclarationKind.Parameter, 4, TypeName: "int"),
+                new CodeDeclaration("buffer", DeclarationKind.Parameter, 4, TypeName: "byte"),
+                new CodeDeclaration("names", DeclarationKind.Parameter, 4, TypeName: "List"),
+            ],
+            result.Declarations);
+    }
+
+    [Fact]
     public async Task NamingRules_FollowDesignGuidelines()
     {
         var result = await AnalyzeAsync("""

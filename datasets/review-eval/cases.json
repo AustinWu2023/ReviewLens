@@ -460,7 +460,7 @@
         "",
         "public static class OrderMath",
         "{",
-        "    public static decimal Total(IEnumerable<Order> orders) =>",
+        "    public static decimal CalculateTotal(IEnumerable<Order> orders) =>",
         "        orders.Where(order => order.Amount > 0).Sum(order => order.Amount);",
         "}"
       ],
@@ -1866,6 +1866,431 @@
         "    None = 0,",
         "    Compress = 1,",
         "    Encrypt = 2,",
+        "}"
+      ]
+    },
+    {
+      "id": "stream-class-suffix",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Common Types"
+      },
+      "code": [
+        "public sealed class EncryptedData : MemoryStream",
+        "{",
+        "    public EncryptedData(byte[] buffer)",
+        "        : base(buffer)",
+        "    {",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 1,
+        "endLine": 1,
+        "keywords": [
+          "EncryptedDataStream",
+          "後綴",
+          "字尾",
+          "suffix"
+        ]
+      }
+    },
+    {
+      "id": "exception-error-suffix",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Common Types"
+      },
+      "code": [
+        "public sealed class PaymentDeclinedError : Exception",
+        "{",
+        "    public PaymentDeclinedError(string message)",
+        "        : base(message)",
+        "    {",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 1,
+        "endLine": 1,
+        "keywords": [
+          "PaymentDeclinedException",
+          "後綴",
+          "字尾",
+          "suffix"
+        ]
+      }
+    },
+    {
+      "id": "negative-boolean-does-not",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Properties"
+      },
+      "code": [
+        "public sealed class Coupon",
+        "{",
+        "    public bool DoesNotExpire { get; init; }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "Expires",
+          "肯定",
+          "affirmative"
+        ]
+      }
+    },
+    {
+      "id": "method-noun-total",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Methods"
+      },
+      "code": [
+        "public sealed class Invoice",
+        "{",
+        "    public decimal Total(IReadOnlyList<decimal> prices) => prices.Sum();",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "CalculateTotal",
+          "GetTotal",
+          "動詞",
+          "verb"
+        ]
+      }
+    },
+    {
+      "id": "event-noun-expiration",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Events"
+      },
+      "code": [
+        "public sealed class Session",
+        "{",
+        "    public event EventHandler? Expiration;",
+        "",
+        "    public void End() => Expiration?.Invoke(this, EventArgs.Empty);",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "Expired",
+          "Expiring",
+          "動詞",
+          "verb",
+          "過去式",
+          "時態",
+          "tense"
+        ]
+      }
+    },
+    {
+      "id": "flags-enum-singular-right",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Naming Enumerations"
+      },
+      "code": [
+        "[Flags]",
+        "public enum FileAccessRight",
+        "{",
+        "    None = 0,",
+        "    Read = 1,",
+        "    Write = 2,",
+        "}"
+      ],
+      "expected": {
+        "startLine": 2,
+        "endLine": 2,
+        "keywords": [
+          "FileAccessRights",
+          "複數",
+          "plural"
+        ]
+      }
+    },
+    {
+      "id": "enum-plural-not-flags",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Naming Enumerations"
+      },
+      "code": [
+        "public enum Shapes",
+        "{",
+        "    Circle,",
+        "    Square,",
+        "}"
+      ],
+      "expected": {
+        "startLine": 1,
+        "endLine": 1,
+        "keywords": [
+          "Shape",
+          "單數",
+          "singular"
+        ]
+      }
+    },
+    {
+      "id": "async-download-without-suffix",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "section": "Add \"Async\" suffix to asynchronous method names"
+      },
+      "code": [
+        "public sealed class Downloader(HttpClient client)",
+        "{",
+        "    public async Task<string> DownloadText(Uri uri)",
+        "    {",
+        "        string text = await client.GetStringAsync(uri).ConfigureAwait(false);",
+        "        return text.Trim();",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "DownloadTextAsync",
+          "Async 後綴",
+          "Async suffix",
+          "後綴",
+          "suffix"
+        ]
+      }
+    },
+    {
+      "id": "abbreviated-method",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Using Abbreviations and Acronyms"
+      },
+      "code": [
+        "public sealed class CustomerBook",
+        "{",
+        "    private readonly Dictionary<int, string> _addresses = [];",
+        "",
+        "    public string GetCustAddr(int id) => _addresses[id];",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 5,
+        "keywords": [
+          "GetCustomerAddress",
+          "縮寫",
+          "abbreviation"
+        ]
+      }
+    },
+    {
+      "id": "generic-key-value",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Generic Type Parameters"
+      },
+      "code": [
+        "public sealed class Cache<Key, Value>",
+        "    where Key : notnull",
+        "{",
+        "    private readonly Dictionary<Key, Value> _items = [];",
+        "",
+        "    public int Count => _items.Count;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 1,
+        "endLine": 1,
+        "keywords": [
+          "TKey",
+          "TValue",
+          "前綴 T",
+          "prefix"
+        ]
+      }
+    },
+    {
+      "id": "clean-payment-declined-exception",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Common Types"
+      },
+      "code": [
+        "public sealed class PaymentDeclinedException : Exception",
+        "{",
+        "    public PaymentDeclinedException(string message)",
+        "        : base(message)",
+        "    {",
+        "    }",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-encrypted-stream",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Common Types"
+      },
+      "code": [
+        "public sealed class EncryptedDataStream : MemoryStream",
+        "{",
+        "    public EncryptedDataStream(byte[] buffer)",
+        "        : base(buffer)",
+        "    {",
+        "    }",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-coupon",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Properties"
+      },
+      "code": [
+        "public sealed class Coupon",
+        "{",
+        "    public bool Expires { get; init; }",
+        "",
+        "    public DateTime? ExpiresAt { get; init; }",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-invoice-total",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Methods"
+      },
+      "code": [
+        "public sealed class Invoice",
+        "{",
+        "    public decimal CalculateTotal(IReadOnlyList<decimal> prices) => prices.Sum();",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-session-events",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Events"
+      },
+      "code": [
+        "public sealed class Session",
+        "{",
+        "    public event EventHandler? Expired;",
+        "",
+        "    public void End() => Expired?.Invoke(this, EventArgs.Empty);",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-file-access-rights",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Naming Enumerations"
+      },
+      "code": [
+        "[Flags]",
+        "public enum FileAccessRights",
+        "{",
+        "    None = 0,",
+        "    Read = 1,",
+        "    Write = 2,",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-shipment-status",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Naming Enumerations"
+      },
+      "code": [
+        "public enum ShipmentStatus",
+        "{",
+        "    Pending,",
+        "    Shipped,",
+        "    Delivered,",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-downloader",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "section": "Add \"Async\" suffix to asynchronous method names"
+      },
+      "code": [
+        "public sealed class Downloader(HttpClient client)",
+        "{",
+        "    public async Task<string> DownloadTextAsync(Uri uri)",
+        "    {",
+        "        string text = await client.GetStringAsync(uri).ConfigureAwait(false);",
+        "        return text.Trim();",
+        "    }",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-customer-book",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Using Abbreviations and Acronyms"
+      },
+      "code": [
+        "public sealed class CustomerBook",
+        "{",
+        "    private readonly Dictionary<int, string> _addresses = [];",
+        "",
+        "    public string GetCustomerAddress(int customerId) => _addresses[customerId];",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-cache",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Generic Type Parameters"
+      },
+      "code": [
+        "public sealed class Cache<TKey, TValue>",
+        "    where TKey : notnull",
+        "{",
+        "    private readonly Dictionary<TKey, TValue> _items = [];",
+        "",
+        "    public int Count => _items.Count;",
         "}"
       ]
     }

@@ -53,7 +53,7 @@ public sealed class CreateReviewHandler(
         var labeled = analysis.Diagnostics.Where(d => d.Suggestion is null).Select((d, i) => new LabeledDiagnostic($"D{i + 1}", d)).ToList();
         var roslynFindings = analysis.Diagnostics.Select(d => ToFinding(d, references.ReferencesFor(d.Id), d.Suggestion)).ToList();
 
-        var (findings, adviceNote, modelName) = await AdviseAsync(command, analysis.Diagnostics, labeled, roslynFindings, references, trace, cancellationToken);
+        var (findings, adviceNote, modelName) = await AdviseAsync(command, analysis, labeled, roslynFindings, references, trace, cancellationToken);
 
         review.Complete(Summarize(analysis, references, RuleSuggestionNote(analysis) + adviceNote, scopeNote), modelName, findings, timeProvider.GetUtcNow());
 
@@ -63,13 +63,14 @@ public sealed class CreateReviewHandler(
 
     private async Task<(IReadOnlyList<ReviewFinding> Findings, string AdviceNote, string? ModelName)> AdviseAsync(
         CreateReviewCommand command,
-        IReadOnlyList<CodeDiagnostic> allDiagnostics,
+        CodeAnalysisResult analysis,
         IReadOnlyList<LabeledDiagnostic> diagnostics,
         IReadOnlyList<ReviewFinding> roslynFindings,
         GuidelineReferences references,
         ReviewTrace? trace,
         CancellationToken cancellationToken)
     {
+        var allDiagnostics = analysis.Diagnostics;
         if (advisor is null)
         {
             return (roslynFindings, "未設定 LLM，因此沒有 AI 建議。", null);
@@ -100,7 +101,7 @@ public sealed class CreateReviewHandler(
             }
 
             var citationScores = await citationVerifier.ScoreAsync(advice, evidence, cancellationToken);
-            validated = ReviewAdviceValidator.Validate(advice, request, roslynFindings, citationScores);
+            validated = ReviewAdviceValidator.Validate(advice, request, roslynFindings, citationScores, analysis.Declarations);
         }
         catch (ReviewAdviceFormatException)
         {
@@ -202,7 +203,7 @@ public sealed class CreateReviewHandler(
         if (rejected.RejectedFindings > 0 || rejected.InvalidEvidence > 0 || rejected.IrrelevantEvidence > 0)
         {
             text += $" 已排除不合規的 AI 內容：行號超出範圍 {rejected.InvalidLines} 項、與 Roslyn 重複 {rejected.Duplicates} 項、"
-                + $"命名大小寫已由 Roslyn 確認 {rejected.NamingCasing} 項、規範原文不符 {rejected.InvalidQuotes} 項、"
+                + $"命名大小寫已由 Roslyn 確認 {rejected.NamingCasing} 項、名稱已符合規範 {rejected.CompliantNames} 項、規範原文不符 {rejected.InvalidQuotes} 項、"
                 + $"不存在的引用 {rejected.InvalidEvidence} 個、與內容無關的引用 {rejected.IrrelevantEvidence} 個。";
         }
 

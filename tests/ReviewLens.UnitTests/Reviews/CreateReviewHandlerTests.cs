@@ -249,7 +249,7 @@ public sealed class CreateReviewHandlerTests
     public void Summary_CountsSeveritiesAndSkippedDiagnostics()
     {
         var summary = CreateReviewHandler.Summarize(
-            new CodeAnalysisResult([Diagnostic("CS1002", 1, DomainSeverity.Error), Diagnostic("RL0001", 2)], SkippedDiagnostics: 3),
+            new CodeAnalysisResult([Diagnostic("CS1002", 1, DomainSeverity.Error), Diagnostic("RL0001", 2)], SkippedDiagnostics: 3, Declarations: []),
             new GuidelineReferences(new Dictionary<string, IReadOnlyList<KnowledgeSearchHit>>(), 0),
             "AI。");
 
@@ -272,7 +272,7 @@ public sealed class CreateReviewHandlerTests
     private sealed class FakeAnalyzer(IReadOnlyList<CodeDiagnostic> diagnostics) : ICodeAnalyzer
     {
         public Task<CodeAnalysisResult> AnalyzeAsync(string fileName, string code, CancellationToken cancellationToken) =>
-            Task.FromResult(new CodeAnalysisResult(diagnostics, 0));
+            Task.FromResult(new CodeAnalysisResult(diagnostics, 0, []));
     }
 
     private sealed class FakeAdvisor(Func<ReviewAdviceRequest, ReviewAdvice> respond, bool allowFindings = false) : IReviewAdvisor
