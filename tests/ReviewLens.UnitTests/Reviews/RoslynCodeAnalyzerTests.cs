@@ -76,13 +76,14 @@ public sealed class RoslynCodeAnalyzerTests
     }
 
     [Fact]
-    public async Task Declarations_ListEventsAndParametersWithTheirLines()
+    public async Task Declarations_ListEventsParametersAndPropertiesWithTheirLines()
     {
         var result = await AnalyzeAsync("""
             public sealed class Download
             {
                 public event EventHandler? Completed, Failed;
                 public bool Contains(int value, byte[] buffer, System.Collections.Generic.List<string>? names) => value > 0;
+                public bool? CanResize { get; set; }
             }
             """);
 
@@ -95,6 +96,7 @@ public sealed class RoslynCodeAnalyzerTests
                 new CodeDeclaration("value", DeclarationKind.Parameter, 4, TypeName: "int"),
                 new CodeDeclaration("buffer", DeclarationKind.Parameter, 4, TypeName: "byte"),
                 new CodeDeclaration("names", DeclarationKind.Parameter, 4, TypeName: "List"),
+                new CodeDeclaration("CanResize", DeclarationKind.Property, 5, TypeName: "bool"),
             ],
             result.Declarations);
     }

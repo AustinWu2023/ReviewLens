@@ -196,6 +196,60 @@ public sealed class ReviewAdviceValidatorTests
     }
 
     [Fact]
+    public void VerbClaims_OnAffirmativeBooleanProperties_AreRejected()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("CanResize", DeclarationKind.Property, 1, TypeName: "bool"),
+            new("IsVisible", DeclarationKind.Property, 2, TypeName: "bool"),
+            new("CanResize", DeclarationKind.Property, 3, TypeName: "string"),
+            new("Expires", DeclarationKind.Property, 4, TypeName: "bool"),
+            new("CanResize", DeclarationKind.Property, 5, TypeName: "bool"),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "屬性名稱應使用名詞、名詞片語或形容詞。'CanResize' 是動詞片語，不符合規範。"),
+            Finding(2, [], message: "屬性 IsVisible 使用了動詞 Is，應改用形容詞。"),
+            Finding(3, [], message: "屬性名稱應使用名詞，但 'CanResize' 是動詞片語。"),
+            Finding(4, [], message: "屬性名稱應使用名詞，但 'Expires' 是動詞。"),
+            Finding(5, [], message: "屬性名稱 'CanResize' 不夠具體，應說明調整的對象。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([3, 4, 5], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(2, result.Rejections.CompliantNames);
+    }
+
+    [Theory]
+    [InlineData("IsVisible", true)]
+    [InlineData("CanSeek", true)]
+    [InlineData("HasItems", true)]
+    [InlineData("Island", false)]
+    [InlineData("Hash", false)]
+    [InlineData("Is", false)]
+    public void IsAffirmativePhrase_RequiresAPrefixFollowedByAWord(string name, bool expected) =>
+        Assert.Equal(expected, ReviewAdviceValidator.IsAffirmativePhrase(name));
+
+    [Theory]
+    [InlineData("識別符名稱中使用了縮寫 'Html'，違反了不使用縮寫或簡寫的規範。", null, true)]
+    [InlineData("識別符名稱 'Sms' 使用了縮寫。", "改為 'ShortMessageService'。", true)]
+    [InlineData("'HtmlEncoder' 的 HTML 是縮寫。", null, true)]
+    [InlineData("類別名稱 'HtmlEncoder' 使用了縮寫 'Html'。", "請將 'Html' 替換為完整的名稱，例如 'HyperTextMarkup' 或 'Markup'。", true)]
+    [InlineData("識別符名稱使用了縮寫。", "將 'Cust' 改為 'Customer'。", false)]
+    [InlineData("識別符名稱 'GetCustAddr' 使用了縮寫 'Cust' 和 'Addr'。", null, false)]
+    [InlineData("'Html' 和 'Cust' 都是縮寫。", null, false)]
+    [InlineData("識別符名稱 'GetCustAddr' 使用了縮寫。", null, false)]
+    [InlineData("'Html' 不夠具體。", null, false)]
+    public void AbbreviationClaims_OnlyAboutAcceptedAcronyms_AreRejected(string message, string? suggestion, bool rejected)
+    {
+        var item = Finding(1, [], message: message) with { Suggestion = suggestion };
+
+        Assert.Equal(rejected, ReviewAdviceValidator.OnlyFlagsAcceptedAcronyms(item, message));
+    }
+
+    [Fact]
     public void NamedByTypeClaims_OnParametersNotResemblingTheirType_AreRejected()
     {
         CodeDeclaration[] declarations =

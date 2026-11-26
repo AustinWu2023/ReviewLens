@@ -139,7 +139,7 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
             FindDeclarations(tree.GetRoot(cancellationToken)));
     }
 
-    /// <summary>型別、列舉、方法、事件與參數的宣告（名稱與所在行），供驗證 AI 對名稱的說法。</summary>
+    /// <summary>型別、列舉、方法、事件、屬性與參數的宣告（名稱與所在行），供驗證 AI 對名稱的說法。</summary>
     internal static IReadOnlyList<CodeDeclaration> FindDeclarations(SyntaxNode root) =>
         root.DescendantNodes()
             .SelectMany(node => node switch
@@ -156,6 +156,8 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
                 EventFieldDeclarationSyntax ef => ef.Declaration.Variables
                     .Select(v => new CodeDeclaration(v.Identifier.ValueText, DeclarationKind.Event, LineOf(v.Identifier))).ToArray(),
                 EventDeclarationSyntax ev => [new CodeDeclaration(ev.Identifier.ValueText, DeclarationKind.Event, LineOf(ev.Identifier))],
+                PropertyDeclarationSyntax pr => [new CodeDeclaration(
+                    pr.Identifier.ValueText, DeclarationKind.Property, LineOf(pr.Identifier), TypeName: TypeNameOf(pr.Type))],
                 ParameterSyntax p when !p.Identifier.IsMissing => [new CodeDeclaration(
                     p.Identifier.ValueText, DeclarationKind.Parameter, LineOf(p.Identifier), TypeName: TypeNameOf(p.Type))],
                 _ => Array.Empty<CodeDeclaration>(),

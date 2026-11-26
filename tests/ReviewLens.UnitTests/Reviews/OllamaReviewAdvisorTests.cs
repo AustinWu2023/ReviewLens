@@ -124,7 +124,7 @@ public sealed class OllamaReviewAdvisorTests
             return messages[0].Text == OllamaReviewAdvisor.SystemPrompt
                 ? """{"diagnosticSuggestions":[{"diagnostic":"D1","suggestion":"改名"}],"findings":[]}"""
                 : user.Contains("[E1]", StringComparison.Ordinal)
-                    ? """{"checks":[{"startLine":2,"endLine":2,"identifier":"Name","assessment":"Name is a noun, not a verb.","violates":true,"severity":"Info","message":"方法名稱不是動詞","suggestion":"改為 GetName","quote":"DO give methods names that are verbs."},{"startLine":3,"endLine":3,"identifier":"Save","assessment":"Save is a verb.","violates":false,"severity":"Info","message":"","suggestion":"","quote":""}]}"""
+                    ? """{"checks":[{"startLine":2,"endLine":2,"identifier":"Name","words":"Name/noun = noun","assessment":"Name is a noun, not a verb.","violates":true,"severity":"Info","message":"方法名稱不是動詞","suggestion":"改為 GetName","quote":"DO give methods names that are verbs."},{"startLine":3,"endLine":3,"identifier":"Save","words":"Save/verb = verb","assessment":"Save is a verb.","violates":false,"severity":"Info","message":"","suggestion":"","quote":""}]}"""
                     : "not json";
         });
         var options = new OllamaOptions { AllowAdditionalFindings = true, SeparateGuidelineCheck = true };

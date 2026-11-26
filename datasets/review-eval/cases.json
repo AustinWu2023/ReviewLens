@@ -2300,7 +2300,6 @@
     },
     {
       "id": "dictionary-base-suffix",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "",
@@ -2325,7 +2324,6 @@
     },
     {
       "id": "event-noun-arrival",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Events",
@@ -2352,7 +2350,6 @@
     },
     {
       "id": "method-noun-summary",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Methods"
@@ -2376,7 +2373,6 @@
     },
     {
       "id": "negative-boolean-is-not",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Properties",
@@ -2401,7 +2397,6 @@
     },
     {
       "id": "abbreviated-parameters",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/general-naming-conventions.md",
         "section": "Using Abbreviations and Acronyms",
@@ -2426,7 +2421,6 @@
     },
     {
       "id": "flags-enum-singular-channel",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Naming Enumerations",
@@ -2454,7 +2448,6 @@
     },
     {
       "id": "generic-parameters-without-t",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Names of Generic Type Parameters",
@@ -2479,7 +2472,6 @@
     },
     {
       "id": "collection-property-array-suffix",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Properties",
@@ -2503,7 +2495,6 @@
     },
     {
       "id": "hungarian-double-local",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/general-naming-conventions.md",
         "section": "Word Choice",
@@ -2530,7 +2521,6 @@
     },
     {
       "id": "blocking-get-result",
-      "holdout": true,
       "guideline": {
         "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
         "section": "Yield for tasks in a nonblocking manner"
@@ -2556,7 +2546,6 @@
     },
     {
       "id": "clean-price-dictionary",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "",
@@ -2570,7 +2559,6 @@
     },
     {
       "id": "clean-train-events",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Events"
@@ -2586,7 +2574,6 @@
     },
     {
       "id": "clean-report-summarize",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Methods"
@@ -2600,7 +2587,6 @@
     },
     {
       "id": "clean-panel-visibility",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Properties"
@@ -2616,7 +2602,6 @@
     },
     {
       "id": "clean-converter-amount",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/general-naming-conventions.md",
         "section": "Using Abbreviations and Acronyms"
@@ -2630,7 +2615,6 @@
     },
     {
       "id": "clean-notification-channels",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Naming Enumerations"
@@ -2648,7 +2632,6 @@
     },
     {
       "id": "clean-generic-converter",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Names of Generic Type Parameters"
@@ -2662,7 +2645,6 @@
     },
     {
       "id": "clean-article-tags",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Properties"
@@ -2676,7 +2658,6 @@
     },
     {
       "id": "clean-pricing-rate",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/general-naming-conventions.md",
         "section": "Word Choice"
@@ -2694,7 +2675,6 @@
     },
     {
       "id": "clean-profile-client",
-      "holdout": true,
       "guideline": {
         "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
         "section": "Yield for tasks in a nonblocking manner"
@@ -2720,6 +2700,406 @@
           ],
           "reason": "Parameters should be named by meaning rather than type (a CONSIDER guideline), but official APIs use Uri uri, for example Uri.IsBaseOf(Uri uri) and Uri.MakeRelativeUri(Uri uri). Annotated after the first run of this holdout case, applying the existing rule for Uri uri (same as clean-downloader)."
         }
+      ]
+    },
+    {
+      "id": "class-verb-validate-input",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "",
+        "item": "classes and structs with nouns"
+      },
+      "code": [
+        "public sealed class ValidateInput",
+        "{",
+        "    public bool Check(string text) => text.Length > 0;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 1,
+        "endLine": 1,
+        "keywords": [
+          "名詞",
+          "noun",
+          "InputValidator"
+        ]
+      }
+    },
+    {
+      "id": "method-noun-headline",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Methods"
+      },
+      "code": [
+        "public sealed class Article",
+        "{",
+        "    public string Headline(string title) => title.ToUpperInvariant();",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "FormatHeadline",
+          "GetHeadline",
+          "動詞",
+          "verb"
+        ]
+      }
+    },
+    {
+      "id": "async-load-order-without-suffix",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "section": "Add \"Async\" suffix to asynchronous method names"
+      },
+      "code": [
+        "public sealed class OrderStore(HttpClient client)",
+        "{",
+        "    public async Task<string> LoadOrder(int id)",
+        "    {",
+        "        return await client.GetStringAsync($\"orders/{id}\").ConfigureAwait(false);",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "LoadOrderAsync",
+          "Async 後綴",
+          "Async suffix",
+          "後綴",
+          "suffix"
+        ]
+      }
+    },
+    {
+      "id": "exception-quota-suffix",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Common Types",
+        "item": "suffix \"Exception."
+      },
+      "code": [
+        "public sealed class QuotaExceeded : Exception",
+        "{",
+        "    public QuotaExceeded(string message) : base(message) { }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 1,
+        "endLine": 1,
+        "keywords": [
+          "QuotaExceededException",
+          "後綴",
+          "字尾",
+          "suffix"
+        ]
+      }
+    },
+    {
+      "id": "attribute-cacheable-suffix",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Common Types",
+        "item": "suffix \"Attribute\""
+      },
+      "code": [
+        "[AttributeUsage(AttributeTargets.Method)]",
+        "public sealed class Cacheable : Attribute",
+        "{",
+        "}"
+      ],
+      "expected": {
+        "startLine": 2,
+        "endLine": 2,
+        "keywords": [
+          "CacheableAttribute",
+          "後綴",
+          "字尾",
+          "suffix"
+        ]
+      }
+    },
+    {
+      "id": "event-args-shipped-info",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Common Types",
+        "item": "suffix \"EventArgs."
+      },
+      "code": [
+        "public sealed class OrderShippedInfo : EventArgs",
+        "{",
+        "    public int OrderId { get; init; }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 1,
+        "endLine": 1,
+        "keywords": [
+          "OrderShippedEventArgs",
+          "後綴",
+          "字尾",
+          "suffix"
+        ]
+      }
+    },
+    {
+      "id": "enum-plural-delivery-speeds",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Naming Enumerations",
+        "item": "singular type name for an enumeration"
+      },
+      "code": [
+        "public enum DeliverySpeeds",
+        "{",
+        "    Standard,",
+        "    Express,",
+        "    Overnight,",
+        "}"
+      ],
+      "expected": {
+        "startLine": 1,
+        "endLine": 1,
+        "keywords": [
+          "DeliverySpeed",
+          "單數",
+          "singular"
+        ]
+      }
+    },
+    {
+      "id": "abbreviated-password-property",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Using Abbreviations and Acronyms",
+        "item": "DO NOT use abbreviations or contractions"
+      },
+      "code": [
+        "public sealed class Credential",
+        "{",
+        "    public string Pwd { get; set; } = \"\";",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "Password",
+          "縮寫",
+          "abbreviat"
+        ]
+      }
+    },
+    {
+      "id": "hungarian-bool-parameter",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Word Choice",
+        "item": "Hungarian notation"
+      },
+      "code": [
+        "public sealed class FeatureSwitch",
+        "{",
+        "    public string Describe(bool bEnabled) => bEnabled ? \"on\" : \"off\";",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "匈牙利",
+          "Hungarian"
+        ]
+      }
+    },
+    {
+      "id": "collection-voucher-suffix",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Common Types",
+        "item": "suffix \"Collection."
+      },
+      "code": [
+        "using System.Collections.ObjectModel;",
+        "",
+        "public sealed class Vouchers : Collection<string>",
+        "{",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "VoucherCollection",
+          "後綴",
+          "字尾",
+          "suffix"
+        ]
+      }
+    },
+    {
+      "id": "clean-input-validator",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": ""
+      },
+      "code": [
+        "public sealed class InputValidator",
+        "{",
+        "    public bool Check(string text) => text.Length > 0;",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-article-headline",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Methods"
+      },
+      "code": [
+        "public sealed class Article",
+        "{",
+        "    public string FormatHeadline(string title) => title.ToUpperInvariant();",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-order-store-async",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "section": "Add \"Async\" suffix to asynchronous method names"
+      },
+      "code": [
+        "public sealed class OrderStore(HttpClient client)",
+        "{",
+        "    public async Task<string> LoadOrderAsync(int id)",
+        "    {",
+        "        return await client.GetStringAsync($\"orders/{id}\").ConfigureAwait(false);",
+        "    }",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-quota-exceeded-exception",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Common Types"
+      },
+      "code": [
+        "public sealed class QuotaExceededException : Exception",
+        "{",
+        "    public QuotaExceededException(string message) : base(message) { }",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-cacheable-attribute",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Common Types"
+      },
+      "code": [
+        "[AttributeUsage(AttributeTargets.Method)]",
+        "public sealed class CacheableAttribute : Attribute",
+        "{",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-order-shipped-event-args",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Common Types"
+      },
+      "code": [
+        "public sealed class OrderShippedEventArgs : EventArgs",
+        "{",
+        "    public int OrderId { get; init; }",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-delivery-speed",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Naming Enumerations"
+      },
+      "code": [
+        "public enum DeliverySpeed",
+        "{",
+        "    Standard,",
+        "    Express,",
+        "    Overnight,",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-credential-password",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Using Abbreviations and Acronyms"
+      },
+      "code": [
+        "public sealed class Credential",
+        "{",
+        "    public string Password { get; set; } = \"\";",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-feature-switch",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Properties"
+      },
+      "code": [
+        "public sealed class FeatureSwitch",
+        "{",
+        "    public bool HasAccess { get; set; }",
+        "",
+        "    public bool ShouldRetry { get; set; }",
+        "",
+        "    public string Describe(bool enabled) => enabled ? \"on\" : \"off\";",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-voucher-collection",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Common Types"
+      },
+      "code": [
+        "using System.Collections.ObjectModel;",
+        "",
+        "public sealed class VoucherCollection : Collection<string>",
+        "{",
+        "}"
       ]
     }
   ],
