@@ -230,6 +230,7 @@ public sealed class CreateReviewHandlerTests
         Assert.Equal("String data", trace.Evidence[1].Heading);
         Assert.Equal(advisor.LastRequest!.Evidence.Select(e => e.Label), trace.Evidence.Select(e => e.Label));
         Assert.Equal(advisor.LastRequest.Evidence.Select(e => e.Hit.ChunkId), trace.Evidence.Select(e => e.ChunkId));
+        Assert.Equal(advisor.LastRequest.Evidence.Select(e => e.Hit.Content), trace.Evidence.Select(e => e.Content));
         Assert.Equal(EvidenceSource.Diagnostic, trace.Evidence[0].Source);
         Assert.All(trace.Evidence.Skip(1), e => Assert.Equal(EvidenceSource.Related, e.Source));
     }

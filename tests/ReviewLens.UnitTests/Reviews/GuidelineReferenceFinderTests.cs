@@ -19,21 +19,25 @@ public sealed class GuidelineReferenceFinderTests
     private static readonly KnowledgeSearchHit Exceptions = Hit(Guid.NewGuid(), "Language guidelines");
 
     [Fact]
-    public async Task GuidelineQueries_AreFusedWithRrf_AtMostTwoPerSection_AndExcludeRulePages()
+    public async Task GuidelineQueries_TakeTheirFirstHit_AreFusedWithRrf_AtMostTwoPerSection_AndExcludeRulePages()
     {
         var retriever = new ScriptedRetriever(new Dictionary<string, IReadOnlyList<KnowledgeSearchHit>>
         {
             ["exceptions"] = [Exceptions, Methods],
-            ["methods"] = [Methods, MethodsSecondChunk],
+            ["methods"] = [Methods, Properties],
+            ["more methods"] = [MethodsSecondChunk],
+            ["even more methods"] = [MethodsThirdChunk],
             ["properties"] = [Properties, MethodsThirdChunk],
+            ["methods again"] = [Methods],
         });
-        var finder = new GuidelineReferenceFinder(retriever, new Catalog(), new FixedQueries("exceptions", "methods", "properties"));
+        var finder = new GuidelineReferenceFinder(
+            retriever, new Catalog(), new FixedQueries("exceptions", "methods", "more methods", "even more methods", "properties", "methods again"));
 
         var hits = await finder.FindRelatedAsync("class A { }", topK: 6, CancellationToken.None);
 
-        // Methods 在兩個查詢都出現，分數最高；分數相同時依查詢的優先順序；同章節的第三個片段被略過。
-        Assert.Equal([Methods, Exceptions, Properties, MethodsSecondChunk], hits);
-        Assert.Equal(["exceptions", "methods", "properties"], retriever.Queries);
+        // 每個查詢只取第一名；Methods 是兩個查詢的第一名，分數最高；分數相同時依查詢的優先順序；同章節的第三個片段被略過。
+        Assert.Equal([Methods, Exceptions, MethodsSecondChunk, Properties], hits);
+        Assert.Equal(["exceptions", "methods", "more methods", "even more methods", "properties", "methods again"], retriever.Queries);
         Assert.All(retriever.Filters, f => Assert.Equal([Naming.Path], f!.SourcePaths));
     }
 

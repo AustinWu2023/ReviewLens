@@ -147,7 +147,9 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
                 EnumDeclarationSyntax e => [new CodeDeclaration(
                     e.Identifier.ValueText, DeclarationKind.Enum, LineOf(e.Identifier),
                     e.AttributeLists.SelectMany(l => l.Attributes).Any(a => AttributeName(a.Name) == "Flags"))],
-                BaseTypeDeclarationSyntax t => [new CodeDeclaration(t.Identifier.ValueText, DeclarationKind.Type, LineOf(t.Identifier))],
+                BaseTypeDeclarationSyntax t => t.BaseList is { Types.Count: > 0 } baseList
+                    ? baseList.Types.Select(b => new CodeDeclaration(t.Identifier.ValueText, DeclarationKind.Type, LineOf(t.Identifier), TypeName: TypeNameOf(b.Type))).ToArray()
+                    : [new CodeDeclaration(t.Identifier.ValueText, DeclarationKind.Type, LineOf(t.Identifier))],
                 DelegateDeclarationSyntax d => [new CodeDeclaration(d.Identifier.ValueText, DeclarationKind.Type, LineOf(d.Identifier))],
                 MethodDeclarationSyntax m => [new CodeDeclaration(m.Identifier.ValueText, DeclarationKind.Method, LineOf(m.Identifier))],
                 LocalFunctionStatementSyntax f => [new CodeDeclaration(f.Identifier.ValueText, DeclarationKind.Method, LineOf(f.Identifier))],

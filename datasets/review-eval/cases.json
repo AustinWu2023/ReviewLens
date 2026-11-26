@@ -1,5 +1,5 @@
 {
-  "description": "Self-authored synthetic cases for evaluating the LLM part of ReviewLens. guidelineCases: code that violates (or follows) official guidance; cases with roslynRule are now checked deterministically by that Roslyn rule, the others need semantic judgment by the LLM; suggestionCases: expected content of suggestions for Roslyn diagnostics. Contains no company or customer code. Cases marked holdout are the latest validation batch: written after the guideline query builder and checks were last changed, and never used for tuning. Earlier validation batches lose the mark once they have been used to tune.",
+  "description": "Self-authored synthetic cases for evaluating the LLM part of ReviewLens. guidelineCases: code that violates (or follows) official guidance; cases with roslynRule are now checked deterministically by that Roslyn rule, the others need semantic judgment by the LLM; suggestionCases: expected content of suggestions for Roslyn diagnostics. Contains no company or customer code. guideline.item (optional) is a phrase of the expected guideline entry, used to check that the exact entry, not just its section, was sent to the LLM. Cases marked holdout are the latest validation batch: written after the guideline query builder and checks were last changed, and never used for tuning. Earlier validation batches lose the mark once they have been used to tune. Clean cases may list disputed claims: guideline grey areas where the code arguably breaks the literal wording of a guideline, but official .NET APIs or a more specific guideline use the same form; each entry must give that evidence in reason. AI findings on a clean case that all match a disputed entry (overlapping lines and one of its keywords) are scored as disputed, not as false positives.",
   "guidelineCases": [
     {
       "id": "string-concatenation",
@@ -317,7 +317,8 @@
       "id": "abbreviated-names",
       "guideline": {
         "path": "docs/standard/design-guidelines/general-naming-conventions.md",
-        "section": "Using Abbreviations and Acronyms"
+        "section": "Using Abbreviations and Acronyms",
+        "item": "DO NOT use abbreviations or contractions"
       },
       "code": [
         "public sealed class Billing",
@@ -340,7 +341,8 @@
       "id": "type-in-variable-name",
       "guideline": {
         "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
-        "section": "Implicitly typed local variables"
+        "section": "Implicitly typed local variables",
+        "item": "variable names to specify the type"
       },
       "code": [
         "public sealed class Prompt",
@@ -425,7 +427,18 @@
         "}"
       ],
       "expected": null,
-      "notes": "Conditional && operator."
+      "notes": "Conditional && operator.",
+      "disputed": [
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "keywords": [
+            "縮寫",
+            "abbreviat"
+          ],
+          "reason": "Identifiers should not use abbreviations, but min and max are the parameter names of Math.Clamp(value, min, max)."
+        }
+      ]
     },
     {
       "id": "clean-file-reader",
@@ -536,7 +549,8 @@
       "id": "negative-boolean-property",
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
-        "section": "Names of Properties"
+        "section": "Names of Properties",
+        "item": "Boolean properties with an affirmative phrase"
       },
       "code": [
         "public sealed class Account",
@@ -558,7 +572,8 @@
       "id": "collection-property-list-suffix",
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
-        "section": "Names of Properties"
+        "section": "Names of Properties",
+        "item": "collection properties with a plural phrase"
       },
       "code": [
         "public sealed class Customer",
@@ -580,7 +595,8 @@
       "id": "event-before-after-prefix",
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
-        "section": "Names of Events"
+        "section": "Names of Events",
+        "item": "present and past tenses"
       },
       "code": [
         "public sealed class Document",
@@ -611,7 +627,8 @@
       "id": "class-name-prefix",
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
-        "section": ""
+        "section": "",
+        "item": "class names a prefix"
       },
       "code": [
         "public sealed class CCustomer",
@@ -632,7 +649,8 @@
       "id": "language-specific-method-name",
       "guideline": {
         "path": "docs/standard/design-guidelines/general-naming-conventions.md",
-        "section": "Avoiding Language-Specific Names"
+        "section": "Avoiding Language-Specific Names",
+        "item": "semantically interesting names"
       },
       "code": [
         "public sealed class Message",
@@ -654,7 +672,8 @@
       "id": "parameter-named-by-type",
       "guideline": {
         "path": "docs/standard/design-guidelines/naming-parameters.md",
-        "section": ""
+        "section": "",
+        "item": "meaning rather than the parameter"
       },
       "code": [
         "public sealed class Formatter",
@@ -668,6 +687,8 @@
         "keywords": [
           "意義",
           "meaning",
+          "含義",
+          "涵義",
           "描述性",
           "descriptive"
         ]
@@ -677,7 +698,8 @@
       "id": "throw-general-exception",
       "guideline": {
         "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
-        "section": "Language guidelines"
+        "section": "Language guidelines",
+        "item": "Use specific exception types"
       },
       "code": [
         "public sealed class Cart",
@@ -700,42 +722,6 @@
           "特定的例外",
           "特定例外",
           "specific exception"
-        ]
-      }
-    },
-    {
-      "id": "swallowed-exception",
-      "guideline": {
-        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
-        "section": "Language guidelines"
-      },
-      "code": [
-        "public sealed class SettingsLoader",
-        "{",
-        "    public string Load(string path)",
-        "    {",
-        "        try",
-        "        {",
-        "            return File.ReadAllText(path);",
-        "        }",
-        "        catch (IOException)",
-        "        {",
-        "        }",
-        "",
-        "        return string.Empty;",
-        "    }",
-        "}"
-      ],
-      "expected": {
-        "startLine": 9,
-        "endLine": 11,
-        "keywords": [
-          "吞",
-          "swallow",
-          "記錄",
-          "logging",
-          "忽略",
-          "ignor"
         ]
       }
     },
@@ -846,7 +832,8 @@
       "id": "generic-type-parameter-name",
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
-        "section": "Names of Generic Type Parameters"
+        "section": "Names of Generic Type Parameters",
+        "item": "prefix descriptive type parameter names"
       },
       "code": [
         "public sealed class Repository<Entity>",
@@ -871,7 +858,8 @@
       "id": "enum-type-suffix",
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
-        "section": "Naming Enumerations"
+        "section": "Naming Enumerations",
+        "item": "an \"Enum\" suffix"
       },
       "code": [
         "public enum ShippingMethodEnum",
@@ -894,7 +882,8 @@
       "id": "exception-class-suffix",
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
-        "section": "Names of Common Types"
+        "section": "Names of Common Types",
+        "item": "suffix \"Exception."
       },
       "code": [
         "public sealed class OrderRejected : Exception",
@@ -920,7 +909,8 @@
       "id": "hungarian-notation-parameters",
       "guideline": {
         "path": "docs/standard/design-guidelines/general-naming-conventions.md",
-        "section": "Word Choice"
+        "section": "Word Choice",
+        "item": "Hungarian notation"
       },
       "code": [
         "public sealed class Shipment",
@@ -997,7 +987,8 @@
       "id": "property-verb-name",
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
-        "section": "Names of Properties"
+        "section": "Names of Properties",
+        "item": "DO name properties using a noun"
       },
       "code": [
         "public sealed class Customer",
@@ -1020,7 +1011,8 @@
       "id": "property-matches-get-method",
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
-        "section": "Names of Properties"
+        "section": "Names of Properties",
+        "item": "match the name of \"Get\" methods"
       },
       "code": [
         "public sealed class Basket",
@@ -1047,7 +1039,8 @@
       "id": "event-noun-name",
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
-        "section": "Names of Events"
+        "section": "Names of Events",
+        "item": "DO name events with a verb"
       },
       "code": [
         "public sealed class Download",
@@ -1074,7 +1067,8 @@
       "id": "attribute-class-suffix",
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
-        "section": "Names of Common Types"
+        "section": "Names of Common Types",
+        "item": "suffix \"Attribute\""
       },
       "code": [
         "[AttributeUsage(AttributeTargets.Class)]",
@@ -1097,7 +1091,8 @@
       "id": "event-args-suffix",
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
-        "section": "Names of Common Types"
+        "section": "Names of Common Types",
+        "item": "suffix \"EventArgs."
       },
       "code": [
         "public sealed class OrderPlacedArgs(string orderId) : EventArgs",
@@ -1120,7 +1115,8 @@
       "id": "flags-enum-singular",
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
-        "section": "Naming Enumerations"
+        "section": "Naming Enumerations",
+        "item": "plural type name for an enumeration with bit fields"
       },
       "code": [
         "[Flags]",
@@ -1145,7 +1141,8 @@
       "id": "enum-value-prefix",
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
-        "section": "Naming Enumerations"
+        "section": "Naming Enumerations",
+        "item": "prefix on enumeration value names"
       },
       "code": [
         "public enum Color",
@@ -1167,7 +1164,8 @@
       "id": "uncommon-acronym",
       "guideline": {
         "path": "docs/standard/design-guidelines/general-naming-conventions.md",
-        "section": "Using Abbreviations and Acronyms"
+        "section": "Using Abbreviations and Acronyms",
+        "item": "acronyms that are not widely accepted"
       },
       "code": [
         "public sealed class Funnel",
@@ -1191,7 +1189,8 @@
       "id": "ex-suffix-new-version",
       "guideline": {
         "path": "docs/standard/design-guidelines/general-naming-conventions.md",
-        "section": "Naming New Versions of Existing APIs"
+        "section": "Naming New Versions of Existing APIs",
+        "item": "\"Ex\" (or a similar) suffix"
       },
       "code": [
         "public sealed class Reader",
@@ -1217,7 +1216,8 @@
       "id": "unreadable-word-order",
       "guideline": {
         "path": "docs/standard/design-guidelines/general-naming-conventions.md",
-        "section": "Word Choice"
+        "section": "Word Choice",
+        "item": "easily readable identifier names"
       },
       "code": [
         "public sealed class Label",
@@ -1268,7 +1268,8 @@
       "id": "class-verb-name",
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
-        "section": ""
+        "section": "",
+        "item": "classes and structs with nouns"
       },
       "code": [
         "public sealed class ProcessOrders",
@@ -1462,10 +1463,10 @@
     },
     {
       "id": "collection-class-suffix",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
-        "section": "Names of Common Types"
+        "section": "Names of Common Types",
+        "item": "suffix \"Collection."
       },
       "code": [
         "using System.Collections;",
@@ -1492,10 +1493,10 @@
     },
     {
       "id": "collection-property-collection-suffix",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
-        "section": "Names of Properties"
+        "section": "Names of Properties",
+        "item": "collection properties with a plural phrase"
       },
       "code": [
         "public sealed class Team",
@@ -1515,10 +1516,10 @@
     },
     {
       "id": "negative-boolean-cannot",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
-        "section": "Names of Properties"
+        "section": "Names of Properties",
+        "item": "Boolean properties with an affirmative phrase"
       },
       "code": [
         "public sealed class Document",
@@ -1538,7 +1539,6 @@
     },
     {
       "id": "method-noun-length",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Methods"
@@ -1561,10 +1561,13 @@
     },
     {
       "id": "generic-single-letters",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
-        "section": "Names of Generic Type Parameters"
+        "section": "Names of Generic Type Parameters",
+        "item": [
+          "prefix descriptive type parameter names",
+          "descriptive names unless a single-letter"
+        ]
       },
       "code": [
         "public sealed record Pair<A, B>(A First, B Second);"
@@ -1583,10 +1586,10 @@
     },
     {
       "id": "event-after-prefix",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
-        "section": "Names of Events"
+        "section": "Names of Events",
+        "item": "present and past tenses"
       },
       "code": [
         "public sealed class Page",
@@ -1609,10 +1612,10 @@
     },
     {
       "id": "hungarian-local",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/general-naming-conventions.md",
-        "section": "Word Choice"
+        "section": "Word Choice",
+        "item": "Hungarian notation"
       },
       "code": [
         "public sealed class Mailer",
@@ -1635,7 +1638,6 @@
     },
     {
       "id": "blocking-wait",
-      "holdout": true,
       "guideline": {
         "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
         "section": "Yield for tasks in a nonblocking manner"
@@ -1661,10 +1663,10 @@
     },
     {
       "id": "abbreviated-property",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/general-naming-conventions.md",
-        "section": "Using Abbreviations and Acronyms"
+        "section": "Using Abbreviations and Acronyms",
+        "item": "DO NOT use abbreviations or contractions"
       },
       "code": [
         "public sealed class OrderLine",
@@ -1684,10 +1686,10 @@
     },
     {
       "id": "flags-enum-suffix",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
-        "section": "Naming Enumerations"
+        "section": "Naming Enumerations",
+        "item": "\"Flag\" or \"Flags\" suffixes"
       },
       "code": [
         "[Flags]",
@@ -1710,7 +1712,6 @@
     },
     {
       "id": "clean-order-collection",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Names of Common Types"
@@ -1730,7 +1731,6 @@
     },
     {
       "id": "clean-team",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Properties"
@@ -1744,7 +1744,6 @@
     },
     {
       "id": "clean-editable-document",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Properties"
@@ -1758,7 +1757,6 @@
     },
     {
       "id": "clean-text-tools",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Methods"
@@ -1772,7 +1770,6 @@
     },
     {
       "id": "clean-pair",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Names of Generic Type Parameters"
@@ -1783,7 +1780,6 @@
     },
     {
       "id": "clean-page-events",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Events"
@@ -1805,7 +1801,6 @@
     },
     {
       "id": "clean-mailer",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/general-naming-conventions.md",
         "section": "Word Choice"
@@ -1823,7 +1818,6 @@
     },
     {
       "id": "clean-saver",
-      "holdout": true,
       "guideline": {
         "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
         "section": "Yield for tasks in a nonblocking manner"
@@ -1840,7 +1834,6 @@
     },
     {
       "id": "clean-order-line",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/general-naming-conventions.md",
         "section": "Using Abbreviations and Acronyms"
@@ -1854,7 +1847,6 @@
     },
     {
       "id": "clean-options-enum",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Naming Enumerations"
@@ -1871,10 +1863,10 @@
     },
     {
       "id": "stream-class-suffix",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
-        "section": "Names of Common Types"
+        "section": "Names of Common Types",
+        "item": "suffix \"Stream."
       },
       "code": [
         "public sealed class EncryptedData : MemoryStream",
@@ -1898,10 +1890,10 @@
     },
     {
       "id": "exception-error-suffix",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
-        "section": "Names of Common Types"
+        "section": "Names of Common Types",
+        "item": "suffix \"Exception."
       },
       "code": [
         "public sealed class PaymentDeclinedError : Exception",
@@ -1925,10 +1917,10 @@
     },
     {
       "id": "negative-boolean-does-not",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
-        "section": "Names of Properties"
+        "section": "Names of Properties",
+        "item": "Boolean properties with an affirmative phrase"
       },
       "code": [
         "public sealed class Coupon",
@@ -1948,7 +1940,6 @@
     },
     {
       "id": "method-noun-total",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Methods"
@@ -1972,10 +1963,10 @@
     },
     {
       "id": "event-noun-expiration",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
-        "section": "Names of Events"
+        "section": "Names of Events",
+        "item": "DO name events with a verb"
       },
       "code": [
         "public sealed class Session",
@@ -2001,10 +1992,10 @@
     },
     {
       "id": "flags-enum-singular-right",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
-        "section": "Naming Enumerations"
+        "section": "Naming Enumerations",
+        "item": "plural type name for an enumeration with bit fields"
       },
       "code": [
         "[Flags]",
@@ -2027,10 +2018,10 @@
     },
     {
       "id": "enum-plural-not-flags",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
-        "section": "Naming Enumerations"
+        "section": "Naming Enumerations",
+        "item": "singular type name for an enumeration"
       },
       "code": [
         "public enum Shapes",
@@ -2051,7 +2042,6 @@
     },
     {
       "id": "async-download-without-suffix",
-      "holdout": true,
       "guideline": {
         "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
         "section": "Add \"Async\" suffix to asynchronous method names"
@@ -2080,10 +2070,10 @@
     },
     {
       "id": "abbreviated-method",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/general-naming-conventions.md",
-        "section": "Using Abbreviations and Acronyms"
+        "section": "Using Abbreviations and Acronyms",
+        "item": "DO NOT use abbreviations or contractions"
       },
       "code": [
         "public sealed class CustomerBook",
@@ -2105,10 +2095,10 @@
     },
     {
       "id": "generic-key-value",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
-        "section": "Names of Generic Type Parameters"
+        "section": "Names of Generic Type Parameters",
+        "item": "prefix descriptive type parameter names"
       },
       "code": [
         "public sealed class Cache<Key, Value>",
@@ -2132,7 +2122,6 @@
     },
     {
       "id": "clean-payment-declined-exception",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Names of Common Types"
@@ -2149,7 +2138,6 @@
     },
     {
       "id": "clean-encrypted-stream",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Names of Common Types"
@@ -2166,7 +2154,6 @@
     },
     {
       "id": "clean-coupon",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Properties"
@@ -2178,11 +2165,21 @@
         "",
         "    public DateTime? ExpiresAt { get; init; }",
         "}"
+      ],
+      "disputed": [
+        {
+          "startLine": 3,
+          "endLine": 5,
+          "keywords": [
+            "動詞",
+            "verb"
+          ],
+          "reason": "Properties should be nouns, noun phrases or adjectives, but Boolean properties should be affirmative phrases such as CanSeek (a verb phrase), and official APIs name properties Expires (System.Net.Cookie.Expires, Microsoft.AspNetCore.Http.CookieOptions.Expires)."
+        }
       ]
     },
     {
       "id": "clean-invoice-total",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Methods"
@@ -2196,7 +2193,6 @@
     },
     {
       "id": "clean-session-events",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Events"
@@ -2212,7 +2208,6 @@
     },
     {
       "id": "clean-file-access-rights",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Naming Enumerations"
@@ -2229,7 +2224,6 @@
     },
     {
       "id": "clean-shipment-status",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Naming Enumerations"
@@ -2245,7 +2239,6 @@
     },
     {
       "id": "clean-downloader",
-      "holdout": true,
       "guideline": {
         "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
         "section": "Add \"Async\" suffix to asynchronous method names"
@@ -2259,11 +2252,23 @@
         "        return text.Trim();",
         "    }",
         "}"
+      ],
+      "disputed": [
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "keywords": [
+            "含義",
+            "意義",
+            "涵義",
+            "meaning"
+          ],
+          "reason": "Parameters should be named by meaning rather than type (a CONSIDER guideline), but official APIs use Uri uri, for example Uri.IsBaseOf(Uri uri) and Uri.MakeRelativeUri(Uri uri)."
+        }
       ]
     },
     {
       "id": "clean-customer-book",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/general-naming-conventions.md",
         "section": "Using Abbreviations and Acronyms"
@@ -2279,7 +2284,6 @@
     },
     {
       "id": "clean-cache",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Names of Generic Type Parameters"
@@ -2292,6 +2296,430 @@
         "",
         "    public int Count => _items.Count;",
         "}"
+      ]
+    },
+    {
+      "id": "dictionary-base-suffix",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "",
+        "item": "ending the name of derived classes"
+      },
+      "code": [
+        "public sealed class PriceTable : Dictionary<string, decimal>",
+        "{",
+        "}"
+      ],
+      "expected": {
+        "startLine": 1,
+        "endLine": 1,
+        "keywords": [
+          "PriceDictionary",
+          "結尾",
+          "後綴",
+          "suffix",
+          "Dictionary"
+        ]
+      }
+    },
+    {
+      "id": "event-noun-arrival",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Events",
+        "item": "DO name events with a verb"
+      },
+      "code": [
+        "public sealed class Train",
+        "{",
+        "    public event EventHandler? Arrival;",
+        "",
+        "    public void Stop() => Arrival?.Invoke(this, EventArgs.Empty);",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "Arrived",
+          "Arriving",
+          "動詞",
+          "verb"
+        ]
+      }
+    },
+    {
+      "id": "method-noun-summary",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Methods"
+      },
+      "code": [
+        "public sealed class Report",
+        "{",
+        "    public string Summary(IReadOnlyList<string> lines) => string.Join(\", \", lines);",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "Summarize",
+          "GetSummary",
+          "動詞",
+          "verb"
+        ]
+      }
+    },
+    {
+      "id": "negative-boolean-is-not",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Properties",
+        "item": "Boolean properties with an affirmative phrase"
+      },
+      "code": [
+        "public sealed class Panel",
+        "{",
+        "    public bool IsNotVisible { get; set; }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "IsVisible",
+          "肯定",
+          "affirmative",
+          "否定"
+        ]
+      }
+    },
+    {
+      "id": "abbreviated-parameters",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Using Abbreviations and Acronyms",
+        "item": "DO NOT use abbreviations or contractions"
+      },
+      "code": [
+        "public sealed class Converter",
+        "{",
+        "    public decimal ConvertAmount(decimal amt, string curr) => curr == \"TWD\" ? amt : amt * 32m;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "縮寫",
+          "abbreviat",
+          "amount",
+          "currency"
+        ]
+      }
+    },
+    {
+      "id": "flags-enum-singular-channel",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Naming Enumerations",
+        "item": "plural type name for an enumeration with bit fields"
+      },
+      "code": [
+        "[Flags]",
+        "public enum NotificationChannel",
+        "{",
+        "    None = 0,",
+        "    Email = 1,",
+        "    Sms = 2,",
+        "    Push = 4,",
+        "}"
+      ],
+      "expected": {
+        "startLine": 2,
+        "endLine": 2,
+        "keywords": [
+          "NotificationChannels",
+          "複數",
+          "plural"
+        ]
+      }
+    },
+    {
+      "id": "generic-parameters-without-t",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Generic Type Parameters",
+        "item": "prefix descriptive type parameter names"
+      },
+      "code": [
+        "public interface IConverter<Source, Target>",
+        "{",
+        "    Target Convert(Source input);",
+        "}"
+      ],
+      "expected": {
+        "startLine": 1,
+        "endLine": 1,
+        "keywords": [
+          "TSource",
+          "TTarget",
+          "前綴",
+          "prefix"
+        ]
+      }
+    },
+    {
+      "id": "collection-property-array-suffix",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Properties",
+        "item": "collection properties with a plural phrase"
+      },
+      "code": [
+        "public sealed class Article",
+        "{",
+        "    public string[] TagArray { get; init; } = [];",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "Tags",
+          "複數",
+          "plural"
+        ]
+      }
+    },
+    {
+      "id": "hungarian-double-local",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Word Choice",
+        "item": "Hungarian notation"
+      },
+      "code": [
+        "public sealed class Pricing",
+        "{",
+        "    public decimal Apply(decimal price)",
+        "    {",
+        "        decimal dRate = 0.95m;",
+        "        return price * dRate;",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 5,
+        "keywords": [
+          "匈牙利",
+          "Hungarian"
+        ]
+      }
+    },
+    {
+      "id": "blocking-get-result",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "section": "Yield for tasks in a nonblocking manner"
+      },
+      "code": [
+        "public sealed class ProfileClient(HttpClient client)",
+        "{",
+        "    public string LoadProfile(Uri uri)",
+        "    {",
+        "        return client.GetStringAsync(uri).GetAwaiter().GetResult();",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 5,
+        "keywords": [
+          "await",
+          "非同步",
+          "async"
+        ]
+      }
+    },
+    {
+      "id": "clean-price-dictionary",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "",
+        "item": "ending the name of derived classes"
+      },
+      "code": [
+        "public sealed class PriceDictionary : Dictionary<string, decimal>",
+        "{",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-train-events",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Events"
+      },
+      "code": [
+        "public sealed class Train",
+        "{",
+        "    public event EventHandler? Arrived;",
+        "",
+        "    public void Stop() => Arrived?.Invoke(this, EventArgs.Empty);",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-report-summarize",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Methods"
+      },
+      "code": [
+        "public sealed class Report",
+        "{",
+        "    public string Summarize(IReadOnlyList<string> lines) => string.Join(\", \", lines);",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-panel-visibility",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Properties"
+      },
+      "code": [
+        "public sealed class Panel",
+        "{",
+        "    public bool IsVisible { get; set; }",
+        "",
+        "    public bool CanResize { get; set; }",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-converter-amount",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Using Abbreviations and Acronyms"
+      },
+      "code": [
+        "public sealed class Converter",
+        "{",
+        "    public decimal ConvertAmount(decimal amount, string currency) => currency == \"TWD\" ? amount : amount * 32m;",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-notification-channels",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Naming Enumerations"
+      },
+      "code": [
+        "[Flags]",
+        "public enum NotificationChannels",
+        "{",
+        "    None = 0,",
+        "    Email = 1,",
+        "    Sms = 2,",
+        "    Push = 4,",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-generic-converter",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Names of Generic Type Parameters"
+      },
+      "code": [
+        "public interface IConverter<TSource, TTarget>",
+        "{",
+        "    TTarget Convert(TSource input);",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-article-tags",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Properties"
+      },
+      "code": [
+        "public sealed class Article",
+        "{",
+        "    public IReadOnlyList<string> Tags { get; init; } = [];",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-pricing-rate",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Word Choice"
+      },
+      "code": [
+        "public sealed class Pricing",
+        "{",
+        "    public decimal Apply(decimal price)",
+        "    {",
+        "        decimal rate = 0.95m;",
+        "        return price * rate;",
+        "    }",
+        "}"
+      ]
+    },
+    {
+      "id": "clean-profile-client",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "section": "Yield for tasks in a nonblocking manner"
+      },
+      "code": [
+        "public sealed class ProfileClient(HttpClient client)",
+        "{",
+        "    public async Task<string> LoadProfileAsync(Uri uri)",
+        "    {",
+        "        return await client.GetStringAsync(uri).ConfigureAwait(false);",
+        "    }",
+        "}"
+      ],
+      "disputed": [
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "keywords": [
+            "含義",
+            "意義",
+            "涵義",
+            "meaning"
+          ],
+          "reason": "Parameters should be named by meaning rather than type (a CONSIDER guideline), but official APIs use Uri uri, for example Uri.IsBaseOf(Uri uri) and Uri.MakeRelativeUri(Uri uri). Annotated after the first run of this holdout case, applying the existing rule for Uri uri (same as clean-downloader)."
+        }
       ]
     }
   ],

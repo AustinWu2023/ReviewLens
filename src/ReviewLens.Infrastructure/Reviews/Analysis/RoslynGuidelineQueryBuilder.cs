@@ -31,6 +31,7 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
     public const string EnumValuePrefix = "DO NOT use a prefix on enumeration value names";
     public const string EnumSuffix = "DO NOT use an Enum suffix in enum type names";
     public const string EnumNames = "DO use a singular type name for an enumeration unless its values are bit fields";
+    public const string EnumFlagsSuffix = "DO NOT use \"Flag\" or \"Flags\" suffixes in enum type names";
     public const string GenericTypeParameters = "DO name generic type parameters with descriptive names and prefix them with T";
     public const string DerivedClassNames = "CONSIDER ending the name of derived classes with the name of the base class";
     public const string ClassPrefix = "DO NOT give class names a prefix (e.g., \"C\")";
@@ -44,8 +45,19 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
     public const string Readability = "DO choose easily readable identifier names";
     public const string AsyncGuidelines = "Use asynchronous programming with async and await for I/O-bound operations";
 
-    /// <summary>名稱應加上基底型別名稱作為後綴的常見基底型別（設計指南 Names of Common Types）。</summary>
+    /// <summary>
+    /// 名稱應加上基底型別名稱作為後綴的常見基底型別（設計指南 Names of Common Types）。
+    /// 以基底型別名稱的結尾比對，間接的基底型別也算（例如 MemoryStream → Stream、ArgumentException → Exception）。
+    /// </summary>
     private static readonly string[] SuffixBaseTypes = ["Attribute", "EventArgs", "Exception", "Stream"];
+
+    /// <summary>實作這些介面的型別應加上 Dictionary 或 Collection 後綴（Names of Common Types；IDictionary 優先於一般集合）。</summary>
+    private static readonly HashSet<string> DictionaryInterfaces = new(StringComparer.Ordinal) { "IDictionary" };
+
+    private static readonly HashSet<string> CollectionInterfaces = new(StringComparer.Ordinal) { "IEnumerable", "ICollection", "IList" };
+
+    /// <summary>Collection、Dictionary 後綴的查詢，放在基底型別後綴之後。</summary>
+    private static readonly string[] InterfaceSuffixes = ["Dictionary", "Collection"];
 
     /// <summary>C# 語言特有的型別名稱（設計指南建議以語意或 CLR 型別命名）。</summary>
     private static readonly HashSet<string> LanguageSpecificWords = new(StringComparer.Ordinal)
@@ -97,17 +109,23 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
         AddIf(hasEvents, EventBeforeAfter);
         AddIf(hasEvents, EventNames);
 
+        // 列舉的名稱規範在同一個章節，檢索時同一章節的片段有上限：只有名稱或值出現對應訊號時才查詢後綴與前綴，
+        // 避免一律送出的條目佔掉單複數規範的名額。
         var hasFlags = enums.Any(e => e.AttributeLists.SelectMany(l => l.Attributes).Any(a => SimpleName(a.Name) is "Flags" or "FlagsAttribute"));
         AddIf(hasFlags, FlagsEnumNames);
-        AddIf(enums.Count > 0, EnumValuePrefix);
-        AddIf(enums.Count > 0, EnumSuffix);
         AddIf(enums.Count > 0 && !hasFlags, EnumNames);
+        AddIf(enums.Any(e => e.Identifier.ValueText.EndsWith("Flag", StringComparison.Ordinal) || e.Identifier.ValueText.EndsWith("Flags", StringComparison.Ordinal)), EnumFlagsSuffix);
+        AddIf(enums.Any(e => e.Identifier.ValueText.Length > 4 && e.Identifier.ValueText.EndsWith("Enum", StringComparison.Ordinal)), EnumSuffix);
+        AddIf(enums.Any(HasSharedValuePrefix), EnumValuePrefix);
 
         AddIf(nodes.Any(n => n is TypeParameterSyntax), GenericTypeParameters);
-        foreach (var baseType in SuffixBaseTypes.Where(baseTypeNames.Contains))
+        foreach (var baseType in SuffixBaseTypes.Where(suffix => baseTypeNames.Any(name => name.EndsWith(suffix, StringComparison.Ordinal))))
         {
             found.Add(SuffixQuery(baseType));
         }
+
+        AddIf(baseTypeNames.Any(DictionaryInterfaces.Contains), InterfaceSuffixQuery("Dictionary"));
+        AddIf(!baseTypeNames.Any(DictionaryInterfaces.Contains) && baseTypeNames.Any(CollectionInterfaces.Contains), InterfaceSuffixQuery("Collection"));
 
         AddIf(types.Any(t => t is ClassDeclarationSyntax { BaseList: not null }), DerivedClassNames);
         var hasClasses = types.Any(t => t is ClassDeclarationSyntax or StructDeclarationSyntax or RecordDeclarationSyntax);
@@ -124,18 +142,46 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
         AddIf(hasDeclarations, Readability);
         AddIf(nodes.Any(n => n is AwaitExpressionSyntax), AsyncGuidelines);
 
-        // 依優先順序排列；基底型別後綴的查詢放在 LanguageSpecificNames 之前。
-        return [.. Priority.SelectMany(q => q == DerivedClassNames ? [.. SuffixBaseTypes.Select(SuffixQuery), q] : new[] { q }).Where(found.Contains)];
+        // 依優先順序排列；基底型別與集合介面後綴的查詢放在 DerivedClassNames 之前。
+        return [.. Priority.SelectMany(q => q == DerivedClassNames
+            ? [.. SuffixBaseTypes.Select(SuffixQuery), .. InterfaceSuffixes.Select(InterfaceSuffixQuery), q]
+            : new[] { q }).Where(found.Contains)];
     }
 
     /// <summary>基底型別後綴的查詢，例如「DO add the suffix "Attribute" to names of types derived from System.Attribute」。</summary>
     public static string SuffixQuery(string baseType) => $"DO add the suffix \"{baseType}\" to names of types derived from {baseType}";
 
+    /// <summary>集合介面後綴的查詢，例如「DO add the suffix "Collection" to names of types implementing IEnumerable, ICollection, or IList」。</summary>
+    public static string InterfaceSuffixQuery(string suffix) => suffix == "Dictionary"
+        ? "DO add the suffix \"Dictionary\" to names of types implementing IDictionary or IDictionary<TKey,TValue>"
+        : $"DO add the suffix \"{suffix}\" to names of types implementing IEnumerable, ICollection, or IList";
+
+    /// <summary>兩個以上的列舉值有相同的開頭單字或小寫前綴（例如 ClrRed、ClrGreen；adOpen、adClose）。</summary>
+    private static bool HasSharedValuePrefix(EnumDeclarationSyntax e)
+    {
+        var prefixes = e.Members.Select(m => LeadingWord(m.Identifier.ValueText)).ToList();
+        return prefixes.Count >= 2 && prefixes.All(p => p.Length > 0 && p.Length < 6) && prefixes.Distinct(StringComparer.Ordinal).Count() == 1;
+    }
+
+    /// <summary>名稱開頭到第二個大寫字母之前的部分（ClrRed → Clr、adOpen → ad）；沒有第二個單字時回傳空字串。</summary>
+    private static string LeadingWord(string name)
+    {
+        for (var i = 1; i < name.Length; i++)
+        {
+            if (char.IsUpper(name[i]))
+            {
+                return name[..i];
+            }
+        }
+
+        return string.Empty;
+    }
+
     private static readonly string[] Priority =
     [
         SpecificExceptions, CatchOnlyHandled, BlockingTasks, AsyncSuffix, DerivedClassNames, NewVersionNames, LanguageSpecificNames,
         HungarianNotation, BooleanProperties, CollectionProperties, PropertiesMatchingGetMethods, EventBeforeAfter, EventNames,
-        FlagsEnumNames, EnumValuePrefix, EnumSuffix, EnumNames, GenericTypeParameters, ClassPrefix, TypeNames, InterfaceNames,
+        FlagsEnumNames, EnumNames, EnumFlagsSuffix, EnumSuffix, EnumValuePrefix, GenericTypeParameters, ClassPrefix, TypeNames, InterfaceNames,
         MethodNames, PropertyNames, ParameterNames, VariableNames, Abbreviations, Readability, AsyncGuidelines,
     ];
 

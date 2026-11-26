@@ -329,26 +329,27 @@ scripts/review-changes.sh src/Orders/OrderService.cs origin/develop   # 與其�
 
 #### 除錯資訊（`debug=true`）
 
-`POST /api/reviews?debug=true` 會在回應中多一個 `debug` 欄位，列出實際送給 LLM 的官方片段（代號、來源、文件與章節），用來檢查規範檢查的檢索品質。這些資訊不保存，`GET /api/reviews/{id}` 不會回傳。格式示意：
+`POST /api/reviews?debug=true` 會在回應中多一個 `debug` 欄位，列出實際送給 LLM 的官方片段（代號、來源、文件、章節與片段內容），用來檢查規範檢查的檢索品質。這些資訊不保存，`GET /api/reviews/{id}` 不會回傳。格式示意：
 
 ```json
 "debug": {
   "adviceRequested": true,
   "evidence": [
-    { "label": "E1", "source": "Diagnostic", "chunkId": "…", "title": "Asynchronous programming scenarios", "heading": "Return 'async void' only from event handlers", "url": "https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios" },
-    { "label": "E2", "source": "Related", "chunkId": "…", "title": "C# coding conventions", "heading": "String data", "url": "…" }
+    { "label": "E1", "source": "Diagnostic", "chunkId": "…", "title": "Asynchronous programming scenarios", "heading": "Return 'async void' only from event handlers", "url": "https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios", "content": "…" },
+    { "label": "E2", "source": "Related", "chunkId": "…", "title": "C# coding conventions", "heading": "String data", "url": "…", "content": "…" }
   ]
 }
 ```
 
 - `source`：`Diagnostic` 是依 Roslyn 診斷的規則編號找到的引用；`Related` 是依程式碼結構檢索到的相關規範片段（見下方 LLM 改善建議）。
+- `content`：片段全文，可確認送出的是章節中的哪一條規範（評估腳本以此計算「條目」層級的檢索）。
 - 需要設定 `Reviews:AllowDebug=true`（Development 環境已開啟）；未開啟時帶 `debug=true` 會回傳 400。
 
 #### LLM 改善建議
 
 設定 Ollama 時，Roslyn 分析完成後會把「加上行號的程式碼、診斷（D1、D2…）、官方文件片段（E1、E2…）」交給 `qwen3.6:35b-a3b`，取得每個診斷的改善建議（`suggestion`），`modelName` 記錄使用的模型。整體摘要只使用 Roslyn 已確認診斷的數量與嚴重程度產生，不採用模型文字。
 
-官方文件片段的找法：先放診斷引用的片段，再補上相關規範（最多共 6 個）。相關規範不直接拿程式碼檢索（程式碼與規範文字的寫法差異很大，正確章節很少排進前幾名），而是由 Roslyn 語法樹找出程式碼中的結構，轉成規範用語的查詢，例如方法 → 「give methods names that are verbs」、Boolean 屬性 → 「name Boolean properties with an affirmative phrase」、`throw` → 「Use specific exception types」。知識庫以規範條目切塊，所以每個查詢都對應一條規範（例如列舉分成「單數名稱」「不加 Enum 後綴」「列舉值不加前綴」「`[Flags]` 用複數」各一個查詢）。每個查詢各取前 2 名，以 RRF 合併（最多 10 個查詢），同一章節最多保留 2 個片段，並且只在一般規範文件內檢索：CA／IDE 規則頁由分析器檢查、引用已隨診斷提供，不放進相關規範。找不到可辨識的結構時，才以程式碼內容檢索。
+官方文件片段的找法：先放診斷引用的片段，再補上相關規範（最多共 6 個）。相關規範不直接拿程式碼檢索（程式碼與規範文字的寫法差異很大，正確章節很少排進前幾名），而是由 Roslyn 語法樹找出程式碼中的結構，轉成規範用語的查詢，例如方法 → 「give methods names that are verbs」、Boolean 屬性 → 「name Boolean properties with an affirmative phrase」、`throw` → 「Use specific exception types」。知識庫以規範條目切塊，所以每個查詢都對應一條規範（例如列舉分成「單數名稱」「不加 Enum 後綴」「列舉值不加前綴」「`[Flags]` 用複數」各一個查詢）。基底型別後綴依繼承鏈判斷（例如繼承 `MemoryStream` 也算 `Stream`），實作 `IDictionary` 或 `IEnumerable`／`ICollection`／`IList` 的型別另外查詢 `Dictionary`／`Collection` 後綴；列舉只在名稱有對應特徵時才查詢後綴與列舉值前綴（例如名稱以 `Flags` 或 `Enum` 結尾）。每個查詢只取第 1 名（取前 2 名時，第 2 名常是同一章節中相鄰但無關的條目，造成誤報），以 RRF 合併（最多 10 個查詢），同一章節最多保留 2 個片段，並且只在一般規範文件內檢索：CA／IDE 規則頁由分析器檢查、引用已隨診斷提供，不放進相關規範。找不到可辨識的結構時，才以程式碼內容檢索。
 
 程式碼慣例規則（`RL2001`～`RL2011`）的修正方式是機械式的（例如 `var` 改為明確型別、`"Hello, " + name` 改為 `$"Hello, {name}"`），由規則直接產生 `suggestion`，**不交給模型**：結果固定，也不會因為診斷變多而拖慢 Review；`summary` 會註明有幾項由規則提供。所有診斷都有規則提供的修正方式、且沒有開啟額外問題時，不呼叫模型。
 
@@ -371,7 +372,7 @@ scripts/review-changes.sh src/Orders/OrderService.cs origin/develop   # 與其�
 - 附有規範原文的問題（獨立規範檢查），原文必須出現在引用的官方片段中（以單字比對，容許 Markdown 連結與標點的差異；至少 4 個單字、80% 以上出現在片段中），否則不採用。
 - 嚴重程度最高只到 Warning（官方建議不等於編譯錯誤）。
 
-> 為什麼預設關閉：qwen3.6:35b-a3b 加上獨立規範檢查，在 [Review 評估](#review-評估)最新的 48 段語意案例中找到率為 81.3～81.9%，已達計畫目標（≥ 60%）；但乾淨程式碼的誤報率為 6.3～7.6%，仍高於目標（≤ 5%）。開啟後 Review 平均約 8 秒（不開啟約 1.5 秒）。開啟後找到的問題大多正確，但不能當成「沒有問題」的依據。改善建議本身仍可能有錯，請把它當成參考。
+> 為什麼預設關閉：qwen3.6:35b-a3b 加上獨立規範檢查，在 [Review 評估](#review-評估)最新的 57 段語意案例中找到率為 87.7～91.2%，已達計畫目標（≥ 60%）；乾淨程式碼整體的誤報率為 4～4.6%，但沒參與調整的 10 段乾淨驗證案例誤報率為 13.3～16.7%，仍高於目標（≤ 5%）。開啟後 Review 平均約 8 秒（不開啟約 1.5 秒）。開啟後找到的問題大多正確，但不能當成「沒有問題」的依據。改善建議本身仍可能有錯，請把它當成參考。
 - 驗證失敗時回傳 400，格式為 ProblemDetails：
 
 ```json
@@ -513,6 +514,30 @@ curl -G http://localhost:5080/api/knowledge/search --data-urlencode "query=Confi
   - 把所有條目合併成一次呼叫：平均 8.8 秒、P95 15.5 秒，而且常回傳無效的 JSON，不採用。
   - 調高 `OLLAMA_NUM_PARALLEL`：qwen3.6:35b-a3b 在 Ollama 的 MLX runner 上一次只處理一個請求，設定沒有效果。
 
+**提高召回率後**（2026-11-27，qwen3.6:35b-a3b＋獨立檢查）：分析上一版漏抓的原因，約一半是正確的章節有送出、但該章節中預期的那一條規範沒有送出（例如「非 `[Flags]` 列舉用單數」的位置被「列舉值不加前綴」佔走、繼承 `MemoryStream` 沒有對應到 `Stream` 後綴、實作 `IEnumerable<T>` 沒有對應到 `Collection` 後綴）。因此修改：
+
+- 查詢產生器：見 [LLM 改善建議](#llm-改善建議)中「官方文件片段的找法」的基底型別、集合介面與列舉查詢；每個查詢只取第 1 名。
+- 驗證層：名稱已經以基底型別（或集合介面）預期的後綴結尾時，不採用「缺少後綴」的說法；非 `[Flags]` 列舉被說成「位元欄位應使用複數」時不採用。
+- 評估方式：檢索改以「條目」計算（預期的規範條目有送出，而不只是同一章節）。少數乾淨程式碼的名稱在規範之間有灰色地帶（例如布林屬性 `Expires` 符合 .NET 自己的 `Cookie.Expires`，但「屬性用名詞」的規範會判為動詞；`min`／`max` 是否算縮寫；`Uri uri` 是否算依型別命名），在案例中標註為有爭議（`disputed`，附理由），AI 的問題若都落在標註的範圍內就記為「有爭議」，不計入誤報。
+- 評估集：移除 `swallowed-exception`（規範只說避免攔截一般例外，案例攔截的 `IOException` 已是特定例外，標註有誤）；先前的驗證案例因為參與了調整，改為一般案例；**修改完成後**再撰寫 10 段違規與 10 段乾淨的新驗證案例。共 57 段語意案例（10 段驗證案例）與 58 段乾淨程式碼，重跑兩輪：
+
+| 指標 | 第一輪 | 第二輪 | 平均 | 計畫目標 |
+| --- | --- | --- | --- | --- |
+| 規範檢查：找到率（57 段） | 87.7% | 91.2% | **89.5%** | ≥ 60% |
+| 驗證案例找到率（10 段） | 76.7% | 80% | **78.4%** | — |
+| 送出預期條目後的找到率 | 86.5% | 90.4% | 88.5% | — |
+| 預期條目送給模型的比例（全部／驗證案例） | 91.2%／90% | 91.2%／90% | 91.2%／90% | — |
+| 乾淨程式碼誤報率（58 段） | 4% | 4.6% | **4.3%** | ≤ 5% |
+| 其中：乾淨驗證案例誤報率（10 段） | 13.3% | 16.7% | **15%** | — |
+| 乾淨程式碼有爭議（不計入誤報） | 3.4% | 4.6% | 4% | — |
+| 違規程式碼的多餘問題（171 次 Review） | 0 項 | 0 項 | 0 項 | — |
+| 改善建議正確率 | 88.9% | 88.9% | 88.9% | — |
+
+- **找到率由 81.6% 提升為 89.5%**：預期條目的送出率為 91.2%，沒送出預期條目的 5 段（4 段泛型參數與 1 段 `EventArgs` 後綴）只送出同一份文件的其他章節，模型仍都指出。
+- **剩下的漏抓是模型判斷錯誤**：條目已送出仍沒指出的，集中在 `ProcessOrders` 類別被說成名詞片語（0 / 6）、陣列屬性的 `Array` 後綴（0 / 6）、繼承 `Dictionary` 的類別缺少後綴（1 / 6）。
+- **誤報率整體達標，但新案例沒有達標**：兩輪合計，調整用的 48 段乾淨程式碼只有 `ParseOrZero`（被說成名詞片語）6 次誤報；沒參與調整的 10 段新案例有 9 次，來自 `IConverter`（被說成介面應使用形容詞）、`CanResize`（被說成動詞片語）與參數 `client`（被說成太籠統）。整體的 4.3% 偏樂觀，因此「額外問題」維持預設關閉。
+- **評估的限制**：`clean-profile-client` 的 `Uri uri` 是第一輪評估後才標註為有爭議（與既有的 `clean-downloader` 同一種情況）；「有爭議」的判定依關鍵字比對，標註範圍由開發者決定。
+
 詳細結果與先前版本的評估見 [`docs/review-evaluation.md`](docs/review-evaluation.md)。換用其他模型或調整 Prompt 後，用 `scripts/evaluate-review.sh` 重新比較。
 
 ### 公開 Demo 範例
@@ -637,7 +662,7 @@ dotnet test
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 285 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊（含規範條目切塊）、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、程式碼慣例規則的正反例、規則產生的修正方式與 Review 評估案例、Nullable 註記、語法錯誤、缺少參考、Source Generator 的 partial 成員）、台灣用語轉換、建立 Review 與引用、規則提供修正方式時不呼叫 LLM、只審查異動行、依程式碼結構產生規範查詢與 RRF 合併、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、命名大小寫、規範原文、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定、獨立規範檢查、以 Roslyn 宣告資訊排除與名稱矛盾的說法 |
+| `ReviewLens.UnitTests` | 310 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊（含規範條目切塊）、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、程式碼慣例規則的正反例、規則產生的修正方式與 Review 評估案例、Nullable 註記、語法錯誤、缺少參考、Source Generator 的 partial 成員）、台灣用語轉換、建立 Review 與引用、規則提供修正方式時不呼叫 LLM、只審查異動行、依程式碼結構產生規範查詢與 RRF 合併、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、命名大小寫、規範原文、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定、獨立規範檢查、以 Roslyn 宣告資訊排除與名稱矛盾的說法（含基底型別與集合介面的後綴、非 `[Flags]` 列舉的複數） |
 | `ReviewLens.IntegrationTests` | 70 | 所有 API、驗證錯誤（含白名單、檢索模式、`sourcePath` 數量與 `changedLines` 範圍）、只審查異動行、除錯資訊（`debug=true` 與 `Reviews:AllowDebug`）、依文件路徑篩選、每份文件的片段數上限、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、連不上 Ollama 時的 Review、bge-m3 與 qwen3.5 |
 
 有些測試需要外部服務，偵測不到時會自動略過：
@@ -721,8 +746,8 @@ flowchart LR
 
 ### Review 品質
 
-- **降低規範誤用**：複數、後綴、事件時態、慣用參數名稱與「依型別命名」的誤報已由 Roslyn 宣告資訊排除；剩下最主要的是把 `ParseOrZero` 說成名詞片語、把布林屬性 `Expires` 說成動詞。可評估以常見動詞清單判斷方法名稱的第一個單字，但要注意不能擋掉真正的違規（例如 `Total()`、`Length()`）。
-- **提高送出規範後的找到率**：正確條目送出後模型約 84% 會指出；仍漏報的集中在類別名稱是動詞、吞掉例外、非 `[Flags]` 列舉用複數等少數案例。每次調整後都需要另一批未參與調整的驗證案例。
+- **降低規範誤用**：複數、後綴、事件時態、慣用參數名稱與「依型別命名」的誤報已由 Roslyn 宣告資訊排除；剩下的誤報大多是模型讀錯名稱的詞性，例如把 `ParseOrZero` 說成名詞片語、`CanResize` 說成動詞片語、`IConverter` 介面說成應使用形容詞（布林屬性 `Expires` 已標為有爭議）。可評估在 Prompt 中先把名稱拆成單字並標出詞性，或以常見動詞清單判斷方法名稱的第一個單字，但要注意不能擋掉真正的違規（例如 `Total()`、`Length()`）。
+- **提高送出規範後的找到率**：預期條目送出後模型約 88% 會指出；仍漏報的集中在類別名稱 `ProcessOrders` 被當成名詞片語、陣列屬性的 `Array` 後綴、繼承 `Dictionary` 的類別缺少後綴等少數案例。每次調整後都需要另一批未參與調整的驗證案例。
 - **預設開啟規範檢查**：找到率穩定達到 60% 以上、誤報率 ≤ 5% 後，預設開啟「額外問題」（`Ollama:AllowAdditionalFindings`），並讓它參與「有沒有問題」的判定。
 - **語言檢查**：qwen3.6:35b-a3b 與 qwen3.5:9b 在評估中 100% 使用中文（qwen2.5:3b 只有 8～41%），但程式沒有檢查語言；換用其他模型時應以評估的中文比例確認。
 
