@@ -11,7 +11,29 @@ public interface ICodeAnalyzer
 /// <summary>靜態分析結果。</summary>
 /// <param name="Diagnostics">可確認的診斷，依行號排序。</param>
 /// <param name="SkippedDiagnostics">因單檔分析缺少參考（例如找不到其他檔案的型別）而略過的診斷數。</param>
-public sealed record CodeAnalysisResult(IReadOnlyList<CodeDiagnostic> Diagnostics, int SkippedDiagnostics);
+/// <param name="Declarations">檔案中宣告的型別與方法，用來確認 AI 對名稱的說法（例如名稱已經是複數）。</param>
+public sealed record CodeAnalysisResult(
+    IReadOnlyList<CodeDiagnostic> Diagnostics,
+    int SkippedDiagnostics,
+    IReadOnlyList<CodeDeclaration> Declarations);
+
+/// <summary>宣告的種類（只列出需要確認名稱的種類）。</summary>
+public enum DeclarationKind
+{
+    Type,
+    Enum,
+    Method,
+    Event,
+    Parameter,
+}
+
+/// <summary>檔案中的宣告。</summary>
+/// <param name="Name">名稱（不含泛型參數）。</param>
+/// <param name="Kind">種類。</param>
+/// <param name="Line">名稱所在的行（從 1 開始）。</param>
+/// <param name="IsFlagsEnum">列舉是否標註 <c>[Flags]</c>。</param>
+/// <param name="TypeName">參數的型別名稱（去掉陣列、可為 null 與泛型參數，例如 byte[] → byte）；其他種類為 null。</param>
+public sealed record CodeDeclaration(string Name, DeclarationKind Kind, int Line, bool IsFlagsEnum = false, string? TypeName = null);
 
 /// <summary>單一診斷。</summary>
 /// <param name="Id">診斷編號，例如 CS1998、CA2000、RL0001。</param>

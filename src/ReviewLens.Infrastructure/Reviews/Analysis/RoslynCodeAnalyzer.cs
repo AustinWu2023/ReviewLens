@@ -135,8 +135,44 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
 
         return new CodeAnalysisResult(
             diagnostics.OrderBy(d => d.StartLine).ThenBy(d => d.Id, StringComparer.Ordinal).ToList(),
-            skipped);
+            skipped,
+            FindDeclarations(tree.GetRoot(cancellationToken)));
     }
+
+    /// <summary>型別、列舉、方法、事件與參數的宣告（名稱與所在行），供驗證 AI 對名稱的說法。</summary>
+    internal static IReadOnlyList<CodeDeclaration> FindDeclarations(SyntaxNode root) =>
+        root.DescendantNodes()
+            .SelectMany(node => node switch
+            {
+                EnumDeclarationSyntax e => [new CodeDeclaration(
+                    e.Identifier.ValueText, DeclarationKind.Enum, LineOf(e.Identifier),
+                    e.AttributeLists.SelectMany(l => l.Attributes).Any(a => AttributeName(a.Name) == "Flags"))],
+                BaseTypeDeclarationSyntax t => [new CodeDeclaration(t.Identifier.ValueText, DeclarationKind.Type, LineOf(t.Identifier))],
+                DelegateDeclarationSyntax d => [new CodeDeclaration(d.Identifier.ValueText, DeclarationKind.Type, LineOf(d.Identifier))],
+                MethodDeclarationSyntax m => [new CodeDeclaration(m.Identifier.ValueText, DeclarationKind.Method, LineOf(m.Identifier))],
+                LocalFunctionStatementSyntax f => [new CodeDeclaration(f.Identifier.ValueText, DeclarationKind.Method, LineOf(f.Identifier))],
+                EventFieldDeclarationSyntax ef => ef.Declaration.Variables
+                    .Select(v => new CodeDeclaration(v.Identifier.ValueText, DeclarationKind.Event, LineOf(v.Identifier))).ToArray(),
+                EventDeclarationSyntax ev => [new CodeDeclaration(ev.Identifier.ValueText, DeclarationKind.Event, LineOf(ev.Identifier))],
+                ParameterSyntax p when !p.Identifier.IsMissing => [new CodeDeclaration(
+                    p.Identifier.ValueText, DeclarationKind.Parameter, LineOf(p.Identifier), TypeName: TypeNameOf(p.Type))],
+                _ => Array.Empty<CodeDeclaration>(),
+            })
+            .ToList();
+
+    /// <summary>型別的簡單名稱：去掉陣列、可為 null、命名空間與泛型參數（byte[] → byte、List&lt;int&gt; → List）。</summary>
+    private static string? TypeNameOf(TypeSyntax? type) => type switch
+    {
+        ArrayTypeSyntax a => TypeNameOf(a.ElementType),
+        NullableTypeSyntax n => TypeNameOf(n.ElementType),
+        QualifiedNameSyntax q => TypeNameOf(q.Right),
+        AliasQualifiedNameSyntax a => TypeNameOf(a.Name),
+        SimpleNameSyntax s => s.Identifier.ValueText,
+        PredefinedTypeSyntax p => p.Keyword.ValueText,
+        _ => null,
+    };
+
+    private static int LineOf(SyntaxToken token) => token.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
 
     /// <summary>缺少實作的 partial 方法／屬性帶有 Source Generator 的屬性（例如 [GeneratedRegex]）。</summary>
     private static bool IsGeneratedPartialMember(Diagnostic diagnostic)

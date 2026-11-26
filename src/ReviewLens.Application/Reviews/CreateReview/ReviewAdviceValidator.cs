@@ -16,6 +16,9 @@ namespace ReviewLens.Application.Reviews.CreateReview;
 /// <item>與 Roslyn 診斷重複的建議捨棄：行號與 Roslyn 診斷重疊（該行已由 Roslyn 確認）或訊息相同。</item>
 /// <item>命名大小寫（PascalCase、camelCase 等）由 RL1001～RL1006 確定性檢查：AI 提出的大小寫問題沒有與 Roslyn 診斷重疊，
 /// 代表識別碼已通過規則，視為錯誤說法而捨棄。只限大小寫；縮寫、動詞、複數、前綴等需要語意判斷的命名問題仍由 AI 提出。</item>
+/// <item>AI 對宣告名稱的說法若與名稱本身矛盾（例如名稱已經是複數，卻說 [Flags] 列舉應使用複數；名稱已經以 Async、Attribute、
+/// EventArgs、Exception 結尾，卻說缺少這個後綴；事件名稱已用過去式，卻說不是動詞；說 value 這類慣用參數名稱太通用；說 string message 依型別命名），
+/// 由 Roslyn 的宣告資訊判定為錯誤說法而捨棄。</item>
 /// <item>附有規範原文（<see cref="AdvisedFinding.Quote"/>）的問題，原文必須出現在引用的官方片段中（容許 Markdown 連結與標點的差異），否則捨棄。</item>
 /// </list>
 /// </summary>
@@ -40,12 +43,22 @@ public static partial class ReviewAdviceValidator
         "駝峰", "駝式", "駱駝式", "帕斯卡", "大小寫", "大寫開頭", "小寫開頭", "首字母大寫", "首字母小寫", "首字大寫", "首字小寫",
     ];
 
+    /// <summary>名稱應以基底型別或 Async 作為後綴的情況（設計指南 Names of Common Types、TAP 命名慣例）。</summary>
+    private static readonly (string Suffix, DeclarationKind Kind)[] RequiredSuffixes =
+    [
+        ("Async", DeclarationKind.Method), ("Attribute", DeclarationKind.Type), ("EventArgs", DeclarationKind.Type), ("Exception", DeclarationKind.Type),
+    ];
+
+    private static readonly string[] SuffixTerms = ["後綴", "字尾", "結尾", "suffix"];
+
     public static ValidatedAdvice Validate(
         ReviewAdvice advice,
         ReviewAdviceRequest request,
         IReadOnlyList<ReviewFinding> roslynFindings,
-        IReadOnlyDictionary<(int Finding, string Label), double> citationScores)
+        IReadOnlyDictionary<(int Finding, string Label), double> citationScores,
+        IReadOnlyList<CodeDeclaration>? declarations = null)
     {
+        declarations ??= [];
         var lineCount = request.Code.ReplaceLineEndings("\n").Split('\n').Length;
         var evidence = request.Evidence.ToDictionary(e => e.Label, StringComparer.OrdinalIgnoreCase);
         var diagnostics = request.Diagnostics.ToDictionary(d => d.Label, StringComparer.OrdinalIgnoreCase);
@@ -60,7 +73,7 @@ public static partial class ReviewAdviceValidator
         }
 
         var findings = new List<ReviewFinding>();
-        int invalidLines = 0, invalidEvidence = 0, irrelevantEvidence = 0, duplicates = 0, namingCasing = 0, invalidQuotes = 0;
+        int invalidLines = 0, invalidEvidence = 0, irrelevantEvidence = 0, duplicates = 0, namingCasing = 0, invalidQuotes = 0, compliantNames = 0;
 
         foreach (var (item, index) in advice.Findings.Take(MaxFindings).Select((f, i) => (f, i)))
         {
@@ -85,6 +98,12 @@ public static partial class ReviewAdviceValidator
             if (IsAboutNamingCasing(item, message))
             {
                 namingCasing++;
+                continue;
+            }
+
+            if (ContradictsDeclaration(item, message, declarations))
+            {
+                compliantNames++;
                 continue;
             }
 
@@ -119,7 +138,7 @@ public static partial class ReviewAdviceValidator
 
         return new ValidatedAdvice(suggestions,
             findings,
-            new AdviceRejections(invalidLines, invalidEvidence, irrelevantEvidence, duplicates, namingCasing, invalidQuotes));
+            new AdviceRejections(invalidLines, invalidEvidence, irrelevantEvidence, duplicates, namingCasing, invalidQuotes, compliantNames));
     }
 
     /// <summary>AI 建議最高 Warning；無法辨識的嚴重程度視為 Info。</summary>
@@ -164,6 +183,152 @@ public static partial class ReviewAdviceValidator
         return CasingTerms.Any(term => text.Contains(term, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>
+    /// AI 對同一行宣告名稱的說法與名稱本身矛盾：
+    /// <list type="bullet">
+    /// <item>[Flags] 列舉的名稱已經是複數，卻說應使用複數；一般列舉的名稱是單數，卻說應使用單數。</item>
+    /// <item>名稱已經以 Async（方法）或 Attribute、EventArgs、Exception（型別）結尾，卻說要加上這個後綴。</item>
+    /// <item>事件名稱已使用現在式或過去式（例如 Completed、Closing），卻說不是動詞或時態不對。</item>
+    /// <item>說參數名稱太通用，但提到的參數都是 .NET 慣用名稱（例如 value、item、key）。</item>
+    /// <item>說參數依型別而不是意義命名，但參數名稱不像它的型別（例如 string message、byte[] buffer）。</item>
+    /// </list>
+    /// 只在確定時捨棄：無法判斷單複數的名稱（例如 Status、Data）不處理，交給 AI 的判斷。
+    /// </summary>
+    internal static bool ContradictsDeclaration(AdvisedFinding item, string message, IReadOnlyList<CodeDeclaration> declarations)
+    {
+        var text = $"{message} {item.Suggestion}";
+        var onLines = declarations.Where(d => d.Line >= item.StartLine && d.Line <= item.EndLine).ToList();
+        if (onLines.Count == 0)
+        {
+            return false;
+        }
+
+        var claimsPlural = ContainsAny(text, "複數", "plural");
+        var claimsSingular = ContainsAny(text, "單數", "singular");
+        if (onLines.Any(d => d.Kind == DeclarationKind.Enum && (
+                (d.IsFlagsEnum && claimsPlural && !claimsSingular && IsPlural(d.Name)) ||
+                (!d.IsFlagsEnum && claimsSingular && !claimsPlural && IsSingular(d.Name)))))
+        {
+            return true;
+        }
+
+        if (ContainsAny(text, SuffixTerms) && RequiredSuffixes.Any(s =>
+            StandaloneWord(text, s.Suffix) &&
+            onLines.Any(d => d.Kind == s.Kind && d.Name.Length > s.Suffix.Length && d.Name.EndsWith(s.Suffix, StringComparison.Ordinal))))
+        {
+            return true;
+        }
+
+        if (ContainsAny(text, VerbTenseTerms) &&
+            onLines.Any(d => d.Kind == DeclarationKind.Event && IsTensedEventName(d.Name) && StandaloneWord(text, d.Name)))
+        {
+            return true;
+        }
+
+        var parameters = onLines.Where(d => d.Kind == DeclarationKind.Parameter && StandaloneWord(text, d.Name)).ToList();
+        if (ContainsAny(text, GenericNameTerms) && parameters.Count > 0 &&
+            parameters.All(d => ConventionalParameterNames.Contains(d.Name)))
+        {
+            return true;
+        }
+
+        // 說參數「以型別命名」：提到名稱時只看提到的參數，沒提到時看這幾行的所有參數；都不像型別名稱才捨棄。
+        var typed = parameters.Count > 0 ? parameters : onLines.Where(d => d.Kind == DeclarationKind.Parameter).ToList();
+        return ContainsAny(text, ParameterTerms) && ContainsAny(text, MeaningTerms) && ContainsAny(text, TypeTerms) && typed.Count > 0 &&
+            typed.All(d => d.TypeName is { } typeName && !ResemblesTypeName(d.Name, typeName));
+    }
+
+    /// <summary>只處理明確在說參數的說法，避免同一行的型別名稱問題（例如主要建構函式的類別）被誤擋。</summary>
+    private static readonly string[] ParameterTerms = ["參數", "parameter"];
+
+    private static readonly string[] MeaningTerms = ["含義", "意義", "涵義", "meaning"];
+
+    private static readonly string[] TypeTerms = ["類型", "型別", "type"];
+
+    /// <summary>C# 關鍵字與對應的 .NET 型別名稱。</summary>
+    private static readonly Dictionary<string, string> TypeAliases = new(StringComparer.Ordinal)
+    {
+        ["string"] = "String", ["int"] = "Int32", ["long"] = "Int64", ["short"] = "Int16", ["byte"] = "Byte",
+        ["bool"] = "Boolean", ["double"] = "Double", ["float"] = "Single", ["decimal"] = "Decimal", ["char"] = "Char",
+        ["object"] = "Object", ["uint"] = "UInt32", ["ulong"] = "UInt64", ["ushort"] = "UInt16", ["sbyte"] = "SByte",
+    };
+
+    /// <summary>
+    /// 參數名稱像它的型別名稱（設計指南 Naming Parameters：依意義而不是型別命名）：
+    /// 名稱與型別名稱（含 C# 關鍵字與 .NET 名稱）其中一個是另一個的開頭（str／string、integer／int），
+    /// 或名稱以型別開頭的小寫前綴接大寫單字（匈牙利命名法，例如 iWeight／int、bExpress／bool）。
+    /// </summary>
+    internal static bool ResemblesTypeName(string name, string typeName)
+    {
+        string[] candidates = TypeAliases.TryGetValue(typeName, out var clrName) ? [typeName, clrName] : [typeName];
+        var firstUpper = name.Length > 1 ? name.AsSpan(1).IndexOfAnyInRange('A', 'Z') : -1;
+        var prefix = firstUpper >= 0 ? name[..(firstUpper + 1)] : null;
+
+        return candidates.Any(type =>
+            name.StartsWith(type, StringComparison.OrdinalIgnoreCase) ||
+            type.StartsWith(name, StringComparison.OrdinalIgnoreCase) ||
+            (prefix is not null && type.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private static readonly string[] VerbTenseTerms = ["動詞", "時態", "過去", "分詞", "verb", "tense", "participle"];
+
+    private static readonly string[] GenericNameTerms = ["通用", "泛用", "籠統", "具體", "描述", "含義", "意義", "generic", "descriptive", "meaningful", "vague"];
+
+    /// <summary>.NET 慣用、本身就有明確意義的參數名稱（例如 Math.Clamp(value, min, max)、運算子的 left／right、事件處理常式的 sender／e）。</summary>
+    private static readonly HashSet<string> ConventionalParameterNames = new(StringComparer.Ordinal)
+    {
+        "value", "item", "key", "index", "count", "left", "right", "sender", "e",
+    };
+
+    /// <summary>
+    /// 事件名稱已使用現在式或過去式表示前後（設計指南 Names of Events：Closing／Closed）：最後一個單字以 -ing 或 -ed 結尾，
+    /// 且沒有 Before／After 前後綴（那是規範禁止的寫法，交給 AI 判斷）。
+    /// </summary>
+    internal static bool IsTensedEventName(string name)
+    {
+        if (name.StartsWith("Before", StringComparison.Ordinal) || name.StartsWith("After", StringComparison.Ordinal) ||
+            name.EndsWith("Before", StringComparison.Ordinal) || name.EndsWith("After", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var word = LastWord(name);
+        return word.Length > 4 && (word.EndsWith("ed", StringComparison.Ordinal) || word.EndsWith("ing", StringComparison.Ordinal));
+    }
+
+    /// <summary>名稱的最後一個單字是規則的英文複數（-s，排除 -ss、-us、-is 這類單數字尾，以及 Flags 後綴）。</summary>
+    internal static bool IsPlural(string name)
+    {
+        var word = LastWord(name);
+        return word.Length > 2 && word.EndsWith('s') && word != "Flags" &&
+            !word.EndsWith("ss", StringComparison.Ordinal) && !word.EndsWith("us", StringComparison.Ordinal) && !word.EndsWith("is", StringComparison.Ordinal);
+    }
+
+    /// <summary>名稱的最後一個單字不以 s 結尾（例如 Color、Status 以外的一般單數名詞）。</summary>
+    internal static bool IsSingular(string name)
+    {
+        var word = LastWord(name);
+        return word.Length > 0 && !word.EndsWith('s');
+    }
+
+    private static string LastWord(string name)
+    {
+        var start = name.Length - 1;
+        while (start > 0 && !char.IsUpper(name[start]))
+        {
+            start--;
+        }
+
+        return name[start..];
+    }
+
+    private static bool ContainsAny(string text, params string[] terms) =>
+        terms.Any(term => text.Contains(term, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>單字單獨出現（前後不是英文字母），例如「'Async' 結尾」，而不是 SaveAsync 名稱的一部分。</summary>
+    private static bool StandaloneWord(string text, string word) =>
+        Regex.IsMatch(text, $"(?<![A-Za-z]){word}(?![A-Za-z])");
+
     private static string? Clean(string? text, int maxLength)
     {
         var trimmed = text?.Trim();
@@ -186,8 +351,9 @@ public sealed record ValidatedAdvice(
 /// <param name="Duplicates">與 Roslyn 診斷重複的建議。</param>
 /// <param name="NamingCasing">命名大小寫的問題（已由 Roslyn 命名規則確認識別碼沒有問題）。</param>
 /// <param name="InvalidQuotes">引用的規範原文不在官方片段中。</param>
+/// <param name="CompliantNames">對名稱的說法與宣告矛盾（名稱已經符合規範）。</param>
 public sealed record AdviceRejections(
-    int InvalidLines, int InvalidEvidence, int IrrelevantEvidence, int Duplicates, int NamingCasing = 0, int InvalidQuotes = 0)
+    int InvalidLines, int InvalidEvidence, int IrrelevantEvidence, int Duplicates, int NamingCasing = 0, int InvalidQuotes = 0, int CompliantNames = 0)
 {
-    public int RejectedFindings => InvalidLines + Duplicates + NamingCasing + InvalidQuotes;
+    public int RejectedFindings => InvalidLines + Duplicates + NamingCasing + InvalidQuotes + CompliantNames;
 }

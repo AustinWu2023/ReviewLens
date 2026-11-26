@@ -96,6 +96,135 @@ public sealed class ReviewAdviceValidatorTests
     }
 
     [Fact]
+    public void NameClaims_ContradictingTheDeclaration_AreRejected()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("Permissions", DeclarationKind.Enum, 1, IsFlagsEnum: true),
+            new("PermissionFlags", DeclarationKind.Enum, 2, IsFlagsEnum: true),
+            new("Color", DeclarationKind.Enum, 3),
+            new("SaveAsync", DeclarationKind.Method, 4),
+            new("OrderRejected", DeclarationKind.Type, 5),
+            new("OrderRejectedException", DeclarationKind.Type, 6),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "旗標列舉 'Permissions' 應使用複數名稱。"),
+            Finding(2, [], message: "旗標列舉不應使用 Flags 後綴，應使用複數名稱，例如 Permissions。"),
+            Finding(3, [], message: "一般列舉應使用單數名稱。"),
+            Finding(4, [], message: "非同步方法名稱應以 'Async' 結尾。"),
+            Finding(5, [], message: "例外類別名稱應以 Exception 結尾。"),
+            Finding(6, [], message: "'OrderRejectedException' 不應使用 Ex 後綴。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([2, 5, 6], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(3, result.Rejections.CompliantNames);
+        Assert.Equal(3, result.Rejections.RejectedFindings);
+    }
+
+    [Fact]
+    public void EventTenseAndConventionalParameterClaims_AreRejected()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("Completed", DeclarationKind.Event, 1),
+            new("Completion", DeclarationKind.Event, 2),
+            new("AfterLoaded", DeclarationKind.Event, 3),
+            new("value", DeclarationKind.Parameter, 4),
+            new("min", DeclarationKind.Parameter, 4),
+            new("str", DeclarationKind.Parameter, 5),
+            new("value", DeclarationKind.Parameter, 6),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "事件名稱應為動詞或動詞片語，但 'Completed' 是過去分詞。"),
+            Finding(2, [], message: "事件名稱 'Completion' 是名詞，應使用動詞，例如 Completed。"),
+            Finding(3, [], message: "事件 'AfterLoaded' 不應使用 After 前綴，應使用動詞的過去式。"),
+            Finding(4, [], message: "參數名稱 'value' 過於通用，未能反映其具體含義。"),
+            Finding(5, [], message: "參數名稱 'str' 過於通用，應依意義命名。"),
+            Finding(6, [], message: "'value' 應先檢查是否為 null。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([2, 3, 5, 6], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(2, result.Rejections.CompliantNames);
+    }
+
+    [Fact]
+    public void NamedByTypeClaims_OnParametersNotResemblingTheirType_AreRejected()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("message", DeclarationKind.Parameter, 1, TypeName: "string"),
+            new("buffer", DeclarationKind.Parameter, 2, TypeName: "byte"),
+            new("str", DeclarationKind.Parameter, 3, TypeName: "string"),
+            new("integer", DeclarationKind.Parameter, 3, TypeName: "int"),
+            new("iWeight", DeclarationKind.Parameter, 4, TypeName: "int"),
+            new("path", DeclarationKind.Parameter, 5, TypeName: "string"),
+            new("text", DeclarationKind.Parameter, 5, TypeName: "string"),
+            new("OrderPlacedArgs", DeclarationKind.Type, 6),
+            new("orderId", DeclarationKind.Parameter, 6, TypeName: "string"),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "參數名稱應基於參數的含義而非類型。"),
+            Finding(2, [], message: "參數 'buffer' 應依意義而不是型別命名。"),
+            Finding(3, [], message: "參數名稱 'str' 和 'integer' 以型別命名，應依含義命名，例如 text、count。"),
+            Finding(4, [], message: "參數 'iWeight' 使用匈牙利命名法，名稱應反映意義而非型別。"),
+            Finding(5, [], message: "參數 'text' 應以其含義而非類型命名。"),
+            Finding(6, [], message: "EventArgs 衍生類別應以 EventArgs 結尾，名稱才能表達這個類型的意義。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([3, 4, 6], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(3, result.Rejections.CompliantNames);
+    }
+
+    [Theory]
+    [InlineData("str", "string", true)]
+    [InlineData("integer", "int", true)]
+    [InlineData("int32Value", "int", true)]
+    [InlineData("iWeight", "int", true)]
+    [InlineData("bExpress", "bool", true)]
+    [InlineData("stream", "Stream", true)]
+    [InlineData("message", "string", false)]
+    [InlineData("buffer", "byte", false)]
+    [InlineData("path", "string", false)]
+    [InlineData("customerId", "int", false)]
+    public void ResemblesTypeName_DetectsTypeBasedNames(string name, string typeName, bool expected) =>
+        Assert.Equal(expected, ReviewAdviceValidator.ResemblesTypeName(name, typeName));
+
+    [Theory]
+    [InlineData("Completed", true)]
+    [InlineData("Closing", true)]
+    [InlineData("DroppedDown", false)]
+    [InlineData("SessionExpired", true)]
+    [InlineData("Completion", false)]
+    [InlineData("AfterLoaded", false)]
+    [InlineData("SavingBefore", false)]
+    [InlineData("Red", false)]
+    public void IsTensedEventName_DetectsPresentAndPastTense(string name, bool expected) =>
+        Assert.Equal(expected, ReviewAdviceValidator.IsTensedEventName(name));
+
+    [Theory]
+    [InlineData("Permissions", true)]
+    [InlineData("FileOptions", true)]
+    [InlineData("PermissionFlags", false)]
+    [InlineData("Status", false)]
+    [InlineData("Access", false)]
+    [InlineData("Permission", false)]
+    [InlineData("Data", false)]
+    public void IsPlural_OnlyForRegularPlurals(string name, bool expected) =>
+        Assert.Equal(expected, ReviewAdviceValidator.IsPlural(name));
+
+    [Fact]
     public void Quote_MustAppearInCitedExcerpt()
     {
         var hit = Hit with { Content = "- Use [string interpolation](../tokens.md) to concatenate short strings, as shown in the following code." };
