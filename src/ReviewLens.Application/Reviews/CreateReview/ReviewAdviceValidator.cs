@@ -19,6 +19,7 @@ namespace ReviewLens.Application.Reviews.CreateReview;
 /// <item>AI 對宣告名稱的說法若與名稱本身矛盾（例如名稱已經是複數，卻說 [Flags] 列舉應使用複數；名稱已經以 Async、Attribute、
 /// EventArgs、Exception 結尾，卻說缺少這個後綴；事件名稱已用過去式，卻說不是動詞；說 value 這類慣用參數名稱太通用；說 string message 依型別命名），
 /// 由 Roslyn 的宣告資訊判定為錯誤說法而捨棄。</item>
+/// <item>說名稱使用了縮寫，但提到的縮寫都是廣為接受的（例如 Html、Xml、Id），視為錯誤說法而捨棄（設計指南只禁止不普遍的縮寫）。</item>
 /// <item>附有規範原文（<see cref="AdvisedFinding.Quote"/>）的問題，原文必須出現在引用的官方片段中（容許 Markdown 連結與標點的差異），否則捨棄。</item>
 /// </list>
 /// </summary>
@@ -102,7 +103,7 @@ public static partial class ReviewAdviceValidator
                 continue;
             }
 
-            if (ContradictsDeclaration(item, message, declarations))
+            if (ContradictsDeclaration(item, message, declarations) || OnlyFlagsAcceptedAcronyms(item, message))
             {
                 compliantNames++;
                 continue;
@@ -192,6 +193,7 @@ public static partial class ReviewAdviceValidator
     /// <item>名稱已經以 Async（方法）或 Attribute、EventArgs、Exception、Stream、Collection、Dictionary（型別）結尾，卻說要加上這個後綴；
     /// 或名稱已經有基底型別應有的後綴，卻說沒有以基底型別的名稱結尾。</item>
     /// <item>事件名稱已使用現在式或過去式（例如 Completed、Closing），卻說不是動詞或時態不對。</item>
+    /// <item>布林屬性以肯定說法命名（例如 CanSeek、IsVisible、HasItems），卻說它是動詞、不符合「屬性用名詞或形容詞」。</item>
     /// <item>說參數名稱太通用，但提到的參數都是 .NET 慣用名稱（例如 value、item、key）。</item>
     /// <item>說參數依型別而不是意義命名，但參數名稱不像它的型別（例如 string message、byte[] buffer）。</item>
     /// </list>
@@ -242,6 +244,14 @@ public static partial class ReviewAdviceValidator
             return true;
         }
 
+        // 設計指南：布林屬性用肯定說法（例如 CanSeek），不適用一般屬性「名詞或形容詞」的要求。
+        if (ContainsAny(text, VerbTenseTerms) &&
+            onLines.Any(d => d.Kind == DeclarationKind.Property && d.TypeName is ("bool" or "Boolean") &&
+                IsAffirmativePhrase(d.Name) && StandaloneWord(text, d.Name)))
+        {
+            return true;
+        }
+
         var parameters = onLines.Where(d => d.Kind == DeclarationKind.Parameter && StandaloneWord(text, d.Name)).ToList();
         if (ContainsAny(text, GenericNameTerms) && parameters.Count > 0 &&
             parameters.All(d => ConventionalParameterNames.Contains(d.Name)))
@@ -254,6 +264,49 @@ public static partial class ReviewAdviceValidator
         return ContainsAny(text, ParameterTerms) && ContainsAny(text, MeaningTerms) && ContainsAny(text, TypeTerms) && typed.Count > 0 &&
             typed.All(d => d.TypeName is { } typeName && !ResemblesTypeName(d.Name, typeName));
     }
+
+    private static readonly string[] AbbreviationTerms = ["縮寫", "簡寫", "縮略", "abbreviat", "acronym"];
+
+    /// <summary>
+    /// 廣為接受、設計指南允許在識別碼中使用的縮寫（General Naming Conventions：不使用不普遍的縮寫；Capitalization Conventions 的 Html、Xml、Id、Ok 等）。
+    /// 只收錄 .NET API 本身就在使用的縮寫。
+    /// </summary>
+    private static readonly HashSet<string> AcceptedAcronyms = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Html", "Xml", "Json", "Http", "Https", "Url", "Uri", "Id", "Ok", "Io", "Ui", "Sql", "Sms", "Api", "Csv", "Pdf",
+        "Tcp", "Udp", "Ip", "Dns", "Smtp", "Ftp", "Guid", "Utf8", "Ascii", "Xaml", "Css",
+    };
+
+    /// <summary>
+    /// 說名稱使用了縮寫，但說法中提到的單一單字（例如 'Html'、'Sms'）都是 <see cref="AcceptedAcronyms"/>：視為錯誤說法。
+    /// 說法中另外提到其他單一單字（例如 'Cust'、'Addr'）時不處理；複合名稱（例如 HtmlEncoder、新名稱的建議）不影響判斷。
+    /// 被指為縮寫的單字以說法為準：建議裡的單一單字通常是替代名稱（例如 'Markup'），只有說法沒有點名單字時才看建議。
+    /// </summary>
+    internal static bool OnlyFlagsAcceptedAcronyms(AdvisedFinding item, string message)
+    {
+        if (!ContainsAny($"{message} {item.Suggestion}", AbbreviationTerms))
+        {
+            return false;
+        }
+
+        var singleWords = SingleWords(message);
+        if (singleWords.Count == 0)
+        {
+            singleWords = SingleWords(item.Suggestion);
+        }
+
+        return singleWords.Count > 0 && singleWords.All(AcceptedAcronyms.Contains);
+    }
+
+    private static List<string> SingleWords(string? text) =>
+        text is null ? [] : AsciiToken().Matches(text).Select(m => m.Value).Where(t => !IsCompound(t)).ToList();
+
+    /// <summary>由兩個以上單字組成的名稱（HtmlEncoder、GetCustAddr）；全大寫（HTML）視為一個單字。</summary>
+    private static bool IsCompound(string token) =>
+        token.Skip(1).Any(char.IsUpper) && token.Any(char.IsLower);
+
+    [GeneratedRegex("[A-Za-z][A-Za-z0-9]*")]
+    private static partial Regex AsciiToken();
 
     /// <summary>
     /// 衍生型別名稱應有的後綴（設計指南 Names of Common Types 與「以基底類別名稱結尾」）：
@@ -278,6 +331,12 @@ public static partial class ReviewAdviceValidator
             _ => LastWord(baseType),
         };
     }
+
+    private static readonly string[] AffirmativePrefixes = ["Is", "Can", "Has", "Should", "Supports", "Allows"];
+
+    /// <summary>布林屬性的肯定說法：以 Is、Can、Has 等開頭，後面接另一個單字（IsVisible、CanSeek；Island、Hash 不算）。</summary>
+    internal static bool IsAffirmativePhrase(string name) =>
+        AffirmativePrefixes.Any(p => name.Length > p.Length && name.StartsWith(p, StringComparison.Ordinal) && char.IsUpper(name[p.Length]));
 
     /// <summary>只處理明確在說參數的說法，避免同一行的型別名稱問題（例如主要建構函式的類別）被誤擋。</summary>
     private static readonly string[] ParameterTerms = ["參數", "parameter"];

@@ -25,6 +25,7 @@ public enum DeclarationKind
     Method,
     Event,
     Parameter,
+    Property,
 }
 
 /// <summary>檔案中的宣告。</summary>
@@ -33,7 +34,7 @@ public enum DeclarationKind
 /// <param name="Line">名稱所在的行（從 1 開始）。</param>
 /// <param name="IsFlagsEnum">列舉是否標註 <c>[Flags]</c>。</param>
 /// <param name="TypeName">
-/// 參數：型別名稱（去掉陣列、可為 null 與泛型參數，例如 byte[] → byte）。
+/// 參數與屬性：型別名稱（去掉陣列、可為 null 與泛型參數，例如 byte[] → byte、bool? → bool）。
 /// 型別：基底類別或介面的名稱，每個基底各一筆（例如 class A : MemoryStream, IDisposable 有兩筆）；沒有基底時為 null。
 /// 其他種類為 null。
 /// </param>
