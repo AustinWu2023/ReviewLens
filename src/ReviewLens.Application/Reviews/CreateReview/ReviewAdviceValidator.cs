@@ -19,6 +19,7 @@ namespace ReviewLens.Application.Reviews.CreateReview;
 /// <item>AI 對宣告名稱的說法若與名稱本身矛盾（例如名稱已經是複數，卻說 [Flags] 列舉應使用複數；名稱已經以 Async、Attribute、
 /// EventArgs、Exception 結尾，卻說缺少這個後綴；事件名稱已用過去式，卻說不是動詞；說 value 這類慣用參數名稱太通用；說 string message 依型別命名），
 /// 由 Roslyn 的宣告資訊判定為錯誤說法而捨棄。</item>
+/// <item>說法把名稱的種類講錯（例如說「類別名稱」，但點名的 CountWords 其實是方法），由 Roslyn 的宣告資訊判定為錯誤說法而捨棄。</item>
 /// <item>說名稱使用了縮寫，但提到的縮寫都是廣為接受的（例如 Html、Xml、Id），視為錯誤說法而捨棄（設計指南只禁止不普遍的縮寫）。</item>
 /// <item>附有規範原文（<see cref="AdvisedFinding.Quote"/>）的問題，原文必須出現在引用的官方片段中（容許 Markdown 連結與標點的差異），否則捨棄。</item>
 /// </list>
@@ -103,7 +104,7 @@ public static partial class ReviewAdviceValidator
                 continue;
             }
 
-            if (ContradictsDeclaration(item, message, declarations) || OnlyFlagsAcceptedAcronyms(item, message))
+            if (ContradictsDeclaration(item, message, declarations) || MisstatesDeclarationKind(message, item, declarations) || OnlyFlagsAcceptedAcronyms(item, message))
             {
                 compliantNames++;
                 continue;
@@ -194,6 +195,7 @@ public static partial class ReviewAdviceValidator
     /// 或名稱已經有基底型別應有的後綴，卻說沒有以基底型別的名稱結尾。</item>
     /// <item>事件名稱已使用現在式或過去式（例如 Completed、Closing），卻說不是動詞或時態不對。</item>
     /// <item>布林屬性以肯定說法命名（例如 CanSeek、IsVisible、HasItems），卻說它是動詞、不符合「屬性用名詞或形容詞」。</item>
+    /// <item>說介面名稱應該用形容詞片語（例如 IConverter 是名詞）：設計指南同樣允許名詞與名詞片語，只說名稱不是形容詞不構成違規。說名稱是動詞的不處理。</item>
     /// <item>說參數名稱太通用，但提到的參數都是 .NET 慣用名稱（例如 value、item、key）。</item>
     /// <item>說參數依型別而不是意義命名，但參數名稱不像它的型別（例如 string message、byte[] buffer）。</item>
     /// </list>
@@ -252,6 +254,13 @@ public static partial class ReviewAdviceValidator
             return true;
         }
 
+        // 設計指南：介面用形容詞片語，「或偶爾用名詞或名詞片語」；名詞形式的介面名稱（例如 IConverter）沒有違反規範。
+        if (ContainsAny(text, AdjectiveTerms) && !ContainsAny(text, VerbTerms) &&
+            onLines.Any(d => d.Kind == DeclarationKind.Interface && StandaloneWord(text, d.Name)))
+        {
+            return true;
+        }
+
         var parameters = onLines.Where(d => d.Kind == DeclarationKind.Parameter && StandaloneWord(text, d.Name)).ToList();
         if (ContainsAny(text, GenericNameTerms) && parameters.Count > 0 &&
             parameters.All(d => ConventionalParameterNames.Contains(d.Name)))
@@ -264,6 +273,45 @@ public static partial class ReviewAdviceValidator
         return ContainsAny(text, ParameterTerms) && ContainsAny(text, MeaningTerms) && ContainsAny(text, TypeTerms) && typed.Count > 0 &&
             typed.All(d => d.TypeName is { } typeName && !ResemblesTypeName(d.Name, typeName));
     }
+
+    /// <summary>說法開頭的「X名稱」對應的宣告種類；型別參數（型別參數名稱）與列舉值不在宣告資訊中，不列入。</summary>
+    private static readonly (string Term, DeclarationKind[] Kinds)[] KindTerms =
+    [
+        ("類別", [DeclarationKind.Type, DeclarationKind.Interface]), ("結構", [DeclarationKind.Type]),
+        ("介面", [DeclarationKind.Interface]), ("列舉", [DeclarationKind.Enum]),
+        ("方法", [DeclarationKind.Method]), ("屬性", [DeclarationKind.Property]),
+        ("事件", [DeclarationKind.Event]), ("參數", [DeclarationKind.Parameter]),
+    ];
+
+    /// <summary>
+    /// 說法把名稱的種類講錯：例如說「類別名稱應使用名詞」，但點名的 CountWords 在這幾行其實是方法。
+    /// 種類取說法中第一個「X名稱」（類別、介面、方法、屬性等）；型別參數名稱、列舉值名稱不處理。
+    /// 說法點名識別碼時，點名的宣告都不是該種類才捨棄；沒有點名時，這幾行沒有該種類的宣告才捨棄。
+    /// </summary>
+    internal static bool MisstatesDeclarationKind(string message, AdvisedFinding item, IReadOnlyList<CodeDeclaration> declarations)
+    {
+        var claim = KindClaim().Match(message);
+        if (!claim.Success)
+        {
+            return false;
+        }
+
+        var kinds = KindTerms.First(k => k.Term == claim.Groups[1].Value).Kinds;
+        var onLines = declarations.Where(d => d.Line >= item.StartLine && d.Line <= item.EndLine).ToList();
+        if (onLines.Count == 0)
+        {
+            return false;
+        }
+
+        var named = onLines.Where(d => StandaloneWord(message, d.Name)).ToList();
+        return named.Count > 0
+            ? !named.Any(d => kinds.Contains(d.Kind))
+            : !onLines.Any(d => kinds.Contains(d.Kind));
+    }
+
+    /// <summary>第一個「X名稱」；前面是「型別／類型」（型別參數名稱）或後面接「值」（列舉值名稱）的不算。</summary>
+    [GeneratedRegex("(?<!型別|類型)(類別|結構|介面|列舉|方法|屬性|事件|參數)(?!值|成員)(?:的)?名稱")]
+    private static partial Regex KindClaim();
 
     private static readonly string[] AbbreviationTerms = ["縮寫", "簡寫", "縮略", "abbreviat", "acronym"];
 
@@ -370,6 +418,10 @@ public static partial class ReviewAdviceValidator
             (prefix is not null && type.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)));
     }
 
+    private static readonly string[] AdjectiveTerms = ["形容詞", "adjective"];
+
+    private static readonly string[] VerbTerms = ["動詞", "verb"];
+
     private static readonly string[] VerbTenseTerms = ["動詞", "時態", "過去", "分詞", "verb", "tense", "participle"];
 
     private static readonly string[] GenericNameTerms = ["通用", "泛用", "籠統", "具體", "描述", "含義", "意義", "generic", "descriptive", "meaningful", "vague"];
@@ -377,7 +429,7 @@ public static partial class ReviewAdviceValidator
     /// <summary>.NET 慣用、本身就有明確意義的參數名稱（例如 Math.Clamp(value, min, max)、運算子的 left／right、事件處理常式的 sender／e）。</summary>
     private static readonly HashSet<string> ConventionalParameterNames = new(StringComparer.Ordinal)
     {
-        "value", "item", "key", "index", "count", "left", "right", "sender", "e",
+        "value", "item", "key", "index", "count", "left", "right", "sender", "e", "input",
     };
 
     /// <summary>

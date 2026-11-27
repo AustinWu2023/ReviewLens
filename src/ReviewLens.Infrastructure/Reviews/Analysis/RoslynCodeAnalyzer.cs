@@ -139,7 +139,7 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
             FindDeclarations(tree.GetRoot(cancellationToken)));
     }
 
-    /// <summary>型別、列舉、方法、事件、屬性與參數的宣告（名稱與所在行），供驗證 AI 對名稱的說法。</summary>
+    /// <summary>型別、介面、列舉、方法、事件、屬性與參數的宣告（名稱與所在行），供驗證 AI 對名稱的說法。</summary>
     internal static IReadOnlyList<CodeDeclaration> FindDeclarations(SyntaxNode root) =>
         root.DescendantNodes()
             .SelectMany(node => node switch
@@ -147,9 +147,7 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
                 EnumDeclarationSyntax e => [new CodeDeclaration(
                     e.Identifier.ValueText, DeclarationKind.Enum, LineOf(e.Identifier),
                     e.AttributeLists.SelectMany(l => l.Attributes).Any(a => AttributeName(a.Name) == "Flags"))],
-                BaseTypeDeclarationSyntax t => t.BaseList is { Types.Count: > 0 } baseList
-                    ? baseList.Types.Select(b => new CodeDeclaration(t.Identifier.ValueText, DeclarationKind.Type, LineOf(t.Identifier), TypeName: TypeNameOf(b.Type))).ToArray()
-                    : [new CodeDeclaration(t.Identifier.ValueText, DeclarationKind.Type, LineOf(t.Identifier))],
+                BaseTypeDeclarationSyntax t => TypeDeclarations(t, t is InterfaceDeclarationSyntax ? DeclarationKind.Interface : DeclarationKind.Type),
                 DelegateDeclarationSyntax d => [new CodeDeclaration(d.Identifier.ValueText, DeclarationKind.Type, LineOf(d.Identifier))],
                 MethodDeclarationSyntax m => [new CodeDeclaration(m.Identifier.ValueText, DeclarationKind.Method, LineOf(m.Identifier))],
                 LocalFunctionStatementSyntax f => [new CodeDeclaration(f.Identifier.ValueText, DeclarationKind.Method, LineOf(f.Identifier))],
@@ -163,6 +161,12 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
                 _ => Array.Empty<CodeDeclaration>(),
             })
             .ToList();
+
+    /// <summary>型別或介面的宣告：每個基底各一筆，沒有基底時一筆（TypeName 為 null）。</summary>
+    private static CodeDeclaration[] TypeDeclarations(BaseTypeDeclarationSyntax t, DeclarationKind kind) =>
+        t.BaseList is { Types.Count: > 0 } baseList
+            ? baseList.Types.Select(b => new CodeDeclaration(t.Identifier.ValueText, kind, LineOf(t.Identifier), TypeName: TypeNameOf(b.Type))).ToArray()
+            : [new CodeDeclaration(t.Identifier.ValueText, kind, LineOf(t.Identifier))];
 
     /// <summary>型別的簡單名稱：去掉陣列、可為 null、命名空間與泛型參數（byte[] → byte、List&lt;int&gt; → List）。</summary>
     private static string? TypeNameOf(TypeSyntax? type) => type switch

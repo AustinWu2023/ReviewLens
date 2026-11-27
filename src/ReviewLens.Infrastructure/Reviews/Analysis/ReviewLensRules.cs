@@ -53,6 +53,12 @@ public static class ReviewLensRules
         "Naming",
         DiagnosticSeverity.Info);
 
+    /// <summary>設計指南 Names of Properties：不要有與 Get 方法同名的屬性（例如屬性 Count 與方法 GetCount），通常代表屬性其實應該是方法。</summary>
+    public static readonly DiagnosticDescriptor PropertyMatchesGetMethod = Rule(
+        "RL1007", "Don't have properties that match the name of Get methods",
+        "Property '{0}' matches the name of the method '{1}'; keep only one of them",
+        "Naming");
+
     // RL2001～RL2011：C# 程式碼慣例（coding-conventions.md）。這份文件是 dotnet/docs 團隊的慣例，
     // 各團隊可以採用不同慣例，因此風格類規則列為 Info；可能造成執行階段錯誤或效能問題的列為 Warning。
 
@@ -130,6 +136,7 @@ public static class ReviewLensRules
         ["RL1004"] = [Docs + "naming-parameters.md", Docs + "capitalization-conventions.md"],
         ["RL1005"] = [Docs + "names-of-type-members.md", Docs + "capitalization-conventions.md"],
         ["RL1006"] = ["docs/csharp/fundamentals/coding-style/identifier-names.md"],
+        ["RL1007"] = [Docs + "names-of-type-members.md"],
         ["RL2001"] = [CodingConventions],
         ["RL2002"] = [CodingConventions],
         ["RL2003"] = [CodingConventions],
@@ -202,7 +209,7 @@ public sealed class AsyncVoidAnalyzer : DiagnosticAnalyzer
     }
 }
 
-/// <summary>RL1001～RL1006：.NET 命名設計指南與 C# 識別碼命名慣例的大小寫與前綴規則。</summary>
+/// <summary>RL1001～RL1007：.NET 命名設計指南與 C# 識別碼命名慣例的大小寫與前綴規則，以及與 Get 方法同名的屬性。</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class NamingAnalyzer : DiagnosticAnalyzer
 {
@@ -210,6 +217,7 @@ public sealed class NamingAnalyzer : DiagnosticAnalyzer
         [
             ReviewLensRules.InterfacePrefix, ReviewLensRules.TypePascalCase, ReviewLensRules.MemberPascalCase,
             ReviewLensRules.ParameterCamelCase, ReviewLensRules.PublicFieldPascalCase, ReviewLensRules.PrivateFieldConvention,
+            ReviewLensRules.PropertyMatchesGetMethod,
         ];
 
     public override void Initialize(AnalysisContext context)
@@ -219,6 +227,35 @@ public sealed class NamingAnalyzer : DiagnosticAnalyzer
         context.RegisterSymbolAction(AnalyzeType, SymbolKind.NamedType);
         context.RegisterSymbolAction(AnalyzeMember, SymbolKind.Method, SymbolKind.Property, SymbolKind.Event);
         context.RegisterSymbolAction(AnalyzeField, SymbolKind.Field);
+        context.RegisterSymbolAction(AnalyzeGetMethodPairs, SymbolKind.NamedType);
+    }
+
+    /// <summary>
+    /// RL1007：同一個型別中，屬性 X 與一般方法 GetX 同時存在（不論 GetX 有沒有參數，設計指南的例子 GetTextWriter(int value) 就有參數）。
+    /// 只比對自己宣告的成員；略過索引子、覆寫與明確介面實作（名稱不是自己取的）。
+    /// </summary>
+    private static void AnalyzeGetMethodPairs(SymbolAnalysisContext context)
+    {
+        var type = (INamedTypeSymbol)context.Symbol;
+        var members = type.GetMembers();
+        var getMethods = members
+            .OfType<IMethodSymbol>()
+            .Where(m => m is { MethodKind: MethodKind.Ordinary, IsImplicitlyDeclared: false, IsOverride: false } && !IsExplicitImplementation(m))
+            .Select(m => m.Name)
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var property in members.OfType<IPropertySymbol>())
+        {
+            if (property is { IsIndexer: false, IsImplicitlyDeclared: false, IsOverride: false } && !IsExplicitImplementation(property) &&
+                getMethods.Contains("Get" + property.Name) && SourceLocation(property) is { } location)
+            {
+                var method = "Get" + property.Name;
+                context.ReportDiagnostic(Diagnostic.Create(
+                    ReviewLensRules.PropertyMatchesGetMethod, location,
+                    ReviewLensRules.Suggest($"屬性 '{property.Name}' 與方法 '{method}' 只保留一個：取值簡單、沒有副作用時保留屬性；需要參數或耗時的計算時保留方法。"),
+                    property.Name, method));
+            }
+        }
     }
 
     private static void AnalyzeField(SymbolAnalysisContext context)
