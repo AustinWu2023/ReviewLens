@@ -99,6 +99,36 @@ public sealed class RoslynGuidelineQueryBuilderTests
         Assert.DoesNotContain(Q.InterfaceSuffixQuery("Collection"), dictionary);
     }
 
+    [Theory]
+    [InlineData("""command.CommandText = "SELECT * FROM Users WHERE Name = '" + name + "'";""", true)]
+    [InlineData("""command.CommandText = $"delete from Orders where Id = {id}";""", true)]
+    [InlineData("""var sql = "UPDATE Users SET Name = '" + name + "' WHERE Id = " + id;""", true)]
+    [InlineData("""db.Users.FromSqlRaw($"Users_ByName {name}");""", true)]
+    [InlineData("""db.Users.FromSqlRaw("Users_ByName " + name);""", true)]
+    [InlineData("""db.Users.FromSql($"SELECT * FROM Users WHERE Name = {name}");""", false)]
+    [InlineData("""command.CommandText = "SELECT * FROM Users WHERE Name = @name";""", false)]
+    [InlineData("""command.CommandText = "SELECT * FROM Users " + "WHERE Name = @name";""", false)]
+    [InlineData("""var message = "Selected " + count + " items";""", false)]
+    [InlineData("""var message = $"Update available: {version}";""", false)]
+    [InlineData("""var message = "Select a file from " + folder;""", false)]
+    [InlineData("""var sql = "SELECT " + columns + " FROM Users";""", true)]
+    [InlineData("""command.CommandText = "EXEC dbo.FindUser '" + name + "'";""", true)]
+    public void DynamicSql_MapsToParameterizedCommandsQuery_FirstInPriority(string statement, bool expected)
+    {
+        var queries = Builder.BuildQueries($$"""
+            public sealed class Repository
+            {
+                public void Run()
+                {
+                    {{statement}}
+                }
+            }
+            """);
+
+        Assert.Equal(expected, queries.FirstOrDefault() == Q.ParameterizedCommands);
+        Assert.Equal(expected, queries.Contains(Q.ParameterizedCommands));
+    }
+
     [Fact]
     public void StatementsWithoutDeclarations_ProduceNoQueries() =>
         Assert.Empty(Builder.BuildQueries("Console.WriteLine(1 + 2);"));

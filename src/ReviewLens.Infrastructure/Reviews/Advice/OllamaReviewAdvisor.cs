@@ -62,7 +62,10 @@ public sealed partial class OllamaReviewAdvisor(IChatClient chatClient, OllamaOp
         Steps:
         1. Find every code element (type, member, parameter, variable, statement) that the rule in THIS excerpt applies to.
            "Declared names" lists the declarations in the file: go through each one and check every name the rule applies to,
-           not only the first. Ignore elements the excerpt does not talk about. If nothing applies, return {"checks": []}.
+           not only the first. When the rule is about how code is written rather than about names (for example how a SQL
+           command or a file path is built), check the statements and expressions it describes, even when they use a
+           different API than the excerpt's examples. Ignore elements the excerpt does not talk about. If nothing applies,
+           return {"checks": []}.
         2. For each element, write "identifier" (the exact name or code as written).
            When the identifier is a name, fill "words": split it into its words at each capital letter (drop the "I" prefix
            of an interface and the "T" prefix of a type parameter) and tag each word with its part of speech as used in the

@@ -15,6 +15,7 @@ namespace ReviewLens.Infrastructure.Reviews.Analysis;
 public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
 {
     // 每個查詢對應一條規範（知識庫以規範條目切塊）。依優先順序排列：越具體的訊號越前面，一般性的命名規範放在最後。
+    public const string ParameterizedCommands = "Use parameterized commands to guard against SQL injection attacks";
     public const string SpecificExceptions = "Use specific exception types to provide meaningful error messages";
     public const string CatchOnlyHandled = "Only catch exceptions that can be properly handled; avoid catching general exceptions";
     public const string BlockingTasks = "Write code that awaits tasks in a nonblocking manner: use await instead of Task.Wait or Task.Result";
@@ -94,6 +95,7 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
         var identifiers = parameters.Select(p => p.Identifier.ValueText)
             .Concat(nodes.OfType<VariableDeclaratorSyntax>().Select(v => v.Identifier.ValueText));
 
+        AddIf(SqlStrings.ContainsDynamicSql(root), ParameterizedCommands);
         AddIf(nodes.Any(n => n is ThrowStatementSyntax or ThrowExpressionSyntax), SpecificExceptions);
         AddIf(nodes.Any(n => n is CatchClauseSyntax), CatchOnlyHandled);
         AddIf(nodes.OfType<MemberAccessExpressionSyntax>().Any(m => m.Name.Identifier.ValueText is "Result" or "Wait" or "GetResult"), BlockingTasks);
@@ -179,7 +181,7 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
 
     private static readonly string[] Priority =
     [
-        SpecificExceptions, CatchOnlyHandled, BlockingTasks, AsyncSuffix, DerivedClassNames, NewVersionNames, LanguageSpecificNames,
+        ParameterizedCommands, SpecificExceptions, CatchOnlyHandled, BlockingTasks, AsyncSuffix, DerivedClassNames, NewVersionNames, LanguageSpecificNames,
         HungarianNotation, BooleanProperties, CollectionProperties, PropertiesMatchingGetMethods, EventBeforeAfter, EventNames,
         FlagsEnumNames, EnumNames, EnumFlagsSuffix, EnumSuffix, EnumValuePrefix, GenericTypeParameters, ClassPrefix, TypeNames, InterfaceNames,
         MethodNames, PropertyNames, ParameterNames, VariableNames, Abbreviations, Readability, AsyncGuidelines,

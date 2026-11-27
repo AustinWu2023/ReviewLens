@@ -358,13 +358,15 @@ public sealed class LanguageGuidelinesAnalyzer : DiagnosticAnalyzer
     /// <summary>
     /// RL2007：以 <c>+</c> 串接字串常值與其他值時，改用字串插值。只回報最外層的串接；
     /// 全部是常數的串接（例如把長字串拆成多行）不回報。
+    /// 組合 SQL 指令的串接也不回報：改成插值一樣有 SQL Injection 的風險，應改用參數化命令（由 CA2100／CA3001 回報）。
     /// </summary>
     private static void AnalyzeStringConcatenation(SyntaxNodeAnalysisContext context)
     {
         var binary = (BinaryExpressionSyntax)context.Node;
         if ((binary.Parent is BinaryExpressionSyntax { RawKind: (int)SyntaxKind.AddExpression } parent && IsString(context, parent)) ||
             !IsString(context, binary) ||
-            context.SemanticModel.GetConstantValue(binary, context.CancellationToken).HasValue)
+            context.SemanticModel.GetConstantValue(binary, context.CancellationToken).HasValue ||
+            SqlStrings.IsDynamicSql(binary))
         {
             return;
         }
