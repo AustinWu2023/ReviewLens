@@ -376,6 +376,9 @@ public static partial class ReviewAdviceValidator
             "IDictionary" => "Dictionary",
             "IEnumerable" or "ICollection" or "IList" => "Collection",
             _ when baseType.Length > 1 && baseType[0] == 'I' && char.IsUpper(baseType[1]) => null,
+
+            // XxxBase 是抽象基底類別的慣例，衍生類別以 Xxx 結尾（ControllerBase → Controller）。
+            _ when baseType.Length > "Base".Length && baseType.EndsWith("Base", StringComparison.Ordinal) => LastWord(baseType[..^"Base".Length]),
             _ => LastWord(baseType),
         };
     }

@@ -129,6 +129,77 @@ public sealed class RoslynGuidelineQueryBuilderTests
         Assert.Equal(expected, queries.Contains(Q.ParameterizedCommands));
     }
 
+    [Theory]
+    [InlineData("""
+        public sealed class BlogReport(BloggingContext db)
+        {
+            public void Print()
+            {
+                foreach (var blog in db.Blogs.ToList())
+                {
+                    foreach (var post in blog.Posts) { Console.WriteLine(post.Title); }
+                }
+            }
+        }
+        public sealed class BloggingContext : DbContext { public DbSet<Blog> Blogs => Set<Blog>(); }
+        """, true)]
+    [InlineData("""
+        public sealed class OrderTotals(ShopDbContext db)
+        {
+            public async Task<int> CountAsync(IEnumerable<int> customerIds)
+            {
+                var total = 0;
+                foreach (var id in customerIds) { total += await db.Orders.Where(o => o.CustomerId == id).CountAsync(); }
+                return total;
+            }
+        }
+        """, true)]
+    [InlineData("""
+        public sealed class BlogReport(BloggingContext db)
+        {
+            public void Print()
+            {
+                foreach (var blog in db.Blogs.Include(b => b.Posts).ToList()) { Console.WriteLine(blog.Posts.Count); }
+            }
+        }
+        """, false)]
+    [InlineData("""
+        public sealed class Printer
+        {
+            public void Print(List<Blog> blogs)
+            {
+                foreach (var blog in blogs) { foreach (var post in blog.Posts) { Console.WriteLine(post.Title); } }
+            }
+        }
+        """, false)]
+    [InlineData("""
+        using Microsoft.EntityFrameworkCore;
+
+        public sealed class BlogReport(BloggingContext db)
+        {
+            public void Print()
+            {
+                foreach (var blog in db.Blogs.ToList()) { foreach (var post in blog.Posts) { Console.WriteLine(post.Title); } }
+            }
+        }
+        """, true)]
+    public void PerItemDataLoading_WithEfCore_MapsToEagerAndLazyLoadingQueries(string code, bool expected)
+    {
+        var queries = Builder.BuildQueries(code);
+
+        Assert.Equal(expected, queries.Contains(Q.EagerLoading));
+        Assert.Equal(expected, queries.Contains(Q.LazyLoading));
+    }
+
+    [Theory]
+    [InlineData("[ApiController] public sealed class AdminController : ControllerBase { [HttpDelete] public IActionResult Delete(int id) => NoContent(); }", true)]
+    [InlineData("public sealed class AccountController : Controller { public IActionResult Index() => View(); }", true)]
+    [InlineData("[Authorize] public sealed class AccountController : Controller { [AllowAnonymous] public IActionResult Login() => View(); }", true)]
+    [InlineData("[Authorize(Roles = \"Admin\")] public sealed class AdminController : ControllerBase { public IActionResult Delete(int id) => NoContent(); }", false)]
+    [InlineData("public sealed class AccountService { public bool Login(string user) => true; }", false)]
+    public void ControllersWithoutAuthorizeOrWithAllowAnonymous_MapToAuthorizeQuery(string code, bool expected) =>
+        Assert.Equal(expected, Builder.BuildQueries(code).Contains(Q.AuthorizeAttribute));
+
     [Fact]
     public void StatementsWithoutDeclarations_ProduceNoQueries() =>
         Assert.Empty(Builder.BuildQueries("Console.WriteLine(1 + 2);"));

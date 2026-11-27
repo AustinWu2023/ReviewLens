@@ -161,6 +161,8 @@ public sealed class ReviewAdviceValidatorTests
     [InlineData("IDictionary", "Dictionary")]
     [InlineData("IList", "Collection")]
     [InlineData("TextReader", "Reader")]
+    [InlineData("ControllerBase", "Controller")]
+    [InlineData("Base", "Base")]
     [InlineData("IDisposable", null)]
     public void ExpectedSuffix_FollowsCommonTypeGuidelines(string baseType, string? expected) =>
         Assert.Equal(expected, ReviewAdviceValidator.ExpectedSuffix(baseType));

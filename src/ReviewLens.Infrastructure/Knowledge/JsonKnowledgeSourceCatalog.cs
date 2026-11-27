@@ -10,13 +10,13 @@ public sealed class JsonKnowledgeSourceCatalog : IKnowledgeSourceCatalog
 
     private readonly Dictionary<string, KnowledgeSource> _sources;
 
-    private JsonKnowledgeSourceCatalog(string revision, IEnumerable<KnowledgeSource> sources)
+    private JsonKnowledgeSourceCatalog(IReadOnlyList<KnowledgeRepository> repositories, IEnumerable<KnowledgeSource> sources)
     {
-        Revision = revision;
+        Repositories = repositories;
         _sources = sources.ToDictionary(s => s.Path, StringComparer.Ordinal);
     }
 
-    public string Revision { get; }
+    public IReadOnlyList<KnowledgeRepository> Repositories { get; }
 
     public IReadOnlyCollection<KnowledgeSource> Sources => _sources.Values;
 
@@ -31,9 +31,16 @@ public sealed class JsonKnowledgeSourceCatalog : IKnowledgeSourceCatalog
         var file = JsonSerializer.Deserialize<SourcesFile>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web))
             ?? throw new InvalidOperationException($"文件白名單格式錯誤：{path}");
 
+        var repositories = file.Repositories.Select(r => new KnowledgeRepository(r.Name, r.Url, r.Revision, r.License, r.Directory)).ToList();
+        var unknown = file.Documents.Select(d => d.Repository).Except(repositories.Select(r => r.Name), StringComparer.Ordinal).ToList();
+        if (unknown.Count > 0)
+        {
+            throw new InvalidOperationException($"文件白名單引用了未定義的 Repository：{string.Join("、", unknown)}");
+        }
+
         return new JsonKnowledgeSourceCatalog(
-            file.Revision,
-            file.Documents.Select(d => new KnowledgeSource(d.Path, d.LearnUrl, d.Category, d.RuleId)));
+            repositories,
+            file.Documents.Select(d => new KnowledgeSource(d.Path, d.LearnUrl, d.Category, d.RuleId, d.Repository)));
     }
 
     public KnowledgeSource? Find(string sourcePath) => _sources.GetValueOrDefault(sourcePath);
@@ -41,7 +48,9 @@ public sealed class JsonKnowledgeSourceCatalog : IKnowledgeSourceCatalog
     public IReadOnlyList<KnowledgeSource> FindByRuleId(string ruleId) =>
         _sources.Values.Where(s => string.Equals(s.RuleId, ruleId, StringComparison.OrdinalIgnoreCase)).ToList();
 
-    private sealed record SourcesFile(string Repository, string Revision, IReadOnlyList<SourceEntry> Documents);
+    private sealed record SourcesFile(IReadOnlyList<RepositoryEntry> Repositories, IReadOnlyList<SourceEntry> Documents);
 
-    private sealed record SourceEntry(string Path, string LearnUrl, string Category, string? RuleId);
+    private sealed record RepositoryEntry(string Name, string Url, string Revision, string License, string Directory);
+
+    private sealed record SourceEntry(string Repository, string Path, string LearnUrl, string Category, string? RuleId);
 }

@@ -1,173 +1,256 @@
 {
-  "repository": "https://github.com/dotnet/docs.git",
-  "revision": "8d8e9f14169b9095e87ef443889c4b66b158e94e",
-  "license": "CC-BY-4.0（文件）；程式碼範例為 MIT",
+  "repositories": [
+    {
+      "name": "dotnet/docs",
+      "url": "https://github.com/dotnet/docs.git",
+      "revision": "8d8e9f14169b9095e87ef443889c4b66b158e94e",
+      "license": "CC-BY-4.0（文件）；程式碼範例為 MIT",
+      "directory": "dotnet-docs"
+    },
+    {
+      "name": "dotnet/EntityFramework.Docs",
+      "url": "https://github.com/dotnet/EntityFramework.Docs.git",
+      "revision": "2e943ce2b1e5ac26e24adde04827d22f2fe7885d",
+      "license": "CC-BY-4.0（文件）；程式碼範例為 MIT",
+      "directory": "entityframework-docs"
+    },
+    {
+      "name": "dotnet/AspNetCore.Docs",
+      "url": "https://github.com/dotnet/AspNetCore.Docs.git",
+      "revision": "0625923a82ca26d323ebe117f1503901b300a4f2",
+      "license": "CC-BY-4.0（文件）；程式碼範例為 MIT",
+      "directory": "aspnetcore-docs"
+    }
+  ],
   "documents": [
     {
+      "repository": "dotnet/docs",
       "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions",
       "category": "Style",
       "ruleId": null
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/csharp/fundamentals/coding-style/identifier-names.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/identifier-names",
       "category": "Naming",
       "ruleId": null
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/standard/design-guidelines/naming-guidelines.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/naming-guidelines",
       "category": "Naming",
       "ruleId": null
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/standard/design-guidelines/capitalization-conventions.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/capitalization-conventions",
       "category": "Naming",
       "ruleId": null
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/standard/design-guidelines/general-naming-conventions.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/general-naming-conventions",
       "category": "Naming",
       "ruleId": null
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/standard/design-guidelines/names-of-assemblies-and-dlls.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/names-of-assemblies-and-dlls",
       "category": "Naming",
       "ruleId": null
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/standard/design-guidelines/names-of-namespaces.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/names-of-namespaces",
       "category": "Naming",
       "ruleId": null
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/names-of-classes-structs-and-interfaces",
       "category": "Naming",
       "ruleId": null
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/standard/design-guidelines/names-of-type-members.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/names-of-type-members",
       "category": "Naming",
       "ruleId": null
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/standard/design-guidelines/naming-parameters.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/naming-parameters",
       "category": "Naming",
       "ruleId": null
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/standard/design-guidelines/naming-resources.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/naming-resources",
       "category": "Naming",
       "ruleId": null
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/fundamentals/code-analysis/overview.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/overview",
       "category": "CodeAnalysis",
       "ruleId": null
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/fundamentals/code-analysis/style-rules/index.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/",
       "category": "Style",
       "ruleId": null
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/fundamentals/code-analysis/configuration-options.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/configuration-options",
       "category": "Configuration",
       "ruleId": null
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/fundamentals/code-analysis/style-rules/naming-rules.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/naming-rules",
       "category": "Naming",
       "ruleId": "IDE1006"
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios",
       "category": "Async",
       "ruleId": null
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/csharp/asynchronous-programming/async-return-types.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-return-types",
       "category": "Async",
       "ruleId": null
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/fundamentals/code-analysis/quality-rules/ca2007.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2007",
       "category": "Async",
       "ruleId": "CA2007"
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/fundamentals/code-analysis/quality-rules/ca1849.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1849",
       "category": "Async",
       "ruleId": "CA1849"
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/fundamentals/code-analysis/quality-rules/ca2000.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2000",
       "category": "Reliability",
       "ruleId": "CA2000"
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/fundamentals/code-analysis/quality-rules/ca1001.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1001",
       "category": "Design",
       "ruleId": "CA1001"
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/fundamentals/code-analysis/quality-rules/ca1816.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1816",
       "category": "Usage",
       "ruleId": "CA1816"
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/fundamentals/code-analysis/quality-rules/ca1031.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1031",
       "category": "Design",
       "ruleId": "CA1031"
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/fundamentals/code-analysis/quality-rules/ca2100.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2100",
       "category": "Security",
       "ruleId": "CA2100"
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/fundamentals/code-analysis/quality-rules/ca3001.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca3001",
       "category": "Security",
       "ruleId": "CA3001"
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/fundamentals/code-analysis/quality-rules/ca3003.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca3003",
       "category": "Security",
       "ruleId": "CA3003"
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/fundamentals/code-analysis/quality-rules/ca3006.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca3006",
       "category": "Security",
       "ruleId": "CA3006"
     },
     {
+      "repository": "dotnet/docs",
       "path": "docs/framework/data/adonet/secure-data-access.md",
       "learnUrl": "https://learn.microsoft.com/dotnet/framework/data/adonet/secure-data-access",
+      "category": "Security",
+      "ruleId": null
+    },
+    {
+      "repository": "dotnet/EntityFramework.Docs",
+      "path": "entity-framework/core/performance/efficient-querying.md",
+      "learnUrl": "https://learn.microsoft.com/ef/core/performance/efficient-querying",
+      "category": "Performance",
+      "ruleId": null
+    },
+    {
+      "repository": "dotnet/EntityFramework.Docs",
+      "path": "entity-framework/core/querying/related-data/lazy.md",
+      "learnUrl": "https://learn.microsoft.com/ef/core/querying/related-data/lazy",
+      "category": "Performance",
+      "ruleId": null
+    },
+    {
+      "repository": "dotnet/EntityFramework.Docs",
+      "path": "entity-framework/core/querying/related-data/eager.md",
+      "learnUrl": "https://learn.microsoft.com/ef/core/querying/related-data/eager",
+      "category": "Performance",
+      "ruleId": null
+    },
+    {
+      "repository": "dotnet/AspNetCore.Docs",
+      "path": "aspnetcore/mvc/security/authorization/simple.md",
+      "learnUrl": "https://learn.microsoft.com/aspnet/core/mvc/security/authorization/simple",
+      "category": "Security",
+      "ruleId": null
+    },
+    {
+      "repository": "dotnet/AspNetCore.Docs",
+      "path": "aspnetcore/security/authorization/introduction.md",
+      "learnUrl": "https://learn.microsoft.com/aspnet/core/security/authorization/introduction",
       "category": "Security",
       "ruleId": null
     }

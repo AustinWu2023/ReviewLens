@@ -9,22 +9,61 @@ public sealed partial class KnowledgeSourceCatalogTests
     private static readonly JsonKnowledgeSourceCatalog Catalog = JsonKnowledgeSourceCatalog.Load(JsonKnowledgeSourceCatalog.DefaultPath);
 
     [Fact]
-    public void Whitelist_HasAtLeast20Documents_PinnedToFullCommitSha()
+    public void Whitelist_HasAtLeast20Documents_FromOfficialGitHubRepositoriesPinnedToFullCommitSha()
     {
         Assert.True(Catalog.Sources.Count >= 20, $"目前只有 {Catalog.Sources.Count} 份");
-        Assert.Matches("^[0-9a-f]{40}$", Catalog.Revision);
+        Assert.Equal(["dotnet/docs", "dotnet/EntityFramework.Docs", "dotnet/AspNetCore.Docs"], Catalog.Repositories.Select(r => r.Name));
+        Assert.All(Catalog.Repositories, repository =>
+        {
+            Assert.Equal($"https://github.com/{repository.Name}.git", repository.Url);
+            Assert.Matches("^[0-9a-f]{40}$", repository.Revision);
+            Assert.Matches("^[a-z-]+$", repository.Directory);
+            Assert.StartsWith("CC-BY-4.0", repository.License);
+        });
+        Assert.Equal(Catalog.Repositories.Count, Catalog.Repositories.Select(r => r.Directory).Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData("dotnet/docs", "docs/", "https://learn.microsoft.com/dotnet/")]
+    [InlineData("dotnet/EntityFramework.Docs", "entity-framework/", "https://learn.microsoft.com/ef/")]
+    [InlineData("dotnet/AspNetCore.Docs", "aspnetcore/", "https://learn.microsoft.com/aspnet/core/")]
+    public void EveryDocument_IsMarkdownInItsRepository_WithLearnUrlForCitation(string repository, string pathPrefix, string learnPrefix)
+    {
+        var documents = Catalog.Sources.Where(s => s.Repository == repository).ToList();
+
+        Assert.NotEmpty(documents);
+        Assert.All(documents, source =>
+        {
+            Assert.StartsWith(pathPrefix, source.Path);
+            Assert.EndsWith(".md", source.Path);
+            Assert.StartsWith(learnPrefix, source.LearnUrl);
+            Assert.False(string.IsNullOrWhiteSpace(source.Category));
+        });
     }
 
     [Fact]
-    public void EveryDocument_IsDotnetDocsMarkdown_WithLearnUrlForCitation()
+    public void EveryDocument_BelongsToADeclaredRepository() =>
+        Assert.All(Catalog.Sources, s => Assert.Contains(Catalog.Repositories, r => r.Name == s.Repository));
+
+    [Fact]
+    public void Load_RejectsDocumentsFromUndeclaredRepositories()
     {
-        Assert.All(Catalog.Sources, source =>
+        var path = Path.Combine(Path.GetTempPath(), $"sources-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, """
+            {
+              "repositories": [{ "name": "dotnet/docs", "url": "https://github.com/dotnet/docs.git", "revision": "0", "license": "CC-BY-4.0", "directory": "dotnet-docs" }],
+              "documents": [{ "repository": "someone/else", "path": "a.md", "learnUrl": "https://learn.microsoft.com/dotnet/a", "category": "Naming", "ruleId": null }]
+            }
+            """);
+        try
         {
-            Assert.StartsWith("docs/", source.Path);
-            Assert.EndsWith(".md", source.Path);
-            Assert.StartsWith("https://learn.microsoft.com/dotnet/", source.LearnUrl);
-            Assert.False(string.IsNullOrWhiteSpace(source.Category));
-        });
+            var error = Assert.Throws<InvalidOperationException>(() => JsonKnowledgeSourceCatalog.Load(path));
+            Assert.Contains("someone/else", error.Message);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
@@ -42,13 +81,20 @@ public sealed partial class KnowledgeSourceCatalogTests
     }
 
     [Fact]
-    public void SecurityDocuments_IncludeTheInjectionRules_AndGeneralSqlGuidance()
+    public void SecurityDocuments_IncludeTheInjectionRules_SqlGuidance_AndAuthorization()
     {
         var security = Catalog.Sources.Where(s => s.Category == "Security").ToList();
 
         Assert.Equal(["CA2100", "CA3001", "CA3003", "CA3006"], security.Where(s => s.RuleId is not null).Select(s => s.RuleId!).Order().ToList());
         Assert.Contains(security, s => s.RuleId is null && s.Path == "docs/framework/data/adonet/secure-data-access.md");
+        Assert.Contains(security, s => s.Repository == "dotnet/AspNetCore.Docs" && s.Path == "aspnetcore/mvc/security/authorization/simple.md");
     }
+
+    [Fact]
+    public void PerformanceDocuments_CoverEfCoreRelatedDataLoading() =>
+        Assert.Equal(
+            ["entity-framework/core/performance/efficient-querying.md", "entity-framework/core/querying/related-data/eager.md", "entity-framework/core/querying/related-data/lazy.md"],
+            Catalog.Sources.Where(s => s.Repository == "dotnet/EntityFramework.Docs").Select(s => s.Path).Order().ToList());
 
     [Fact]
     public void Find_IsExactPathMatch()

@@ -77,7 +77,7 @@ public sealed class GuidelineReferenceFinderTests
 
     private sealed class Catalog : IKnowledgeSourceCatalog
     {
-        public string Revision => "test";
+        public IReadOnlyList<KnowledgeRepository> Repositories => [];
 
         public IReadOnlyCollection<KnowledgeSource> Sources => [Naming, Ca1031];
 
