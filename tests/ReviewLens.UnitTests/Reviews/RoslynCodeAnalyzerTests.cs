@@ -304,6 +304,49 @@ public sealed class RoslynCodeAnalyzerTests
     }
 
     [Fact]
+    public async Task HungarianNotation_IsReported_OnlyWhenThePrefixMatchesTheType()
+    {
+        var result = await AnalyzeAsync("""
+            public class Shipment
+            {
+                private string _strCarrier = "";
+                private static int s_iCount;
+                public decimal Cost(int iWeight, bool bExpress, string iPhone, bool isFast, int index) => iWeight;
+                public void Run(List<int> lstItems, int[] arrSizes, DateTime? dtStart, object oTag)
+                {
+                    decimal dRate = 0.95m;
+                    string sMessage = "x", strName = "y";
+                    foreach (int nValue in lstItems) { }
+                    if (oTag is char chCode) { }
+                    int.TryParse("1", out int iParsed);
+                    Func<int, int> f = iInput => iInput;
+                    string name = "", sId = "", text = "";
+                    object strOwner = "";
+                }
+            }
+
+            public abstract class Base { public abstract void Save(int iCount); }
+            public sealed class Derived : Base { public override void Save(int iCount) { } }
+            public static class Native
+            {
+                [System.Runtime.InteropServices.DllImport("user32.dll")]
+                public static extern int GetWindowText(System.IntPtr hWnd, System.Text.StringBuilder lpString, int nMaxCount);
+            }
+            """);
+
+        var hungarian = result.Diagnostics.Where(d => d.Id == "RL1008").ToList();
+        Assert.Equal(
+            ["3 _strCarrier", "4 s_iCount", "5 iWeight", "5 bExpress", "6 lstItems", "6 arrSizes", "6 dtStart", "6 oTag",
+             "8 dRate", "9 sMessage", "9 strName", "10 nValue", "11 chCode", "12 iParsed", "13 iInput", "14 sId", "19 iCount"],
+            hungarian.Select(d => $"{d.StartLine} {d.Message.Split('\'')[1]}").ToList());
+        Assert.Equal("'iWeight' uses Hungarian notation; the prefix 'i' only repeats the type 'int'", hungarian[2].Message);
+        Assert.Equal(FindingSeverity.Warning, hungarian[2].Severity);
+        Assert.Contains("'weight'", hungarian[2].Suggestion);
+        Assert.Contains("'_carrier'", hungarian[0].Suggestion);
+        Assert.Contains("docs/standard/design-guidelines/general-naming-conventions.md", hungarian[0].GuidelinePaths);
+    }
+
+    [Fact]
     public async Task NullableAnnotations_DoNotProduceWarnings()
     {
         // 新專案範本預設開啟 Nullable；單檔分析看不到專案設定，不能因為使用 string? 就回報 CS8632。
