@@ -6,7 +6,7 @@ namespace ReviewLens.IntegrationTests.Architecture;
 
 /// <summary>
 /// 架構規則：
-/// 1. Clean Architecture 依賴方向（計畫書 4.1）：Domain ← Application ← Infrastructure / Api，Api 不直接使用 Domain。
+/// 1. Clean Architecture 相依方向（計畫書 4.1）：Domain ← Application ← Infrastructure / Api，Api 不直接使用 Domain。
 /// 2. Screaming Architecture：各層的第一層資料夾 / 命名空間是功能領域，不是技術分類。
 /// </summary>
 public sealed class ArchitectureTests

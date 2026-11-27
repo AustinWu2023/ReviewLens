@@ -49,7 +49,7 @@ public static partial class DocFxMarkdownCleaner
             return null;
         }
 
-        // 提示區塊：> [!NOTE] → Note:，其餘 > 前綴拿掉。
+        // 提示區塊：> [!NOTE] → Note:，其餘行首的 > 拿掉。
         var alert = Alert().Match(line);
         if (alert.Success)
         {

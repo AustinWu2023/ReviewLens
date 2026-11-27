@@ -197,7 +197,7 @@ public sealed class CreateReviewHandler(
         if (advice.Findings.Count > 0)
         {
             var supported = advice.Findings.Count(f => f.Evidence == DomainEvidence.GuidelineSupported);
-            text += $" AI 另提出 {advice.Findings.Count} 項建議（官方規範支持 {supported} 項、需要人工確認 {advice.Findings.Count - supported} 項）。";
+            text += $" AI 另提出 {advice.Findings.Count} 項建議（官方規範佐證 {supported} 項、需要人工確認 {advice.Findings.Count - supported} 項）。";
         }
 
         var rejected = advice.Rejections;

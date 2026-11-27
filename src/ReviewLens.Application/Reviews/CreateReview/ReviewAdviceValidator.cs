@@ -15,9 +15,9 @@ namespace ReviewLens.Application.Reviews.CreateReview;
 /// <item>AI 建議最高只到 Warning（官方建議不等於編譯錯誤）。</item>
 /// <item>與 Roslyn 診斷重複的建議捨棄：行號與 Roslyn 診斷重疊（該行已由 Roslyn 確認）或訊息相同。</item>
 /// <item>命名大小寫（PascalCase、camelCase 等）由 RL1001～RL1006 確定性檢查：AI 提出的大小寫問題沒有與 Roslyn 診斷重疊，
-/// 代表識別碼已通過規則，視為錯誤說法而捨棄。只限大小寫；縮寫、動詞、複數、前綴等需要語意判斷的命名問題仍由 AI 提出。</item>
+/// 代表識別碼已通過規則，視為錯誤說法而捨棄。只限大小寫；縮寫、動詞、複數、前置詞等需要語意判斷的命名問題仍由 AI 提出。</item>
 /// <item>AI 對宣告名稱的說法若與名稱本身矛盾（例如名稱已經是複數，卻說 [Flags] 列舉應使用複數；名稱已經以 Async、Attribute、
-/// EventArgs、Exception 結尾，卻說缺少這個後綴；事件名稱已用過去式，卻說不是動詞；說 value 這類慣用參數名稱太通用；說 string message 依型別命名），
+/// EventArgs、Exception 結尾，卻說缺少這個尾碼；事件名稱已用過去式，卻說不是動詞；說 value 這類慣用參數名稱太通用；說 string message 依型別命名），
 /// 由 Roslyn 的宣告資訊判定為錯誤說法而捨棄。</item>
 /// <item>說法把名稱的種類講錯（例如說「類別名稱」，但點名的 CountWords 其實是方法），由 Roslyn 的宣告資訊判定為錯誤說法而捨棄。</item>
 /// <item>說名稱使用了縮寫，但提到的縮寫都是廣為接受的（例如 Html、Xml、Id），視為錯誤說法而捨棄（設計指南只禁止不普遍的縮寫）。</item>
@@ -45,7 +45,7 @@ public static partial class ReviewAdviceValidator
         "駝峰", "駝式", "駱駝式", "帕斯卡", "大小寫", "大寫開頭", "小寫開頭", "首字母大寫", "首字母小寫", "首字大寫", "首字小寫",
     ];
 
-    /// <summary>名稱應以基底型別或 Async 作為後綴的情況（設計指南 Names of Common Types、TAP 命名慣例）。</summary>
+    /// <summary>名稱應以基底型別或 Async 作為尾碼的情況（設計指南 Names of Common Types、TAP 命名慣例）。</summary>
     private static readonly (string Suffix, DeclarationKind Kind)[] RequiredSuffixes =
     [
         ("Async", DeclarationKind.Method), ("Attribute", DeclarationKind.Type), ("EventArgs", DeclarationKind.Type), ("Exception", DeclarationKind.Type),
@@ -191,8 +191,8 @@ public static partial class ReviewAdviceValidator
     /// <list type="bullet">
     /// <item>[Flags] 列舉的名稱已經是複數，卻說應使用複數；一般列舉的名稱是單數，卻說應使用單數；
     /// 沒有 [Flags] 的列舉，卻說它是位欄位、應使用複數。</item>
-    /// <item>名稱已經以 Async（方法）或 Attribute、EventArgs、Exception、Stream、Collection、Dictionary（型別）結尾，卻說要加上這個後綴；
-    /// 或名稱已經有基底型別應有的後綴，卻說沒有以基底型別的名稱結尾。</item>
+    /// <item>名稱已經以 Async（方法）或 Attribute、EventArgs、Exception、Stream、Collection、Dictionary（型別）結尾，卻說要加上這個尾碼；
+    /// 或名稱已經有基底型別應有的尾碼，卻說沒有以基底型別的名稱結尾。</item>
     /// <item>事件名稱已使用現在式或過去式（例如 Completed、Closing），卻說不是動詞或時態不對。</item>
     /// <item>布林屬性以肯定說法命名（例如 CanSeek、IsVisible、HasItems），卻說它是動詞、不符合「屬性用名詞或形容詞」。</item>
     /// <item>說介面名稱應該用形容詞片語（例如 IConverter 是名詞）：設計指南同樣允許名詞與名詞片語，只說名稱不是形容詞不構成違規。說名稱是動詞的不處理。</item>
@@ -228,7 +228,7 @@ public static partial class ReviewAdviceValidator
             return true;
         }
 
-        // 說型別沒有以基底型別的名稱結尾，但名稱已經有每個基底型別應有的後綴（例如 EncryptedDataStream : MemoryStream）。
+        // 說型別沒有以基底型別的名稱結尾，但名稱已經有每個基底型別應有的尾碼（例如 EncryptedDataStream : MemoryStream）。
         var baseSuffixes = onLines
             .Where(d => d.Kind == DeclarationKind.Type && d.TypeName is not null)
             .Select(d => (d.Name, Suffix: ExpectedSuffix(d.TypeName!)))
@@ -357,9 +357,9 @@ public static partial class ReviewAdviceValidator
     private static partial Regex AsciiToken();
 
     /// <summary>
-    /// 衍生型別名稱應有的後綴（設計指南 Names of Common Types 與「以基底類別名稱結尾」）：
-    /// 常見基底型別用固定的後綴（MemoryStream → Stream、ArgumentException → Exception），集合介面用 Collection 或 Dictionary，
-    /// 其他類別用基底名稱的最後一個單字（TextReader → Reader）；其他介面沒有後綴規範，回傳 null。
+    /// 衍生型別名稱應有的尾碼（設計指南 Names of Common Types 與「以基底類別名稱結尾」）：
+    /// 常見基底型別用固定的尾碼（MemoryStream → Stream、ArgumentException → Exception），集合介面用 Collection 或 Dictionary，
+    /// 其他類別用基底名稱的最後一個單字（TextReader → Reader）；其他介面沒有尾碼規範，回傳 null。
     /// </summary>
     internal static string? ExpectedSuffix(string baseType)
     {
@@ -404,7 +404,7 @@ public static partial class ReviewAdviceValidator
     /// <summary>
     /// 參數名稱像它的型別名稱（設計指南 Naming Parameters：依意義而不是型別命名）：
     /// 名稱與型別名稱（含 C# 關鍵字與 .NET 名稱）其中一個是另一個的開頭（str／string、integer／int），
-    /// 或名稱以型別開頭的小寫前綴接大寫單字（匈牙利命名法，例如 iWeight／int、bExpress／bool）。
+    /// 或名稱以型別開頭的小寫前置詞接大寫單字（匈牙利命名法，例如 iWeight／int、bExpress／bool）。
     /// </summary>
     internal static bool ResemblesTypeName(string name, string typeName)
     {
@@ -434,7 +434,7 @@ public static partial class ReviewAdviceValidator
 
     /// <summary>
     /// 事件名稱已使用現在式或過去式表示前後（設計指南 Names of Events：Closing／Closed）：最後一個單字以 -ing 或 -ed 結尾，
-    /// 且沒有 Before／After 前後綴（那是規範禁止的寫法，交給 AI 判斷）。
+    /// 且沒有 Before／After 前置詞與尾碼（那是規範禁止的寫法，交給 AI 判斷）。
     /// </summary>
     internal static bool IsTensedEventName(string name)
     {
@@ -448,7 +448,7 @@ public static partial class ReviewAdviceValidator
         return word.Length > 4 && (word.EndsWith("ed", StringComparison.Ordinal) || word.EndsWith("ing", StringComparison.Ordinal));
     }
 
-    /// <summary>名稱的最後一個單字是規則的英文複數（-s，排除 -ss、-us、-is 這類單數字尾，以及 Flags 後綴）。</summary>
+    /// <summary>名稱的最後一個單字是規則的英文複數（-s，排除 -ss、-us、-is 這類單數字尾，以及 Flags 尾碼）。</summary>
     internal static bool IsPlural(string name)
     {
         var word = LastWord(name);

@@ -37,7 +37,7 @@ public static class ReviewLensRules
         "Parameter '{0}' should use camelCase without underscores",
         "Naming");
 
-    /// <summary>設計指南：public／protected 欄位（含常數）使用 PascalCase，不加前綴。</summary>
+    /// <summary>設計指南：public／protected 欄位（含常數）使用 PascalCase，不加前置詞。</summary>
     public static readonly DiagnosticDescriptor PublicFieldPascalCase = Rule(
         "RL1005", "Public and protected field names should use PascalCase",
         "Field '{0}' should use PascalCase without a prefix or underscores",
@@ -60,8 +60,8 @@ public static class ReviewLensRules
         "Naming");
 
     /// <summary>
-    /// 設計指南 Word Choice：不要使用匈牙利命名法。只回報前綴與宣告型別對得上的情況（例如 int iWeight、string strName），
-    /// 前綴與型別對不上的寫法交給 AI 判斷。
+    /// 設計指南 Word Choice：不要使用匈牙利命名法。只回報前置詞與宣告型別對得上的情況（例如 int iWeight、string strName），
+    /// 前置詞與型別對不上的寫法交給 AI 判斷。
     /// </summary>
     public static readonly DiagnosticDescriptor HungarianNotation = Rule(
         "RL1008", "Don't use Hungarian notation",
@@ -219,7 +219,7 @@ public sealed class AsyncVoidAnalyzer : DiagnosticAnalyzer
     }
 }
 
-/// <summary>RL1001～RL1007：.NET 命名設計指南與 C# 識別碼命名慣例的大小寫與前綴規則，以及與 Get 方法同名的屬性。</summary>
+/// <summary>RL1001～RL1007：.NET 命名設計指南與 C# 識別碼命名慣例的大小寫與前置詞規則，以及與 Get 方法同名的屬性。</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class NamingAnalyzer : DiagnosticAnalyzer
 {

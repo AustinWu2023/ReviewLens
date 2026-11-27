@@ -23,7 +23,7 @@
 ## 目錄
 
 - [運作方式](#運作方式)
-- [技術棧與架構](#技術棧與架構)
+- [技術堆疊與架構](#技術堆疊與架構)
 - [快速開始](#快速開始)
 - [API](#api)
 - [評估與效能](#評估與效能)
@@ -48,7 +48,7 @@
 
 **第一版（MVP）範圍外**：自動修改或執行使用者的程式碼、跨專案的完整 Solution 分析、GitHub PR 自動留言、多租戶與權限系統。
 
-## 技術棧與架構
+## 技術堆疊與架構
 
 | 類別 | 技術 |
 | --- | --- |
@@ -131,7 +131,7 @@ Development 環境的設定在 `src/ReviewLens.Api/appsettings.Development.json`
 | `SeparateGuidelineCheck` | `true` | 額外問題改為每段規範各檢查一次 |
 | `MaxGuidelineChecks` | 6 | 每次 Review 最多檢查幾段規範 |
 | `ChatContextLength`／`MaxOutputTokens` | 8192／1500 | 模型的 context 長度與輸出上限 |
-| `ChatThink` | `false` | 關閉推理模型的思考模式；不支援思考模式的模型請設為 `null` |
+| `ChatThink` | `false` | 關閉推論模型的思考模式；不支援思考模式的模型請設為 `null` |
 | `TimeoutSeconds` | 120 | 呼叫模型的逾時 |
 
 ### 4. 啟動 API
@@ -245,7 +245,7 @@ curl -X POST http://localhost:5080/api/reviews \
       "severity": "Warning",
       "category": "Async",
       "message": "Method 'SaveUser' is async void; return Task instead unless it is an event handler",
-      "suggestion": "將方法回傳類型從 'async void' 改為 'async Task'，例如：'public async Task SaveUser()'",
+      "suggestion": "將方法回傳型別從 'async void' 改為 'async Task'，例如：'public async Task SaveUser()'",
       "diagnosticId": "RL0001",
       "source": "RoslynConfirmed",
       "references": [
@@ -382,12 +382,12 @@ curl -G http://localhost:5080/api/knowledge/search --data-urlencode "query=Confi
 
 | 指標 | 結果 | 計畫目標 |
 | --- | --- | --- |
-| 找到率（需要語意判斷的違規程式碼） | **93.4%** | ≥ 60% |
-| 驗證案例找到率（調整完成後才撰寫的案例） | 80% | — |
-| 乾淨程式碼誤報率 | **5.6%** | ≤ 5% |
-| 改善建議正確率 | 90.7% | — |
-| 中文比例 | 100% | — |
-| Roslyn 確定性案例 | 18 / 18 在預期行號回報 | — |
+| 找到率（Recall）：需要語意判斷的違規程式碼 | **93.4%** | ≥ 60% |
+| 驗證案例找到率（Holdout Recall）：調整完成後才撰寫的案例 | 80% | — |
+| 乾淨程式碼誤報率（False Positive Rate） | **5.6%** | ≤ 5% |
+| 改善建議正確率（Suggestion Accuracy） | 90.7% | — |
+| 中文比例（Traditional Chinese Output Rate） | 100% | — |
+| Roslyn 確定性案例（Deterministic Rule Cases） | 18 / 18 在預期行號回報 | — |
 
 - 2026-11-27，`qwen3.6:35b-a3b`＋獨立規範檢查，每個案例 3 次、整輪兩輪。
 - 兩輪評估之後又新增 `RL1008` 與一條驗證規則，以同一批回應重新計算為找到率 93.7%、誤報率 4.4%，還沒有經過完整評估。
@@ -571,8 +571,8 @@ flowchart LR
 | 項目 | 目前的做法 | 影響 |
 | --- | --- | --- |
 | 其他檔案的型別 | 看不到同一個專案的其他檔案（包含 `partial` 類別的其他部分） | 找不到型別的編譯錯誤（CS0246、CS1061 等）會略過，並在 `summary` 註明；用到這些型別的程式碼，分析器可能漏報 |
-| NuGet 套件 | 只參考 .NET 10 與 ASP.NET Core 共用架構（以及 API 本身附帶的 `Microsoft.*` 組件） | 其他套件的型別（例如 Newtonsoft.Json、Dapper）無法解析，影響同上 |
-| `targetFramework` | 只記錄在結果中 | 一律用 .NET 10 的參考組件與最新的 C# 語言版本分析 |
+| NuGet 套件 | 只參考 .NET 10 與 ASP.NET Core 共用架構（以及 API 本身附帶的 `Microsoft.*` 元件） | 其他套件的型別（例如 Newtonsoft.Json、Dapper）無法解析，影響同上 |
+| `targetFramework` | 只記錄在結果中 | 一律用 .NET 10 的參考元件與最新的 C# 語言版本分析 |
 | `.editorconfig` 與專案設定 | 不讀取；規則嚴重程度固定；Nullable 只開啟註記；隱含 `using` 固定為一般主控台專案的那一組 | 團隊自訂的規則不會套用；不回報可能為 null 的警告（例如 CS8602） |
 | 規則範圍 | 編譯器、NetAnalyzers（CA 規則）與 ReviewLens 自訂規則（RL0001、RL1001～RL1008、RL2001～RL2011） | 不含 IDE 程式碼樣式規則（IDExxxx）；命名大小寫只涵蓋介面、型別、方法／屬性／事件、參數與欄位，不檢查區域變數 |
 | 程式碼長度 | 上限 100,000 字元；超過 8,000 字元時只做 Roslyn 分析與官方引用 | 長檔案不會有 AI 改善建議 |

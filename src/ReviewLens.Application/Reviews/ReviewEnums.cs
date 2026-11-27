@@ -17,7 +17,7 @@ public enum FindingSeverity
     Error,
 }
 
-/// <summary>Finding 有多少證據支持。</summary>
+/// <summary>Finding 有多少證據佐證。</summary>
 public enum EvidenceLevel
 {
     RoslynConfirmed,

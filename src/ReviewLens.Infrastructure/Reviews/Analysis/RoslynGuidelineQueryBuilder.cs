@@ -46,17 +46,17 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
     public const string AsyncGuidelines = "Use asynchronous programming with async and await for I/O-bound operations";
 
     /// <summary>
-    /// 名稱應加上基底型別名稱作為後綴的常見基底型別（設計指南 Names of Common Types）。
+    /// 名稱應加上基底型別名稱作為尾碼的常見基底型別（設計指南 Names of Common Types）。
     /// 以基底型別名稱的結尾比對，間接的基底型別也算（例如 MemoryStream → Stream、ArgumentException → Exception）。
     /// </summary>
     private static readonly string[] SuffixBaseTypes = ["Attribute", "EventArgs", "Exception", "Stream"];
 
-    /// <summary>實作這些介面的型別應加上 Dictionary 或 Collection 後綴（Names of Common Types；IDictionary 優先於一般集合）。</summary>
+    /// <summary>實作這些介面的型別應加上 Dictionary 或 Collection 尾碼（Names of Common Types；IDictionary 優先於一般集合）。</summary>
     private static readonly HashSet<string> DictionaryInterfaces = new(StringComparer.Ordinal) { "IDictionary" };
 
     private static readonly HashSet<string> CollectionInterfaces = new(StringComparer.Ordinal) { "IEnumerable", "ICollection", "IList" };
 
-    /// <summary>Collection、Dictionary 後綴的查詢，放在基底型別後綴之後。</summary>
+    /// <summary>Collection、Dictionary 尾碼的查詢，放在基底型別尾碼之後。</summary>
     private static readonly string[] InterfaceSuffixes = ["Dictionary", "Collection"];
 
     /// <summary>C# 語言特有的型別名稱（設計指南建議以語意或 CLR 型別命名）。</summary>
@@ -109,7 +109,7 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
         AddIf(hasEvents, EventBeforeAfter);
         AddIf(hasEvents, EventNames);
 
-        // 列舉的名稱規範在同一個章節，檢索時同一章節的片段有上限：只有名稱或值出現對應訊號時才查詢後綴與前綴，
+        // 列舉的名稱規範在同一個章節，檢索時同一章節的片段有上限：只有名稱或值出現對應訊號時才查詢尾碼與前置詞，
         // 避免一律送出的條目佔掉單複數規範的名額。
         var hasFlags = enums.Any(e => e.AttributeLists.SelectMany(l => l.Attributes).Any(a => SimpleName(a.Name) is "Flags" or "FlagsAttribute"));
         AddIf(hasFlags, FlagsEnumNames);
@@ -142,21 +142,21 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
         AddIf(hasDeclarations, Readability);
         AddIf(nodes.Any(n => n is AwaitExpressionSyntax), AsyncGuidelines);
 
-        // 依優先順序排列；基底型別與集合介面後綴的查詢放在 DerivedClassNames 之前。
+        // 依優先順序排列；基底型別與集合介面尾碼的查詢放在 DerivedClassNames 之前。
         return [.. Priority.SelectMany(q => q == DerivedClassNames
             ? [.. SuffixBaseTypes.Select(SuffixQuery), .. InterfaceSuffixes.Select(InterfaceSuffixQuery), q]
             : new[] { q }).Where(found.Contains)];
     }
 
-    /// <summary>基底型別後綴的查詢，例如「DO add the suffix "Attribute" to names of types derived from System.Attribute」。</summary>
+    /// <summary>基底型別尾碼的查詢，例如「DO add the suffix "Attribute" to names of types derived from System.Attribute」。</summary>
     public static string SuffixQuery(string baseType) => $"DO add the suffix \"{baseType}\" to names of types derived from {baseType}";
 
-    /// <summary>集合介面後綴的查詢，例如「DO add the suffix "Collection" to names of types implementing IEnumerable, ICollection, or IList」。</summary>
+    /// <summary>集合介面尾碼的查詢，例如「DO add the suffix "Collection" to names of types implementing IEnumerable, ICollection, or IList」。</summary>
     public static string InterfaceSuffixQuery(string suffix) => suffix == "Dictionary"
         ? "DO add the suffix \"Dictionary\" to names of types implementing IDictionary or IDictionary<TKey,TValue>"
         : $"DO add the suffix \"{suffix}\" to names of types implementing IEnumerable, ICollection, or IList";
 
-    /// <summary>兩個以上的列舉值有相同的開頭單字或小寫前綴（例如 ClrRed、ClrGreen；adOpen、adClose）。</summary>
+    /// <summary>兩個以上的列舉值有相同的開頭單字或小寫前置詞（例如 ClrRed、ClrGreen；adOpen、adClose）。</summary>
     private static bool HasSharedValuePrefix(EnumDeclarationSyntax e)
     {
         var prefixes = e.Members.Select(m => LeadingWord(m.Identifier.ValueText)).ToList();
@@ -198,7 +198,7 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
         _ => type.ToString(),
     };
 
-    /// <summary>常見的匈牙利命名前綴（例如 strName、iCount、bEnabled）。</summary>
+    /// <summary>常見的匈牙利命名前置詞（例如 strName、iCount、bEnabled）。</summary>
     [GeneratedRegex("^(str|int|i|n|b|f|d|s|obj|lst|arr|sz)[A-Z]")]
     private static partial Regex HungarianPrefix();
 

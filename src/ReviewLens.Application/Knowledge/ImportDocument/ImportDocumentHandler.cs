@@ -60,7 +60,7 @@ public sealed class ImportDocumentHandler(
             return null;
         }
 
-        // 標題與章節名稱一起向量化，讓片段在脫離原文時仍保有上下文。
+        // 標題與章節名稱一起向量化，讓片段在脫離原文時仍保有前後文。
         var texts = document.Chunks.Select(c => EmbeddingText(document.Title, c.Heading, c.Content)).ToList();
         var vectors = await embedder.EmbedAsync(texts, cancellationToken);
         return new ChunkEmbeddings(embedder.ModelName, vectors);
