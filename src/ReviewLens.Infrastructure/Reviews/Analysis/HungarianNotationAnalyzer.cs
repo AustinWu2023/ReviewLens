@@ -8,14 +8,14 @@ namespace ReviewLens.Infrastructure.Reviews.Analysis;
 
 /// <summary>
 /// RL1008：匈牙利命名法（設計指南 Word Choice：DO NOT use Hungarian notation）。
-/// 檢查參數、區域變數與欄位；名稱以小寫前綴開頭、緊接大寫字母，且前綴與宣告型別對得上時才回報
-/// （int iWeight、bool bExpress、string strName、decimal dRate）。前綴與型別對不上（例如 string iPhone、Uri uTarget）不回報，交給 AI 判斷。
+/// 檢查參數、區域變數與欄位；名稱以小寫前置詞開頭、緊接大寫字母，且前置詞與宣告型別對得上時才回報
+/// （int iWeight、bool bExpress、string strName、decimal dRate）。前置詞與型別對不上（例如 string iPhone、Uri uTarget）不回報，交給 AI 判斷。
 /// 覆寫、明確介面實作與 P/Invoke 的參數名稱不是自己取的，不回報。
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class HungarianNotationAnalyzer : DiagnosticAnalyzer
 {
-    /// <summary>前綴與它代表的型別；同一個字母可能代表多種型別（b：bool／byte，d：double／decimal，f：bool／float）。</summary>
+    /// <summary>前置詞與它代表的型別；同一個字母可能代表多種型別（b：bool／byte，d：double／decimal，f：bool／float）。</summary>
     private static readonly (string Prefix, Func<ITypeSymbol, bool> Matches)[] Prefixes =
     [
         ("str", Is(SpecialType.System_String)), ("sz", Is(SpecialType.System_String)), ("s", Is(SpecialType.System_String)),
@@ -35,7 +35,7 @@ public sealed class HungarianNotationAnalyzer : DiagnosticAnalyzer
         ("dict", t => t is INamedTypeSymbol { Name: "Dictionary", IsGenericType: true }),
     ];
 
-    /// <summary>欄位命名慣例的前綴（_camelCase、s_、t_、m_），比對匈牙利前綴前先去掉。</summary>
+    /// <summary>欄位命名慣例的前置詞（_camelCase、s_、t_、m_），比對匈牙利前置詞前先去掉。</summary>
     private static readonly string[] FieldMarkers = ["m_", "s_", "t_", "_"];
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [ReviewLensRules.HungarianNotation];
@@ -89,7 +89,7 @@ public sealed class HungarianNotationAnalyzer : DiagnosticAnalyzer
                     var suggested = marker + char.ToLowerInvariant(rest[prefix.Length]) + rest[(prefix.Length + 1)..];
                     context.ReportDiagnostic(Diagnostic.Create(
                         ReviewLensRules.HungarianNotation, identifier.GetLocation(),
-                        ReviewLensRules.Suggest($"移除型別前綴 '{prefix}'，將 '{name}' 改為依意義命名，例如 '{suggested}'。"),
+                        ReviewLensRules.Suggest($"移除型別前置詞 '{prefix}'，將 '{name}' 改為依意義命名，例如 '{suggested}'。"),
                         name, prefix, type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)));
                 }
 

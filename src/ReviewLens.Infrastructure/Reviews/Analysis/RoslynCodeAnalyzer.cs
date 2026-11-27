@@ -34,14 +34,14 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
     /// <summary>單檔分析時，因為缺少其他檔案或套件而必然出現的錯誤；略過並計數，不當成程式碼的問題。</summary>
     public static readonly IReadOnlySet<string> MissingReferenceDiagnostics = new HashSet<string>(StringComparer.Ordinal)
     {
-        "CS0012", // 型別定義在未參考的組件
+        "CS0012", // 型別定義在未參考的元件
         "CS0103", // 名稱不存在於目前內容
         "CS0118", // 名稱是 namespace 卻當成型別使用
         "CS0234", // 命名空間中找不到型別或命名空間
         "CS0246", // 找不到型別或命名空間
         "CS0400", // 全域命名空間中找不到型別
         "CS1061", // 型別沒有這個成員（通常是型別本身無法解析）
-        "CS1069", // 型別已轉移到未參考的組件
+        "CS1069", // 型別已轉移到未參考的元件
         "CS7036", // 呼叫的建構子需要的參數（基底型別無法解析時常見）
         "CS8019", // 不需要的 using（隱含的全域 using 造成）
         "CS0105", // 重複的 using（與隱含的全域 using 重複）
@@ -219,7 +219,7 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
         _ => DomainSeverity.Info,
     };
 
-    /// <summary>使用目前執行環境的 .NET 參考組件（含 ASP.NET Core 共用架構），讓常見的 BCL 型別可以解析。</summary>
+    /// <summary>使用目前執行環境的 .NET 參考元件（含 ASP.NET Core 共用架構），讓常見的 BCL 型別可以解析。</summary>
     private static ImmutableArray<MetadataReference> LoadReferences() =>
         [
             .. ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? string.Empty)
@@ -253,7 +253,7 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
         }
     }
 
-    /// <summary>分析器組件也包含 Code Fix（相依於未參考的 Workspaces），只取可以載入的型別。</summary>
+    /// <summary>分析器元件也包含 Code Fix（相依於未參考的 Workspaces），只取可以載入的型別。</summary>
     private static IEnumerable<Type> LoadableTypes(Assembly assembly)
     {
         try

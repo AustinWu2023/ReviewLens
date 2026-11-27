@@ -21,14 +21,14 @@ ReviewLens 的 Finding 都來自 Roslyn 可以確認的診斷（`source: RoslynC
 | 規則 | 嚴重程度 | 檢查內容 | 不回報的情況 |
 | --- | --- | --- | --- |
 | `RL0001` | Warning | `async void` 方法 | 事件處理常式 |
-| `RL1001` | Warning | 介面名稱沒有 `I` 前綴 | — |
+| `RL1001` | Warning | 介面名稱沒有 `I` 前置詞 | — |
 | `RL1002` | Warning | 型別名稱不是 PascalCase | — |
 | `RL1003` | Warning | 方法、屬性、事件名稱不是 PascalCase | 覆寫、明確介面實作、建構子與運算子 |
 | `RL1004` | Warning | 參數名稱不是 camelCase | 名稱為 `_` |
-| `RL1005` | Warning | public／protected 欄位與常數不是 PascalCase，或加了前綴（設計指南） | — |
+| `RL1005` | Warning | public／protected 欄位與常數不是 PascalCase，或加了前置詞（設計指南） | — |
 | `RL1006` | Info | 私有／內部欄位不是 `_camelCase`、static 不是 `s_`、thread static 不是 `t_`、常數不是 PascalCase | 自動屬性的支援欄位、列舉成員 |
 | `RL1007` | Warning | 同一型別中同時有屬性 `X` 與方法 `GetX`（設計指南 Names of Properties：通常代表屬性其實應該是方法） | 索引子、覆寫、明確介面實作 |
-| `RL1008` | Warning | 匈牙利命名法（設計指南 Word Choice）：參數、區域變數與欄位的小寫前綴與宣告型別對得上，例如 `int iWeight`、`bool bExpress`、`string strName`、`decimal dRate` | 前綴與型別對不上（例如 `string iPhone`，交給 AI 判斷）、覆寫、明確介面實作、P/Invoke 的參數 |
+| `RL1008` | Warning | 匈牙利命名法（設計指南 Word Choice）：參數、區域變數與欄位的小寫前置詞與宣告型別對得上，例如 `int iWeight`、`bool bExpress`、`string strName`、`decimal dRate` | 前置詞與型別對不上（例如 `string iPhone`，交給 AI 判斷）、覆寫、明確介面實作、P/Invoke 的參數 |
 
 `RL1006` 依據的是 C# 識別碼命名慣例，這是 dotnet/docs 與 .NET Runtime 團隊的慣例，各團隊可以採用不同慣例，因此列為 Info。
 

@@ -44,7 +44,7 @@ Review 慢約一倍，換來改善建議正確率 81.5% → 100%、中文比例 
 | 重新匯入（內容沒變） | 21 份合計 **42 ms** |
 | 檢索 Vector（預設）／Hybrid／Keyword | 平均 **17**／20／2 ms，P95 21／24／3 ms |
 | Code Review（含 LLM 建議） | 平均 **1.08 秒**，P50 1.12 秒，P95 1.74 秒 |
-| 冷啟動 | 第一次檢索 +0.5 秒（載入 bge-m3）；第一次 Review +1.1 秒（載入 qwen2.5:3b）；API 剛啟動的第一次 Review 再 +0.9 秒（Roslyn 載入參考組件） |
+| 冷啟動 | 第一次檢索 +0.5 秒（載入 bge-m3）；第一次 Review +1.1 秒（載入 qwen2.5:3b）；API 剛啟動的第一次 Review 再 +0.9 秒（Roslyn 載入參考元件） |
 
 - **Review 的耗時幾乎都花在 LLM**：每次 Review 平均 1,083 ms，其中 `/api/chat` 佔 1,012 ms（約 93%）、3 次 Embedding 約 42 ms，Roslyn 分析、資料庫與其他處理合計約 30 ms。
 - **LLM 耗時隨診斷數增加**：模型要為每個診斷各寫一則建議，1 個診斷約 0.5 秒、6 個約 1.8 秒；計畫書 9.5 的實測中，10 個診斷約 5 秒。
@@ -107,7 +107,7 @@ API 呼叫 Ollama 的耗時（40 次 Review）：
 | --- | --- | --- | --- | --- |
 | 第一次檢索 | 17 ms | 549 ms | +0.5 秒 | Ollama 載入 `bge-m3` |
 | 第一次 Review（`UserService.cs`） | 1,145 ms | 2,222 ms | +1.1 秒 | Ollama 載入 `qwen2.5:3b` |
-| API 剛啟動的第一次 Review（模型已載入） | 約 1,200 ms | 2,065 ms | +0.9 秒 | Roslyn 第一次分析時載入參考組件與分析器、JIT 編譯 |
+| API 剛啟動的第一次 Review（模型已載入） | 約 1,200 ms | 2,065 ms | +0.9 秒 | Roslyn 第一次分析時載入參考元件與分析器、JIT 編譯 |
 
 Ollama 預設在模型閒置 5 分鐘後卸載，所以隔一段時間沒有使用時，第一次請求會比較慢。冷啟動的數字受磁碟快取影響，同一台機器上也看過第一次檢索 1.1 秒的結果。
 
@@ -123,7 +123,7 @@ ConnectionStrings__ReviewLens='Host=localhost;Port=5432;Database=reviewlens_perf
 scripts/import-docs.sh http://localhost:5081
 ```
 
-- 耗時都是 API 的端到端回應時間（`curl` 的 `time_total`），在同一台機器上量測，不含網路延遲。
+- 耗時都是 API 的端對端回應時間（`curl` 的 `time_total`），在同一台機器上量測，不含網路延遲。
 - [`scripts/measure-performance.sh`](../scripts/measure-performance.sh) 先請 Ollama 卸載模型，量測冷啟動；暖機後再量測熱啟動的檢索與 Review，輸出平均、P50、P95（nearest-rank）與最大值。
 - Ollama 的呼叫耗時取自 Ollama server log（`~/.ollama/logs/server.log`，可用 `OLLAMA_LOG` 指定），只統計量測期間新增的 `/api/embed` 與 `/api/chat` 記錄。
 - [`scripts/import-docs.sh`](../scripts/import-docs.sh) 會顯示每份文件的耗時與合計。

@@ -5,7 +5,7 @@ namespace ReviewLens.Application.Reviews.CreateReview;
 
 /// <summary>
 /// 引用檢查：計算 AI 建議（訊息 + 改善建議）與它引用的官方片段之間的 bge-m3 cosine 相似度。
-/// 相似度低於 <see cref="RelevanceThreshold"/> 的引用不採用，避免「引用了片段但內容無關」被當成官方規範支持。
+/// 相似度低於 <see cref="RelevanceThreshold"/> 的引用不採用，避免「引用了片段但內容無關」被當成官方規範佐證。
 /// </summary>
 /// <param name="embedder">沒有設定 Ollama 時為 null，此時無法檢查，所有引用都不採用。</param>
 public sealed class CitationVerifier(ITextEmbedder? embedder = null)

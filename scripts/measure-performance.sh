@@ -10,7 +10,7 @@
 #   OLLAMA_LOG  Ollama server log；檔案存在時，另外統計 API 呼叫 Ollama（/api/embed、/api/chat）的耗時
 #               （預設 ~/.ollama/logs/server.log，macOS 原生 Ollama 的位置）
 # 需要：curl、jq；知識庫需先匯入官方文件（scripts/import-docs.sh）。
-# 耗時為 API 的端到端回應時間（curl time_total），不含 script 本身的處理。
+# 耗時為 API 的端對端回應時間（curl time_total），不含 script 本身的處理。
 set -euo pipefail
 
 BASE_URL="${1:-http://localhost:5080}"

@@ -107,7 +107,7 @@ public static class DependencyInjection
 
     private static void AddReviews(this IServiceCollection services, bool useDatabase)
     {
-        // 分析器與參考組件在第一次分析時載入後重複使用。
+        // 分析器與參考元件在第一次分析時載入後重複使用。
         services.AddSingleton<ICodeAnalyzer, RoslynCodeAnalyzer>();
         services.AddSingleton<IGuidelineQueryBuilder, RoslynGuidelineQueryBuilder>();
 

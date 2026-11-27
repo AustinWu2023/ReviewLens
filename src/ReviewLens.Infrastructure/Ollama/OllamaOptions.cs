@@ -27,7 +27,7 @@ public sealed class OllamaOptions
     public int MaxOutputTokens { get; init; } = 1500;
 
     /// <summary>
-    /// 是否讓模型先「思考」再回答（Ollama 的 think 參數）。qwen3.5、qwen3.6 等推理模型預設會思考，
+    /// 是否讓模型先「思考」再回答（Ollama 的 think 參數）。qwen3.5、qwen3.6 等推論模型預設會思考，
     /// 回應時間會大幅增加，且思考內容會佔用輸出上限，因此預設關閉。
     /// 設為 null 時不送出這個參數（不支援思考模式的模型可能因此參數而失敗）。
     /// </summary>
