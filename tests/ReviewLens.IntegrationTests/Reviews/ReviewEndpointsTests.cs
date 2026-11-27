@@ -34,6 +34,46 @@ public sealed class ReviewEndpointsTests(ApiFactory factory) : IClassFixture<Api
     }
 
     [Fact]
+    public async Task CreateReview_ControllerInputFlowingIntoSqlAndFilePaths_ReportsInjectionRules()
+    {
+        var response = await _client.PostAsJsonAsync("/api/reviews", new
+        {
+            fileName = "UsersController.cs",
+            code = """
+                using System.Data.Common;
+                using Microsoft.AspNetCore.Mvc;
+
+                [ApiController]
+                [Route("api/users")]
+                public sealed class UsersController(DbConnection connection) : ControllerBase
+                {
+                    [HttpGet]
+                    public IActionResult Find(string name)
+                    {
+                        using DbCommand command = connection.CreateCommand();
+                        command.CommandText = "SELECT * FROM Users WHERE Name = '" + name + "'";
+                        return Ok(command.ExecuteScalar());
+                    }
+
+                    [HttpGet("avatar")]
+                    public IActionResult Avatar(string fileName) => Ok(System.IO.File.ReadAllBytes("/data/avatars/" + fileName));
+                }
+                """,
+        });
+
+        var findings = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("findings").EnumerateArray()
+            .Select(f => $"{f.GetProperty("diagnosticId").GetString()}:{f.GetProperty("startLine").GetInt32()}")
+            .ToList();
+
+        // CA3001／CA3003 以資料流追蹤 Controller 的參數；注入類漏洞的那一行不建議改用字串插值（RL2007）。
+        Assert.Contains("CA2100:12", findings);
+        Assert.Contains("CA3001:12", findings);
+        Assert.Contains("CA3003:17", findings);
+        Assert.DoesNotContain("RL2007:12", findings);
+        Assert.DoesNotContain("RL2007:17", findings);
+    }
+
+    [Fact]
     public async Task CreateReview_WithInvalidInput_ReturnsProblemDetails()
     {
         var response = await _client.PostAsJsonAsync("/api/reviews", new { fileName = "../evil.txt", code = "" });

@@ -9,6 +9,9 @@ public sealed class TaiwanTermsTests
     [InlineData("調用異步方法時要 await", "呼叫非同步方法時要 await")]
     [InlineData("源代碼中的變量", "原始碼中的變數")]
     [InlineData("事件處理程序可以使用 async void", "事件處理常式可以使用 async void")]
+    [InlineData("不要使用字串拼接，確保只包含合法的文件名稱字符", "不要使用字串串接，確保只包含合法的檔案名稱字元")]
+    [InlineData("檢查文件名與文件路徑", "檢查檔案名稱與檔案路徑")]
+    [InlineData("字符串不是字符", "字串不是字元")]
     public void Normalize_ReplacesMainlandTermsWithTaiwanTerms(string input, string expected) =>
         Assert.Equal(expected, TaiwanTerms.Normalize(input));
 }

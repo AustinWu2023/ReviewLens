@@ -347,6 +347,50 @@ public sealed class RoslynCodeAnalyzerTests
     }
 
     [Fact]
+    public async Task DynamicSqlCommands_AreReportedByCA2100_WithoutStringInterpolationAdvice()
+    {
+        var result = await AnalyzeAsync("""
+            using System.Data.Common;
+
+            public sealed class UserRepository
+            {
+                public object? ByName(DbConnection connection, string name)
+                {
+                    using DbCommand command = connection.CreateCommand();
+                    command.CommandText = "SELECT * FROM Users WHERE Name = '" + name + "'";
+                    return command.ExecuteScalar();
+                }
+
+                public object? ById(DbConnection connection, string id)
+                {
+                    using DbCommand command = connection.CreateCommand();
+                    command.CommandText = $"DELETE FROM Orders WHERE Id = '{id}'";
+                    return command.ExecuteScalar();
+                }
+
+                public object? Safe(DbConnection connection, string name)
+                {
+                    using DbCommand command = connection.CreateCommand();
+                    command.CommandText = "SELECT * FROM Users WHERE Name = @name";
+                    DbParameter parameter = command.CreateParameter();
+                    parameter.ParameterName = "@name";
+                    parameter.Value = name;
+                    command.Parameters.Add(parameter);
+                    return command.ExecuteScalar();
+                }
+
+                public string Greet(string name) => "Hello, " + name;
+            }
+            """);
+
+        Assert.Equal(["CA2100:8", "CA2100:15"], result.Diagnostics.Where(d => d.Id == "CA2100").Select(d => $"{d.Id}:{d.StartLine}").ToList());
+        Assert.All(result.Diagnostics.Where(d => d.Id == "CA2100"), d => Assert.Equal(FindingSeverity.Warning, d.Severity));
+
+        // SQL 串接改成插值一樣有 SQL Injection 的風險，因此 RL2007 只回報一般字串的串接。
+        Assert.Equal([30], result.Diagnostics.Where(d => d.Id == "RL2007").Select(d => d.StartLine).ToList());
+    }
+
+    [Fact]
     public async Task NullableAnnotations_DoNotProduceWarnings()
     {
         // 新專案範本預設開啟 Nullable；單檔分析看不到專案設定，不能因為使用 string? 就回報 CS8632。

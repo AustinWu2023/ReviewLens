@@ -29,7 +29,17 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
 
         // ConfigureAwait 主要針對類別庫；應用程式碼通常不需要，所以只列為 Info。
         ["CA2007"] = ReportDiagnostic.Info,
+
+        // 注入類漏洞。CA2100 依語法檢查 SQL 命令字串是否包含非常數的值；
+        // CA3001／CA3003／CA3006 以資料流追蹤外部輸入（例如 Controller 的參數）是否流入 SQL、檔案路徑或命令。
+        ["CA2100"] = ReportDiagnostic.Warn,
+        ["CA3001"] = ReportDiagnostic.Warn,
+        ["CA3003"] = ReportDiagnostic.Warn,
+        ["CA3006"] = ReportDiagnostic.Warn,
     };
+
+    /// <summary>注入類漏洞的規則（外部輸入流入 SQL、檔案路徑或命令）。</summary>
+    public static readonly IReadOnlySet<string> InjectionRules = new HashSet<string>(StringComparer.Ordinal) { "CA2100", "CA3001", "CA3003", "CA3006" };
 
     /// <summary>單檔分析時，因為缺少其他檔案或套件而必然出現的錯誤；略過並計數，不當成程式碼的問題。</summary>
     public static readonly IReadOnlySet<string> MissingReferenceDiagnostics = new HashSet<string>(StringComparer.Ordinal)
@@ -132,6 +142,10 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
                 ReviewLensRules.GuidelinePaths.GetValueOrDefault(diagnostic.Id, []),
                 diagnostic.Properties.GetValueOrDefault(ReviewLensRules.SuggestionProperty)));
         }
+
+        // 注入類漏洞的那一行不建議改用字串插值（RL2007）：插值一樣會把外部輸入直接放進 SQL、路徑或命令，應改用參數化或驗證輸入。
+        diagnostics.RemoveAll(d => d.Id == ReviewLensRules.StringInterpolation.Id &&
+            diagnostics.Any(i => InjectionRules.Contains(i.Id) && i.StartLine <= d.EndLine && d.StartLine <= i.EndLine));
 
         return new CodeAnalysisResult(
             diagnostics.OrderBy(d => d.StartLine).ThenBy(d => d.Id, StringComparer.Ordinal).ToList(),

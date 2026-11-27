@@ -7,7 +7,7 @@ ReviewLens 的 Finding 都來自 Roslyn 可以確認的診斷（`source: RoslynC
 | 來源 | 規則 | 說明 |
 | --- | --- | --- |
 | C# 編譯器 | `CSxxxx` | 語法錯誤與編譯器警告 |
-| 官方分析器 | `CAxxxx` | Microsoft.CodeAnalysis.NetAnalyzers 的 Warning 以上規則，另外啟用知識庫有文件的 CA1001、CA1031、CA1816、CA1849、CA2000（Warning）與 CA2007（Info，主要適用於類別庫） |
+| 官方分析器 | `CAxxxx` | Microsoft.CodeAnalysis.NetAnalyzers 的 Warning 以上規則，另外啟用知識庫有文件的 CA1001、CA1031、CA1816、CA1849、CA2000、CA2100、CA3001、CA3003、CA3006（Warning）與 CA2007（Info，主要適用於類別庫），見[注入類漏洞](#注入類漏洞) |
 | ReviewLens 規則 | `RLxxxx` | 官方分析器沒有涵蓋、但知識庫有對應官方文件的規範，見下方各表 |
 
 編譯器診斷的例外：
@@ -44,7 +44,7 @@ ReviewLens 的 Finding 都來自 Roslyn 可以確認的診斷（`source: RoslynC
 | `RL2004` | Info | `foreach` 的迴圈變數使用 `var` | 匿名型別 |
 | `RL2005` | Warning | 比較時使用 `&`、`\|`（不會短路） | 兩邊都不是比較運算（例如刻意兩邊都要執行的 `StepOne() & StepTwo()`）、整數的位元運算 |
 | `RL2006` | Info | `try-finally` 的 `finally` 只呼叫區域變數的 `Dispose`，應改用 `using` | 有 `catch`、`finally` 還有其他程式碼、處置的是欄位 |
-| `RL2007` | Info | 以 `+` 串接字串常值與其他值，應改用字串插值 | 全部是常數的串接（例如把長字串拆成多行） |
+| `RL2007` | Info | 以 `+` 串接字串常值與其他值，應改用字串插值 | 全部是常數的串接（例如把長字串拆成多行）；組合 SQL 指令的串接；與注入類診斷同一行的串接 |
 | `RL2008` | Warning | 在迴圈中以 `s += x` 或 `s = s + x` 累加字串，應改用 `StringBuilder` | 在迴圈內宣告的變數（每次都重新開始） |
 | `RL2009` | Info | 同一行宣告多個變數或欄位 | `for` 迴圈的初始化、分成多行的宣告 |
 | `RL2010` | Info | 註解放在程式碼同一行的後面 | XML 文件註解、前置處理指示詞後的註解 |
@@ -56,6 +56,19 @@ ReviewLens 的 Finding 都來自 Roslyn 可以確認的診斷（`source: RoslynC
 
 - `RL1007`、`RL1008` 與 `RL2001`～`RL2011` 的修正方式是機械式的（例如 `var` 改為明確型別、`"Hello, " + name` 改為 `$"Hello, {name}"`），由規則直接產生 `suggestion`，**不交給模型**：結果固定，也不會因為診斷變多而拖慢 Review。`summary` 會註明有幾項由規則提供。
 - 其他診斷的修正方式由 LLM 撰寫，見 [LLM 改善建議](llm-review.md)。
+
+## 注入類漏洞
+
+| 規則 | 檢查內容 | 備註 |
+| --- | --- | --- |
+| `CA2100` | SQL 命令字串（例如 `DbCommand.CommandText`）包含非常數的值 | 依語法判斷，不需要知道資料來源 |
+| `CA3001` | 外部輸入流入 SQL 命令 | 以資料流追蹤，例如 Controller 的參數 |
+| `CA3003` | 外部輸入流入檔案路徑 | 同上 |
+| `CA3006` | 外部輸入流入程序命令 | 同上 |
+
+- 這些診斷的那一行，`RL2007` 不會建議改用字串插值：插值一樣會把外部輸入直接放進 SQL、路徑或命令，應改用參數化命令或驗證輸入。組合 SQL 指令的串接（例如 `"SELECT * FROM Users WHERE Name = '" + name + "'"`）即使沒有觸發 CA2100，也不會建議改用插值。
+- Roslyn 抓不到的寫法（例如 EF Core 的 `FromSqlRaw`、Dapper 的 `Query`）由選用的 AI 規範檢查處理，依據是 [Secure Data Access](https://learn.microsoft.com/dotnet/framework/data/adonet/secure-data-access) 的「Parameterized Commands and SQL Injection」，見[官方文件片段的找法](llm-review.md#官方文件片段的找法)。
+- 權限相關的官方規則（例如 CA5391 防偽 token、CA5395 HttpVerb）在單檔分析下不會觸發，目前不支援。
 
 ## 官方文件引用
 

@@ -34,6 +34,23 @@ public sealed partial class KnowledgeSourceCatalogTests
     }
 
     [Fact]
+    public void EveryExplicitlyEnabledRule_HasAnOfficialDocumentForCitation()
+    {
+        Assert.All(
+            ReviewLens.Infrastructure.Reviews.Analysis.RoslynCodeAnalyzer.EnabledRules.Keys,
+            id => Assert.Contains(Catalog.Sources, s => s.RuleId == id));
+    }
+
+    [Fact]
+    public void SecurityDocuments_IncludeTheInjectionRules_AndGeneralSqlGuidance()
+    {
+        var security = Catalog.Sources.Where(s => s.Category == "Security").ToList();
+
+        Assert.Equal(["CA2100", "CA3001", "CA3003", "CA3006"], security.Where(s => s.RuleId is not null).Select(s => s.RuleId!).Order().ToList());
+        Assert.Contains(security, s => s.RuleId is null && s.Path == "docs/framework/data/adonet/secure-data-access.md");
+    }
+
+    [Fact]
     public void Find_IsExactPathMatch()
     {
         var source = Catalog.Find("docs/fundamentals/code-analysis/quality-rules/ca2007.md");
