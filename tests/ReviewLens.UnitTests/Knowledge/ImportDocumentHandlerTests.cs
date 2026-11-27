@@ -115,7 +115,7 @@ public sealed class ImportDocumentHandlerTests
 
     private sealed class FakeCatalog(params KnowledgeSource[] sources) : IKnowledgeSourceCatalog
     {
-        public string Revision => "test";
+        public IReadOnlyList<KnowledgeRepository> Repositories => [];
 
         public IReadOnlyCollection<KnowledgeSource> Sources => sources;
 

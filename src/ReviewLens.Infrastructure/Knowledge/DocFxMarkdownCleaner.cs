@@ -96,7 +96,8 @@ public static partial class DocFxMarkdownCleaner
     [GeneratedRegex(@"!\[[^\]]*\]\([^)]*\)")]
     private static partial Regex Image();
 
-    [GeneratedRegex(@"\[([^\]]+)\]\(xref:[^)]+\)")]
+    // 連結文字可以包含一層方括號，例如 [`[Authorize]` attribute](xref:...)。
+    [GeneratedRegex(@"\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\(xref:[^)]+\)")]
     private static partial Regex XrefLink();
 
     [GeneratedRegex(@"<xref:([^>?#]+)[^>]*>")]

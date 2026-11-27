@@ -35,6 +35,8 @@
    - 方法 → 「give methods names that are verbs」
    - Boolean 屬性 → 「name Boolean properties with an affirmative phrase」
    - `throw` → 「Use specific exception types」
+   - 用到 EF Core，且在迴圈中逐筆載入資料（巢狀 `foreach` 走訪迴圈變數的導覽屬性，或在迴圈內執行查詢）→ 「Load related entities eagerly when possible」「Beware of lazy loading」（N+1 查詢）
+   - Controller 沒有 `[Authorize]`，或有 `[AllowAnonymous]` → 「Apply the [Authorize] attribute to a controller or action」
    - 以串接或插值組合的 SQL 指令 → 「Use parameterized commands to guard against SQL injection attacks」（依 SQL 的結構判斷，例如 `SELECT 欄位 FROM`、`UPDATE … SET`；EF Core 會把插值轉成參數的 `FromSql` 等方法不算）
 2. 知識庫以規範條目切塊，所以每個查詢都對應一條規範。例如列舉分成「單數名稱」「不加 Enum 尾碼」「列舉值不加前置詞」「`[Flags]` 用複數」各一個查詢。
 3. 特殊情況：
@@ -54,7 +56,8 @@
 - 主要呼叫只寫診斷的改善建議。
 - 再對每個官方片段（最多 `MaxGuidelineChecks` 個，預設 6）各呼叫一次，只問「程式碼是否違反這段規範」，並要求模型附上規範原文。
 - 每次檢查都附上 Roslyn 解析出的宣告清單（行號、種類、名稱與型別），要求模型逐一判斷規範適用的每個名稱，避免只看第一個名稱就停下。
-- 規範講的是程式寫法而不是名稱時（例如 SQL 命令或檔案路徑怎麼組），要檢查對應的敘述與運算式，即使用的 API 和規範範例不同（例如規範以 ADO.NET 為例，程式碼用 EF Core 的 `FromSqlRaw`）。
+- 規範講的是程式寫法而不是名稱時（例如 SQL 命令或檔案路徑怎麼組），要檢查對應的敘述、運算式與 attribute，即使用的 API 和規範範例不同（例如規範以 ADO.NET 為例，程式碼用 EF Core 的 `FromSqlRaw`）。
+- 官方文件是在說明安全性或效能的做法、而不是寫成 DO／DO NOT 規則時（例如 EF Core 的延遲載入、ASP.NET Core 的 `[Authorize]`），把這個做法當成規則來檢查。
 - 判斷名稱時，模型要先把名稱拆成單字並標註詞性（例如 `SendInvoice` → 動詞＋名詞＝動詞片語），再依拆字結果判斷；規範允許多種形式時（例如「名詞、名詞片語或形容詞」），符合任一種就算符合。
 - 單一片段的檢查失敗時，只略過那一段。
 

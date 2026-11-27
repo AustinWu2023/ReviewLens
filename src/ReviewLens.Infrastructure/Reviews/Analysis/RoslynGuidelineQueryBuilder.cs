@@ -16,6 +16,9 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
 {
     // 每個查詢對應一條規範（知識庫以規範條目切塊）。依優先順序排列：越具體的訊號越前面，一般性的命名規範放在最後。
     public const string ParameterizedCommands = "Use parameterized commands to guard against SQL injection attacks";
+    public const string EagerLoading = "Load related entities eagerly when possible so that EF can fetch all the required data in one roundtrip";
+    public const string LazyLoading = "Beware of lazy loading: it is prone to producing unneeded extra roundtrips (the N+1 problem)";
+    public const string AuthorizeAttribute = "Apply the [Authorize] attribute to a controller or action to limit access to authenticated users; [AllowAnonymous] bypasses authorization";
     public const string SpecificExceptions = "Use specific exception types to provide meaningful error messages";
     public const string CatchOnlyHandled = "Only catch exceptions that can be properly handled; avoid catching general exceptions";
     public const string BlockingTasks = "Write code that awaits tasks in a nonblocking manner: use await instead of Task.Wait or Task.Result";
@@ -96,6 +99,10 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
             .Concat(nodes.OfType<VariableDeclaratorSyntax>().Select(v => v.Identifier.ValueText));
 
         AddIf(SqlStrings.ContainsDynamicSql(root), ParameterizedCommands);
+        var loadsRelatedDataInLoop = UsesEfCore(nodes) && nodes.OfType<CommonForEachStatementSyntax>().Any(LoadsDataPerItem);
+        AddIf(loadsRelatedDataInLoop, EagerLoading);
+        AddIf(loadsRelatedDataInLoop, LazyLoading);
+        AddIf(types.Any(IsController) && (!HasAttribute(nodes, "Authorize") || HasAttribute(nodes, "AllowAnonymous")), AuthorizeAttribute);
         AddIf(nodes.Any(n => n is ThrowStatementSyntax or ThrowExpressionSyntax), SpecificExceptions);
         AddIf(nodes.Any(n => n is CatchClauseSyntax), CatchOnlyHandled);
         AddIf(nodes.OfType<MemberAccessExpressionSyntax>().Any(m => m.Name.Identifier.ValueText is "Result" or "Wait" or "GetResult"), BlockingTasks);
@@ -181,11 +188,55 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
 
     private static readonly string[] Priority =
     [
-        ParameterizedCommands, SpecificExceptions, CatchOnlyHandled, BlockingTasks, AsyncSuffix, DerivedClassNames, NewVersionNames, LanguageSpecificNames,
+        ParameterizedCommands, AuthorizeAttribute, EagerLoading, LazyLoading, SpecificExceptions, CatchOnlyHandled, BlockingTasks, AsyncSuffix, DerivedClassNames, NewVersionNames, LanguageSpecificNames,
         HungarianNotation, BooleanProperties, CollectionProperties, PropertiesMatchingGetMethods, EventBeforeAfter, EventNames,
         FlagsEnumNames, EnumNames, EnumFlagsSuffix, EnumSuffix, EnumValuePrefix, GenericTypeParameters, ClassPrefix, TypeNames, InterfaceNames,
         MethodNames, PropertyNames, ParameterNames, VariableNames, Abbreviations, Readability, AsyncGuidelines,
     ];
+
+    /// <summary>EF Core 查詢的訊號：using Microsoft.EntityFrameworkCore、DbContext／DbSet 型別，或 Include、ToListAsync 等 EF Core 特有的方法。</summary>
+    private static bool UsesEfCore(IReadOnlyList<SyntaxNode> nodes) =>
+        nodes.OfType<UsingDirectiveSyntax>().Any(u => u.Name?.ToString() == "Microsoft.EntityFrameworkCore") ||
+        nodes.OfType<IdentifierNameSyntax>().Any(i => i.Identifier.ValueText is "DbContext" or "DbSet" ||
+            i.Identifier.ValueText.EndsWith("DbContext", StringComparison.Ordinal)) ||
+        nodes.OfType<GenericNameSyntax>().Any(g => g.Identifier.ValueText == "DbSet") ||
+        nodes.OfType<MemberAccessExpressionSyntax>().Any(m => EfCoreMethods.Contains(m.Name.Identifier.ValueText));
+
+    private static readonly HashSet<string> EfCoreMethods = new(StringComparer.Ordinal)
+    {
+        "Include", "ThenInclude", "AsNoTracking", "ToListAsync", "FirstOrDefaultAsync", "SingleOrDefaultAsync", "AnyAsync", "CountAsync", "LoadAsync",
+    };
+
+    /// <summary>會實際執行查詢的方法；在迴圈中呼叫時，每個項目都會多一次資料庫往返。</summary>
+    private static readonly HashSet<string> QueryExecutionMethods = new(StringComparer.Ordinal)
+    {
+        "ToList", "ToListAsync", "ToArray", "ToArrayAsync", "First", "FirstOrDefault", "FirstOrDefaultAsync", "Single", "SingleOrDefault",
+        "SingleOrDefaultAsync", "Count", "CountAsync", "Any", "AnyAsync", "Find", "FindAsync", "Load", "LoadAsync", "Sum", "SumAsync",
+    };
+
+    /// <summary>
+    /// 迴圈對每個項目各讀一次資料（N+1 的典型寫法）：迴圈內再走訪迴圈變數的導覽屬性（<c>foreach (var post in blog.Posts)</c>），
+    /// 或在迴圈內執行查詢（<c>db.Posts.Where(...).ToList()</c>、<c>await db.Posts.CountAsync(...)</c>）。
+    /// </summary>
+    private static bool LoadsDataPerItem(CommonForEachStatementSyntax loop)
+    {
+        var variable = loop is ForEachStatementSyntax f ? f.Identifier.ValueText : null;
+        var body = loop.Statement.DescendantNodesAndSelf().ToList();
+        var nestedOverNavigation = variable is not null && body.OfType<ForEachStatementSyntax>().Any(inner =>
+            inner.Expression is MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax owner } && owner.Identifier.ValueText == variable);
+        var queryPerItem = body.OfType<InvocationExpressionSyntax>().Any(i =>
+            i.Expression is MemberAccessExpressionSyntax member && QueryExecutionMethods.Contains(member.Name.Identifier.ValueText) &&
+            member.Expression.DescendantNodesAndSelf().OfType<MemberAccessExpressionSyntax>().Any());
+        return nestedOverNavigation || queryPerItem;
+    }
+
+    /// <summary>ASP.NET Core Controller：繼承 Controller／ControllerBase，或標註 [ApiController]。</summary>
+    private static bool IsController(TypeDeclarationSyntax type) =>
+        type.BaseList?.Types.Any(b => SimpleName(b.Type) is "Controller" or "ControllerBase") == true ||
+        type.AttributeLists.SelectMany(l => l.Attributes).Any(a => SimpleName(a.Name) is "ApiController" or "ApiControllerAttribute");
+
+    private static bool HasAttribute(IReadOnlyList<SyntaxNode> nodes, string name) =>
+        nodes.OfType<AttributeSyntax>().Any(a => SimpleName(a.Name) == name || SimpleName(a.Name) == name + "Attribute");
 
     private static bool IsAsyncMethod(MethodDeclarationSyntax method) =>
         method.Modifiers.Any(SyntaxKind.AsyncKeyword) ||

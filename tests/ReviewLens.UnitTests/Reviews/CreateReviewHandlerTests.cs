@@ -293,7 +293,7 @@ public sealed class CreateReviewHandlerTests
 
     private sealed class FakeCatalog : IKnowledgeSourceCatalog
     {
-        public string Revision => "test";
+        public IReadOnlyList<KnowledgeRepository> Repositories => [];
 
         public IReadOnlyCollection<KnowledgeSource> Sources => [Ca2000, Guideline];
 

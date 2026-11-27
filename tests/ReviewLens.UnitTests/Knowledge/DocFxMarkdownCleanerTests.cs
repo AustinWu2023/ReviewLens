@@ -28,6 +28,7 @@ public sealed class DocFxMarkdownCleanerTests
     [InlineData("Call <xref:System.Threading.Tasks.Task.ConfigureAwait%2A>.", "Call System.Threading.Tasks.Task.ConfigureAwait.")]
     [InlineData("Use <xref:System.String?displayProperty=nameWithType>.", "Use System.String.")]
     [InlineData("See [ConfigureAwait](xref:System.Threading.Tasks.Task.ConfigureAwait*).", "See ConfigureAwait.")]
+    [InlineData("Apply the [`[Authorize]` attribute](xref:Microsoft.AspNetCore.Authorization.AuthorizeAttribute).", "Apply the `[Authorize]` attribute.")]
     [InlineData("Read [the guide](../async.md#tasks) first.", "Read the guide first.")]
     [InlineData("![diagram](media/flow.png)Text", "Text")]
     public void KeepsOnlyReadableText(string input, string expected) =>

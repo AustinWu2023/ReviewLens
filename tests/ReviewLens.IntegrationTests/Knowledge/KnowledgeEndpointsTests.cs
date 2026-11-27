@@ -32,6 +32,24 @@ public sealed class KnowledgeEndpointsTests(ApiFactory factory) : IClassFixture<
         Assert.Equal(SourceUrl, top.GetProperty("sourceUrl").GetString());
     }
 
+    [Theory]
+    [InlineData("entity-framework/core/performance/efficient-querying.md", "https://learn.microsoft.com/ef/core/performance/efficient-querying")]
+    [InlineData("aspnetcore/mvc/security/authorization/simple.md", "https://learn.microsoft.com/aspnet/core/mvc/security/authorization/simple")]
+    public async Task ImportDocument_FromOtherOfficialRepositories_IsAccepted(string sourcePath, string sourceUrl)
+    {
+        // 內容與其他測試不同，避免影響共用知識庫中的檢索結果。
+        var response = await _client.PostAsJsonAsync("/api/knowledge/import", new
+        {
+            title = "Other repository",
+            sourceUrl,
+            content = $"# Other repository\n\n## Section\n\nDocument imported from {sourcePath}.",
+            sourcePath,
+            sourceRevision = "2e943ce2b1e5ac26e24adde04827d22f2fe7885d",
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     [Fact]
     public async Task ImportDocument_PathNotInWhitelist_Returns400()
     {

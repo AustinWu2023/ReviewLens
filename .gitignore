@@ -42,3 +42,5 @@ secrets.json
 
 # 下載的 dotnet/docs 原始文件不提交，避免重新散布（計畫書 6.3）
 datasets/microsoft-docs/dotnet-docs/
+datasets/microsoft-docs/entityframework-docs/
+datasets/microsoft-docs/aspnetcore-docs/

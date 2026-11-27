@@ -68,7 +68,7 @@ ReviewLens 的 Finding 都來自 Roslyn 可以確認的診斷（`source: RoslynC
 
 - 這些診斷的那一行，`RL2007` 不會建議改用字串插值：插值一樣會把外部輸入直接放進 SQL、路徑或命令，應改用參數化命令或驗證輸入。組合 SQL 指令的串接（例如 `"SELECT * FROM Users WHERE Name = '" + name + "'"`）即使沒有觸發 CA2100，也不會建議改用插值。
 - Roslyn 抓不到的寫法（例如 EF Core 的 `FromSqlRaw`、Dapper 的 `Query`）由選用的 AI 規範檢查處理，依據是 [Secure Data Access](https://learn.microsoft.com/dotnet/framework/data/adonet/secure-data-access) 的「Parameterized Commands and SQL Injection」，見[官方文件片段的找法](llm-review.md#官方文件片段的找法)。
-- 權限相關的官方規則（例如 CA5391 防偽 token、CA5395 HttpVerb）在單檔分析下不會觸發，目前不支援。
+- 權限相關的官方規則（例如 CA5391 防偽 token、CA5395 HttpVerb）在單檔分析下不會觸發。授權問題（例如 `[AllowAnonymous]` 讓 `[Authorize]` 失效）由選用的 AI 規範檢查處理，依據 ASP.NET Core 官方的 MVC 授權文件。
 
 ## 官方文件引用
 
