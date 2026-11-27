@@ -1,0 +1,64 @@
+# Roslyn 規則
+
+ReviewLens 的 Finding 都來自 Roslyn 可以確認的診斷（`source: RoslynConfirmed`），共有三個來源。每個診斷都會依規則編號，找出對應的官方文件段落作為引用。
+
+## 規則來源
+
+| 來源 | 規則 | 說明 |
+| --- | --- | --- |
+| C# 編譯器 | `CSxxxx` | 語法錯誤與編譯器警告 |
+| 官方分析器 | `CAxxxx` | Microsoft.CodeAnalysis.NetAnalyzers 的 Warning 以上規則，另外啟用知識庫有文件的 CA1001、CA1031、CA1816、CA1849、CA2000（Warning）與 CA2007（Info，主要適用於類別庫） |
+| ReviewLens 規則 | `RLxxxx` | 官方分析器沒有涵蓋、但知識庫有對應官方文件的規範，見下方各表 |
+
+編譯器診斷的例外：
+
+- 單檔分析時，因缺少其他檔案而必然出現的錯誤（例如 CS0246 找不到型別）會略過，並在 `summary` 註明略過幾項。
+- Source Generator 產生實作的 partial 成員（例如 `[GeneratedRegex]`、`[LibraryImport]`、`[LoggerMessage]` 的 CS8795）也會略過。
+- 新版 C# 編譯器已不再回報 CS1998（async 方法沒有 await），因此這類情況不會出現在結果中。
+
+## 非同步與命名（RL0001、RL1001～RL1008）
+
+| 規則 | 嚴重程度 | 檢查內容 | 不回報的情況 |
+| --- | --- | --- | --- |
+| `RL0001` | Warning | `async void` 方法 | 事件處理常式 |
+| `RL1001` | Warning | 介面名稱沒有 `I` 前綴 | — |
+| `RL1002` | Warning | 型別名稱不是 PascalCase | — |
+| `RL1003` | Warning | 方法、屬性、事件名稱不是 PascalCase | 覆寫、明確介面實作、建構子與運算子 |
+| `RL1004` | Warning | 參數名稱不是 camelCase | 名稱為 `_` |
+| `RL1005` | Warning | public／protected 欄位與常數不是 PascalCase，或加了前綴（設計指南） | — |
+| `RL1006` | Info | 私有／內部欄位不是 `_camelCase`、static 不是 `s_`、thread static 不是 `t_`、常數不是 PascalCase | 自動屬性的支援欄位、列舉成員 |
+| `RL1007` | Warning | 同一型別中同時有屬性 `X` 與方法 `GetX`（設計指南 Names of Properties：通常代表屬性其實應該是方法） | 索引子、覆寫、明確介面實作 |
+| `RL1008` | Warning | 匈牙利命名法（設計指南 Word Choice）：參數、區域變數與欄位的小寫前綴與宣告型別對得上，例如 `int iWeight`、`bool bExpress`、`string strName`、`decimal dRate` | 前綴與型別對不上（例如 `string iPhone`，交給 AI 判斷）、覆寫、明確介面實作、P/Invoke 的參數 |
+
+`RL1006` 依據的是 C# 識別碼命名慣例，這是 dotnet/docs 與 .NET Runtime 團隊的慣例，各團隊可以採用不同慣例，因此列為 Info。
+
+## 程式碼慣例（RL2001～RL2011）
+
+依據 [C# 程式碼慣例](https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions)。這份文件同樣是 dotnet/docs 團隊的慣例，因此風格類規則列為 Info；可能造成執行階段錯誤或效能問題的列為 Warning。
+
+| 規則 | 嚴重程度 | 檢查內容 | 不回報的情況 |
+| --- | --- | --- | --- |
+| `RL2001` | Info | 使用語言關鍵字（`int`、`string`），而不是 `Int32`、`System.String` | `using` 別名、`nameof`、XML 文件註解；`IntPtr`／`UIntPtr`（Interop 常用） |
+| `RL2002` | Info | 宣告使用 `uint`、`ulong`、`ushort` | 覆寫、介面實作、`extern`／`DllImport` 方法、`StructLayout` 結構 |
+| `RL2003` | Info | 型別無法從右側看出時使用 `var`（文件只認 `new`、明確轉型與常值） | 匿名型別、LINQ 查詢結果、`for` 迴圈變數、無法解析的型別 |
+| `RL2004` | Info | `foreach` 的迴圈變數使用 `var` | 匿名型別 |
+| `RL2005` | Warning | 比較時使用 `&`、`\|`（不會短路） | 兩邊都不是比較運算（例如刻意兩邊都要執行的 `StepOne() & StepTwo()`）、整數的位元運算 |
+| `RL2006` | Info | `try-finally` 的 `finally` 只呼叫區域變數的 `Dispose`，應改用 `using` | 有 `catch`、`finally` 還有其他程式碼、處置的是欄位 |
+| `RL2007` | Info | 以 `+` 串接字串常值與其他值，應改用字串插值 | 全部是常數的串接（例如把長字串拆成多行） |
+| `RL2008` | Warning | 在迴圈中以 `s += x` 或 `s = s + x` 累加字串，應改用 `StringBuilder` | 在迴圈內宣告的變數（每次都重新開始） |
+| `RL2009` | Info | 同一行宣告多個變數或欄位 | `for` 迴圈的初始化、分成多行的宣告 |
+| `RL2010` | Info | 註解放在程式碼同一行的後面 | XML 文件註解、前置處理指示詞後的註解 |
+| `RL2011` | Info | 自訂委派型別，應改用 `Func<>`／`Action<>` | 參數有 `ref`／`out`／`in`／`params`、指標、超過 16 個參數、`UnmanagedFunctionPointer` |
+
+直接 catch `Exception` 由官方的 CA1031 回報。需要語意判斷的慣例（例如不使用縮寫）不在規則範圍內，由選用的 [AI 規範檢查](llm-review.md#額外問題規範檢查)處理。
+
+## 修正方式
+
+- `RL1007`、`RL1008` 與 `RL2001`～`RL2011` 的修正方式是機械式的（例如 `var` 改為明確型別、`"Hello, " + name` 改為 `$"Hello, {name}"`），由規則直接產生 `suggestion`，**不交給模型**：結果固定，也不會因為診斷變多而拖慢 Review。`summary` 會註明有幾項由規則提供。
+- 其他診斷的修正方式由 LLM 撰寫，見 [LLM 改善建議](llm-review.md)。
+
+## 官方文件引用
+
+1. 由規則編號決定文件：CA／IDE 規則依白名單（[`sources.json`](../datasets/microsoft-docs/sources.json)）的 `ruleId`，RL 規則依規則本身指定的設計指南或慣例文件。
+2. 在這幾份文件內檢索最相關的段落，作為 Finding 的 `references`。
+3. 沒有對應文件的診斷（例如 CS 編譯器警告）不附引用。
