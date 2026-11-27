@@ -280,6 +280,7 @@ curl -X POST http://localhost:5080/api/reviews \
   | ReviewLens 規則 | `RL1005` | public／protected 欄位與常數用 PascalCase、不加前綴（設計指南） |
   | ReviewLens 規則 | `RL1006`（Info） | 私有／內部欄位用 `_camelCase`、static 用 `s_`、thread static 用 `t_`、常數用 PascalCase。依據是 C# 識別碼命名慣例（dotnet/docs 與 .NET Runtime 團隊的慣例，各團隊可採用不同慣例），因此列為 Info |
   | ReviewLens 規則 | `RL1007` | 同一型別中同時有屬性 `X` 與方法 `GetX`（設計指南 Names of Properties：通常代表屬性其實應該是方法）。索引子、覆寫與明確介面實作不回報；修正方式由規則直接產生 |
+  | ReviewLens 規則 | `RL1008` | 匈牙利命名法（設計指南 Word Choice）：參數、區域變數與欄位的小寫前綴與宣告型別對得上時回報，例如 `int iWeight`、`bool bExpress`、`string strName`、`decimal dRate`。前綴與型別對不上的寫法（例如 `string iPhone`）交給 AI 判斷；覆寫、明確介面實作與 P/Invoke 的參數不回報；修正方式由規則直接產生 |
   | ReviewLens 規則 | `RL2001`～`RL2011` | C# 程式碼慣例中可以確定判斷的條目，見下表 |
 
   `RL2001`～`RL2011` 依據 [C# 程式碼慣例](https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions)。這份文件是 dotnet/docs 團隊的慣例，各團隊可以採用不同慣例，因此風格類規則列為 Info；可能造成執行階段錯誤或效能問題的列為 Warning：
@@ -374,7 +375,7 @@ scripts/review-changes.sh src/Orders/OrderService.cs origin/develop   # 與其�
 - 對名稱的說法若與 Roslyn 的宣告資訊矛盾就不採用（見 [Review 評估](#review-評估)），例如以 `Is`／`Can`／`Has`／`Should`／`Supports`／`Allows` 開頭的布林屬性被說成動詞片語；介面名稱被說成「應使用形容詞片語」（規範同樣允許名詞，說名稱是動詞的仍會採用）；把名稱的種類講錯，例如說「類別名稱應使用名詞」，但點名的 `CountWords` 其實是方法。說名稱使用縮寫、但點名的單字都是廣為接受的縮寫（`Html`、`Xml`、`Id`、`Sms` 等 .NET API 本身就在使用的縮寫）時也不採用。
 - 嚴重程度最高只到 Warning（官方建議不等於編譯錯誤）。
 
-> 為什麼預設關閉：qwen3.6:35b-a3b 加上獨立規範檢查，在 [Review 評估](#review-評估)最新的 66 段語意案例中找到率為 93.4%，已達計畫目標（≥ 60%）；乾淨程式碼整體的誤報率兩輪為 4.4～6.9%（平均 5.6%），在目標（≤ 5%）上下，加入「種類不符」的驗證後以同一批回應重新計分為 4.4%，但這條規則還沒經過完整評估。單輪結果之間仍有約 2 個百分點的差異。開啟後 Review 平均約 8 秒（不開啟約 1.5 秒）。開啟後找到的問題大多正確，但不能當成「沒有問題」的依據。改善建議本身仍可能有錯，請把它當成參考。
+> 為什麼預設關閉：qwen3.6:35b-a3b 加上獨立規範檢查，在 [Review 評估](#review-評估)最新的 66 段語意案例中找到率為 93.4%（匈牙利命名改由 Roslyn 判斷後，以同一批回應計算 61 段為 93.7%），已達計畫目標（≥ 60%）；乾淨程式碼整體的誤報率兩輪為 4.4～6.9%（平均 5.6%），在目標（≤ 5%）上下，加入「種類不符」的驗證後以同一批回應重新計分為 4.4%，但這條規則還沒經過完整評估。單輪結果之間仍有約 2 個百分點的差異。開啟後 Review 平均約 8 秒（不開啟約 1.5 秒）。開啟後找到的問題大多正確，但不能當成「沒有問題」的依據。改善建議本身仍可能有錯，請把它當成參考。
 - 驗證失敗時回傳 400，格式為 ProblemDetails：
 
 ```json
@@ -591,6 +592,16 @@ curl -G http://localhost:5080/api/knowledge/search --data-urlencode "query=Confi
 - **驗證案例的退步**：`exception-quota-suffix`（5 / 6 → 0 / 6）與 `collection-voucher-suffix`（5 / 6 → 2 / 6）的行號都對，但訊息只說「衍生類別名稱應以基底類別名稱結尾」，沒有指出應加上 `Exception`／`Collection` 後綴；`generic-parameters-without-t`、`generic-key-value` 有幾次沒有回報。這批案例已凍結，不針對它們調整。
 - **評估的限制**：`input` 是看到 `clean-generic-converter` 的誤報後才加入；`abbreviated-property` 在完整評估中是 6 / 6，但小量重跑時有時只有 0～2 / 6，單一案例的結果仍不穩定。
 
+**匈牙利命名改由 Roslyn 判斷後**（2026-11-27）：新增 `RL1008`，前綴與宣告型別對得上的匈牙利命名改為確定性檢查。評估集中 `hungarian-*` 4 段與 `type-in-variable-name`（`string strName`）改為 Roslyn 確定性案例，5 段在 Roslyn 檢查中都在預期行號回報。LLM 語意案例由 66 段變為 61 段，驗證案例由 10 段變為 9 段（`hungarian-bool-parameter` 原為驗證案例）。沒有重跑評估，以上一輪保存的回應重新計算：
+
+| 指標 | 第一輪 | 第二輪 | 平均 |
+| --- | --- | --- | --- |
+| 規範檢查：找到率（61 段） | 93.4% | 94% | **93.7%** |
+| 驗證案例找到率（9 段） | 77.8% | 77.8% | **77.8%** |
+
+- 驗證案例找到率下降，是因為移出的 `hungarian-bool-parameter` 原本 6 / 6 都找到；剩下的 9 段結果沒有變化。乾淨程式碼沒有 `RL1008` 的診斷，誤報率不受影響。
+- 前綴與型別對不上的匈牙利命名（例如宣告成 `object` 的 `strName`）仍由模型判斷，評估集目前沒有這類案例。
+
 詳細結果與先前版本的評估見 [`docs/review-evaluation.md`](docs/review-evaluation.md)。換用其他模型或調整 Prompt 後，用 `scripts/evaluate-review.sh` 重新比較。
 
 ### 公開 Demo 範例
@@ -711,11 +722,11 @@ flowchart TB
 dotnet test
 ```
 
-目前共 423 個測試：
+目前共 434 個測試：
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 353 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊（含規範條目切塊）、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、程式碼慣例規則的正反例、規則產生的修正方式與 Review 評估案例、Nullable 註記、語法錯誤、缺少參考、Source Generator 的 partial 成員）、台灣用語轉換、建立 Review 與引用、規則提供修正方式時不呼叫 LLM、只審查異動行、依程式碼結構產生規範查詢與 RRF 合併、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、命名大小寫、規範原文、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定、獨立規範檢查、以 Roslyn 宣告資訊排除與名稱矛盾的說法（含基底型別與集合介面的後綴、非 `[Flags]` 列舉的複數、肯定前綴的布林屬性、廣為接受的縮寫、介面名稱的形容詞說法、名稱種類講錯的說法）、規範檢查附上宣告清單、`RL1007` 屬性與 Get 方法同名 |
+| `ReviewLens.UnitTests` | 364 | Domain 不變條件與狀態轉換、Value Object、強型別 Id、Mapper、Embedding 維度檢查、文件去重與白名單、DocFX 語法清除與切塊（含規範條目切塊）、`sources.json` 內容檢查、關鍵字查詢與 RRF 合併、Roslyn 分析（官方 CA 規則、自訂規則含欄位命名、程式碼慣例規則的正反例、規則產生的修正方式與 Review 評估案例、Nullable 註記、語法錯誤、缺少參考、Source Generator 的 partial 成員）、台灣用語轉換、建立 Review 與引用、規則提供修正方式時不呼叫 LLM、只審查異動行、依程式碼結構產生規範查詢與 RRF 合併、送給 LLM 的片段紀錄、LLM 回應驗證（行號、引用、重複、命名大小寫、規範原文、嚴重程度、逾時與格式錯誤）、JSON Schema、Prompt 與思考模式設定、獨立規範檢查、以 Roslyn 宣告資訊排除與名稱矛盾的說法（含基底型別與集合介面的後綴、非 `[Flags]` 列舉的複數、肯定前綴的布林屬性、廣為接受的縮寫、介面名稱的形容詞說法、名稱種類講錯的說法）、規範檢查附上宣告清單、`RL1007` 屬性與 Get 方法同名、`RL1008` 匈牙利命名（前綴與型別對得上才回報） |
 | `ReviewLens.IntegrationTests` | 70 | 所有 API、驗證錯誤（含白名單、檢索模式、`sourcePath` 數量與 `changedLines` 範圍）、只審查異動行、除錯資訊（`debug=true` 與 `Reviews:AllowDebug`）、依文件路徑篩選、每份文件的片段數上限、健康檢查（含資料庫與 Ollama 連不上的情況）、Swagger、架構規則、資料庫儲存（含 Finding）與三種檢索模式、Review 附官方引用、連不上 Ollama 時的 Review、bge-m3 與 qwen3.5 |
 
 有些測試需要外部服務，偵測不到時會自動略過：
@@ -769,7 +780,7 @@ flowchart LR
 | NuGet 套件 | 只參考 API 執行環境的 .NET 10 與 ASP.NET Core 共用架構（以及 API 本身附帶的 `Microsoft.*` 組件） | 其他套件的型別（例如 Newtonsoft.Json、Dapper）無法解析，影響同上 |
 | `targetFramework` | 只記錄在結果中 | 不論填哪個版本，都用 .NET 10 的參考組件與最新的 C# 語言版本分析 |
 | `.editorconfig` 與專案設定 | 不讀取；規則嚴重程度固定（見[建立 Code Review](#建立-code-review)）；Nullable 只開啟註記（可以使用 `string?`，不會出現 CS8632）；隱含 `using` 固定為一般主控台專案的那一組 | 團隊自訂的命名或樣式規則不會套用；不知道專案是否開啟 Nullable，因此不回報可能為 null 的警告（例如 CS8602） |
-| 規則範圍 | 編譯器、NetAnalyzers（CA 規則）與 ReviewLens 自訂規則（RL0001、RL1001～RL1007、RL2001～RL2011） | 不含 IDE 程式碼樣式規則（IDExxxx）；命名規範由 RL 規則代替 IDE1006，只涵蓋介面、型別、方法／屬性／事件、參數與欄位，不檢查區域變數（AI 提出的大小寫問題也一律不採用，因此區域變數的大小寫不會被指出）；程式碼慣例由 RL2001～RL2011 代替 IDE0007／IDE0008、IDE0049 等規則，無法讀取專案的 `.editorconfig` 調整 |
+| 規則範圍 | 編譯器、NetAnalyzers（CA 規則）與 ReviewLens 自訂規則（RL0001、RL1001～RL1008、RL2001～RL2011） | 不含 IDE 程式碼樣式規則（IDExxxx）；命名規範由 RL 規則代替 IDE1006，只涵蓋介面、型別、方法／屬性／事件、參數與欄位，不檢查區域變數（AI 提出的大小寫問題也一律不採用，因此區域變數的大小寫不會被指出）；程式碼慣例由 RL2001～RL2011 代替 IDE0007／IDE0008、IDE0049 等規則，無法讀取專案的 `.editorconfig` 調整 |
 | 程式碼長度 | 上限 100,000 字元；超過 8,000 字元時只做 Roslyn 分析與官方引用 | 長檔案不會有 AI 改善建議 |
 | 審查範圍 | 可用 `changedLines` 只審查異動行，但仍需提交整個檔案 | 一次只能送一個檔案；要審查整個 Pull Request 時，需要逐一對每個異動的檔案呼叫（`scripts/review-changes.sh`） |
 
@@ -800,7 +811,6 @@ flowchart LR
 ### Review 品質
 
 - **降低規範誤用**：複數、後綴、事件時態、慣用參數名稱、「依型別命名」、介面的形容詞說法與名稱種類講錯的誤報已由 Roslyn 宣告資訊排除；剩下的誤報大多是可以當名詞也可以當動詞的單字（類別 `Download`、屬性 `ExpiresAt`）。要處理前，需要先定好判斷原則（例如以 .NET API 的實際命名為依據），避免看到結果才調整。
-- **匈牙利命名改由 Roslyn 判斷**：前綴與宣告型別對得上時（例如 `int iWeight`、`bool bExpress`、`string sMessage`）可以確定判斷，前綴與型別對不上的寫法仍交給模型。
 - **提高送出規範後的找到率**：預期條目送出後模型約 95% 會指出；仍漏報或不穩定的有陣列屬性的 `Array` 後綴、泛型參數缺少 `T` 前綴，以及「以基底類別名稱結尾」的訊息沒有說出應加的後綴。每次調整後都需要另一批未參與調整的驗證案例。
 - **預設開啟規範檢查**：找到率穩定達到 60% 以上、誤報率 ≤ 5% 後，預設開啟「額外問題」（`Ollama:AllowAdditionalFindings`），並讓它參與「有沒有問題」的判定。
 - **語言檢查**：qwen3.6:35b-a3b 與 qwen3.5:9b 在評估中 100% 使用中文（qwen2.5:3b 只有 8～41%），但程式沒有檢查語言；換用其他模型時應以評估的中文比例確認。

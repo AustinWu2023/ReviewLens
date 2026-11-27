@@ -344,6 +344,7 @@
         "section": "Implicitly typed local variables",
         "item": "variable names to specify the type"
       },
+      "roslynRule": "RL1008",
       "code": [
         "public sealed class Prompt",
         "{",
@@ -912,6 +913,7 @@
         "section": "Word Choice",
         "item": "Hungarian notation"
       },
+      "roslynRule": "RL1008",
       "code": [
         "public sealed class Shipment",
         "{",
@@ -1618,6 +1620,7 @@
         "section": "Word Choice",
         "item": "Hungarian notation"
       },
+      "roslynRule": "RL1008",
       "code": [
         "public sealed class Mailer",
         "{",
@@ -2501,6 +2504,7 @@
         "section": "Word Choice",
         "item": "Hungarian notation"
       },
+      "roslynRule": "RL1008",
       "code": [
         "public sealed class Pricing",
         "{",
@@ -2912,6 +2916,7 @@
         "section": "Word Choice",
         "item": "Hungarian notation"
       },
+      "roslynRule": "RL1008",
       "code": [
         "public sealed class FeatureSwitch",
         "{",

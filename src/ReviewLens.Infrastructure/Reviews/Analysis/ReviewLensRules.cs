@@ -59,6 +59,15 @@ public static class ReviewLensRules
         "Property '{0}' matches the name of the method '{1}'; keep only one of them",
         "Naming");
 
+    /// <summary>
+    /// 設計指南 Word Choice：不要使用匈牙利命名法。只回報前綴與宣告型別對得上的情況（例如 int iWeight、string strName），
+    /// 前綴與型別對不上的寫法交給 AI 判斷。
+    /// </summary>
+    public static readonly DiagnosticDescriptor HungarianNotation = Rule(
+        "RL1008", "Don't use Hungarian notation",
+        "'{0}' uses Hungarian notation; the prefix '{1}' only repeats the type '{2}'",
+        "Naming");
+
     // RL2001～RL2011：C# 程式碼慣例（coding-conventions.md）。這份文件是 dotnet/docs 團隊的慣例，
     // 各團隊可以採用不同慣例，因此風格類規則列為 Info；可能造成執行階段錯誤或效能問題的列為 Warning。
 
@@ -137,6 +146,7 @@ public static class ReviewLensRules
         ["RL1005"] = [Docs + "names-of-type-members.md", Docs + "capitalization-conventions.md"],
         ["RL1006"] = ["docs/csharp/fundamentals/coding-style/identifier-names.md"],
         ["RL1007"] = [Docs + "names-of-type-members.md"],
+        ["RL1008"] = [Docs + "general-naming-conventions.md"],
         ["RL2001"] = [CodingConventions],
         ["RL2002"] = [CodingConventions],
         ["RL2003"] = [CodingConventions],
@@ -151,7 +161,7 @@ public static class ReviewLensRules
     };
 
     public static ImmutableArray<DiagnosticAnalyzer> Analyzers { get; } =
-        [new AsyncVoidAnalyzer(), new NamingAnalyzer(), new LanguageGuidelinesAnalyzer(), new StyleGuidelinesAnalyzer()];
+        [new AsyncVoidAnalyzer(), new NamingAnalyzer(), new HungarianNotationAnalyzer(), new LanguageGuidelinesAnalyzer(), new StyleGuidelinesAnalyzer()];
 
     private const string CodingConventions = "docs/csharp/fundamentals/coding-style/coding-conventions.md";
 
