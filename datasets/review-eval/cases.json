@@ -1014,6 +1014,7 @@
         "section": "Names of Properties",
         "item": "match the name of \"Get\" methods"
       },
+      "roslynRule": "RL1007",
       "code": [
         "public sealed class Basket",
         "{",

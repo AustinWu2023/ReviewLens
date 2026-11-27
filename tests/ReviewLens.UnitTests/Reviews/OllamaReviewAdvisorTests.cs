@@ -155,6 +155,28 @@ public sealed class OllamaReviewAdvisorTests
         Assert.Empty(advice.Findings);
     }
 
+    [Fact]
+    public void GuidelineCheckPrompt_ListsDeclaredNames_OneLinePerDeclaration()
+    {
+        var request = Request with
+        {
+            Declarations =
+            [
+                new CodeDeclaration("Qty", DeclarationKind.Property, 3, TypeName: "int"),
+                new CodeDeclaration("OrderLine", DeclarationKind.Type, 1, TypeName: "Entity"),
+                new CodeDeclaration("OrderLine", DeclarationKind.Type, 1, TypeName: "IDisposable"),
+                new CodeDeclaration("IConverter", DeclarationKind.Interface, 5),
+            ],
+        };
+
+        var prompt = OllamaReviewAdvisor.BuildGuidelineCheckPrompt(request, request.Evidence[0]);
+
+        Assert.Contains(
+            "Declared names:\n- line 1: type OrderLine : Entity, IDisposable\n- line 3: property Qty (int)\n- line 5: interface IConverter\n",
+            prompt.ReplaceLineEndings("\n"));
+        Assert.DoesNotContain("Declared names:", OllamaReviewAdvisor.BuildGuidelineCheckPrompt(Request, Request.Evidence[0]));
+    }
+
     private sealed class ScriptedChatClient(Func<IReadOnlyList<ChatMessage>, string> reply) : IChatClient
     {
         public List<(IReadOnlyList<ChatMessage> Messages, ChatOptions? Options)> Calls { get; } = [];

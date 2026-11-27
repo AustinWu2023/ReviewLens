@@ -19,11 +19,13 @@ public interface IReviewAdvisor
 }
 
 /// <summary>提供給模型的內容。診斷與文件片段以短代號（D1、E1）標示，模型只能引用這些代號。</summary>
+/// <param name="Declarations">Roslyn 解析出的宣告；規範檢查會逐一列出，避免模型只判斷其中一個名稱。</param>
 public sealed record ReviewAdviceRequest(
     string FileName,
     string Code,
     IReadOnlyList<LabeledDiagnostic> Diagnostics,
-    IReadOnlyList<LabeledEvidence> Evidence);
+    IReadOnlyList<LabeledEvidence> Evidence,
+    IReadOnlyList<CodeDeclaration>? Declarations = null);
 
 public sealed record LabeledDiagnostic(string Label, CodeDiagnostic Diagnostic);
 

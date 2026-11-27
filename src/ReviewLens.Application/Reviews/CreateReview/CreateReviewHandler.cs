@@ -89,7 +89,7 @@ public sealed class CreateReviewHandler(
 
         var evidence = await CollectEvidenceAsync(command.Code, references, cancellationToken);
         trace?.RecordEvidence(ToTrace(evidence, references));
-        var request = new ReviewAdviceRequest(command.FileName, command.Code, diagnostics, evidence);
+        var request = new ReviewAdviceRequest(command.FileName, command.Code, diagnostics, evidence, analysis.Declarations);
 
         ValidatedAdvice validated;
         try

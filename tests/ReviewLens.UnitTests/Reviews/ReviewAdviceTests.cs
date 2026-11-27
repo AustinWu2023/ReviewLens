@@ -222,6 +222,58 @@ public sealed class ReviewAdviceValidatorTests
         Assert.Equal(2, result.Rejections.CompliantNames);
     }
 
+    [Fact]
+    public void AdjectiveClaims_OnInterfaceNames_AreRejected_UnlessTheNameIsCalledAVerb()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("IConverter", DeclarationKind.Interface, 1),
+            new("IProcessOrders", DeclarationKind.Interface, 2),
+            new("Converter", DeclarationKind.Type, 3),
+            new("IConverter", DeclarationKind.Interface, 4),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "介面名稱應使用形容詞片語，或偶爾使用名詞/名詞片語。'IConverter' 是名詞形式，這可能表示該類型應為抽象類別而非介面。")
+                with { Suggestion = "考慮將介面命名改為形容詞片語（例如 'IConvertible'）。" },
+            Finding(2, [], message: "介面 'IProcessOrders' 是動詞片語，應使用形容詞片語或名詞。"),
+            Finding(3, [], message: "'Converter' 應使用形容詞片語。"),
+            Finding(4, [], message: "介面 'IConverter' 使用了縮寫。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([2, 3, 4], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(1, result.Rejections.CompliantNames);
+    }
+
+    [Theory]
+    [InlineData("類別名稱應使用名詞或名詞片語，但 'CountWords' 是動詞片語。", 3, true)]
+    [InlineData("類別名稱應使用名詞或名詞片語，而非動詞片語。", 3, true)]
+    [InlineData("屬性名稱應使用名詞、名詞片語或形容詞。'GetCount' 是動詞片語，不符合此規範。", 5, true)]
+    [InlineData("方法名稱應為動詞或動詞片語，但 'WordCounter' 是名詞。", 1, true)]
+    [InlineData("類別名稱應使用名詞或名詞片語，但 'CountWords' 是動詞片語。", 1, false)]
+    [InlineData("方法名稱應為動詞或動詞片語，但 'CountWords' 是名詞。", 3, false)]
+    [InlineData("屬性名稱應使用名詞、名詞片語或形容詞。'Count' 是動詞。", 4, false)]
+    [InlineData("型別參數名稱應以 'T' 為前綴。", 1, false)]
+    [InlineData("類別名稱應使用名詞或名詞片語，但 'CountWords' 是動詞片語。", 2, false)]
+    [InlineData("參數名稱 'text' 太籠統。", 3, false)]
+    [InlineData("'CountWords' 是動詞片語。", 3, false)]
+    public void KindClaims_ThatDoNotMatchTheNamedDeclaration_AreRejected(string message, int line, bool rejected)
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("WordCounter", DeclarationKind.Type, 1),
+            new("CountWords", DeclarationKind.Method, 3),
+            new("text", DeclarationKind.Parameter, 3, TypeName: "string"),
+            new("Count", DeclarationKind.Property, 4, TypeName: "int"),
+            new("GetCount", DeclarationKind.Method, 5),
+        ];
+
+        Assert.Equal(rejected, ReviewAdviceValidator.MisstatesDeclarationKind(message, Finding(line, [], message: message), declarations));
+    }
+
     [Theory]
     [InlineData("IsVisible", true)]
     [InlineData("CanSeek", true)]

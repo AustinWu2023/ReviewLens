@@ -76,6 +76,24 @@ public sealed class RoslynCodeAnalyzerTests
     }
 
     [Fact]
+    public async Task Declarations_MarkInterfacesSeparatelyFromTypes()
+    {
+        var result = await AnalyzeAsync("""
+            public interface IConverter<TSource, TTarget> : IDisposable
+            {
+            }
+            public struct Point { }
+            """);
+
+        Assert.Equal(
+            [
+                new CodeDeclaration("IConverter", DeclarationKind.Interface, 1, TypeName: "IDisposable"),
+                new CodeDeclaration("Point", DeclarationKind.Type, 4),
+            ],
+            result.Declarations);
+    }
+
+    [Fact]
     public async Task Declarations_ListEventsParametersAndPropertiesWithTheirLines()
     {
         var result = await AnalyzeAsync("""
@@ -250,6 +268,39 @@ public sealed class RoslynCodeAnalyzerTests
         Assert.Contains(fields, d => d.StartLine == 12 && d.Message.Contains("constant 'retryDelay' should use PascalCase"));
         Assert.Contains("docs/standard/design-guidelines/names-of-type-members.md", fields[0].GuidelinePaths);
         Assert.Contains("docs/csharp/fundamentals/coding-style/identifier-names.md", fields[^1].GuidelinePaths);
+    }
+
+    [Fact]
+    public async Task PropertiesMatchingGetMethods_AreReported()
+    {
+        var result = await AnalyzeAsync("""
+            public class Basket
+            {
+                private readonly List<string> _items = [];
+                public int Count => _items.Count;
+                public int GetCount() => _items.Count;
+                public string TextWriter { get; set; } = "";
+                public string GetTextWriter(int value) => TextWriter;
+                public int Total => 0;
+                public int GetTotalPrice() => 0;
+                public string this[int index] => _items[index];
+                public string GetItem(int index) => _items[index];
+                public virtual int Size => 0;
+            }
+
+            public sealed class Box : Basket
+            {
+                public override int Size => 1;
+                public int GetSize() => Size;
+            }
+            """);
+
+        var pairs = result.Diagnostics.Where(d => d.Id == "RL1007").ToList();
+        Assert.Equal(["RL1007:4", "RL1007:6"], pairs.Select(d => $"{d.Id}:{d.StartLine}").ToList());
+        Assert.Contains("Property 'Count' matches the name of the method 'GetCount'", pairs[0].Message);
+        Assert.Equal(FindingSeverity.Warning, pairs[0].Severity);
+        Assert.Contains("'GetCount'", pairs[0].Suggestion);
+        Assert.Contains("docs/standard/design-guidelines/names-of-type-members.md", pairs[0].GuidelinePaths);
     }
 
     [Fact]

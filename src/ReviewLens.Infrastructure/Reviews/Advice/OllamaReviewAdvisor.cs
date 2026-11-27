@@ -61,7 +61,8 @@ public sealed partial class OllamaReviewAdvisor(IChatClient chatClient, OllamaOp
 
         Steps:
         1. Find every code element (type, member, parameter, variable, statement) that the rule in THIS excerpt applies to.
-           Ignore elements the excerpt does not talk about. If nothing applies, return {"checks": []}.
+           "Declared names" lists the declarations in the file: go through each one and check every name the rule applies to,
+           not only the first. Ignore elements the excerpt does not talk about. If nothing applies, return {"checks": []}.
         2. For each element, write "identifier" (the exact name or code as written).
            When the identifier is a name, fill "words": split it into its words at each capital letter (drop the "I" prefix
            of an interface and the "T" prefix of a type parameter) and tag each word with its part of speech as used in the
@@ -271,12 +272,51 @@ public sealed partial class OllamaReviewAdvisor(IChatClient chatClient, OllamaOp
         var prompt = new StringBuilder();
         AppendCode(prompt, request);
         AppendDiagnostics(prompt, request);
+        AppendDeclarations(prompt, request);
         var heading = evidence.Hit.Heading is null ? evidence.Hit.Title : $"{evidence.Hit.Title} > {evidence.Hit.Heading}";
         prompt.AppendLine("Guideline excerpt:");
         prompt.AppendLine(CultureInfo.InvariantCulture, $"[{evidence.Label}] {heading}");
         prompt.AppendLine(evidence.Hit.Content);
         return prompt.ToString();
     }
+
+    /// <summary>列出宣告（行號、種類、名稱）；型別有多個基底時合併為一行。</summary>
+    private static void AppendDeclarations(StringBuilder prompt, ReviewAdviceRequest request)
+    {
+        var declarations = (request.Declarations ?? [])
+            .GroupBy(d => (d.Line, d.Kind, d.Name))
+            .OrderBy(g => g.Key.Line)
+            .ToList();
+        if (declarations.Count == 0)
+        {
+            return;
+        }
+
+        prompt.AppendLine("Declared names:");
+        foreach (var group in declarations)
+        {
+            var (line, kind, name) = group.Key;
+            var types = group.Select(d => d.TypeName).OfType<string>().ToList();
+            var detail = types.Count == 0 ? string.Empty : kind is DeclarationKind.Type or DeclarationKind.Interface
+                ? $" : {string.Join(", ", types)}"
+                : $" ({types[0]})";
+            prompt.AppendLine(CultureInfo.InvariantCulture, $"- line {line}: {DeclarationKindName(kind)} {name}{detail}");
+        }
+
+        prompt.AppendLine();
+    }
+
+    private static string DeclarationKindName(DeclarationKind kind) => kind switch
+    {
+        DeclarationKind.Type => "type",
+        DeclarationKind.Interface => "interface",
+        DeclarationKind.Enum => "enum",
+        DeclarationKind.Method => "method",
+        DeclarationKind.Event => "event",
+        DeclarationKind.Parameter => "parameter",
+        DeclarationKind.Property => "property",
+        _ => kind.ToString().ToLowerInvariant(),
+    };
 
     /// <summary>解析獨立規範檢查的回應：只取 violates 為 true 的項目，每個違規都引用這次檢查的片段。</summary>
     public static IReadOnlyList<AdvisedFinding> ParseViolations(string text, string evidenceLabel, string category)
