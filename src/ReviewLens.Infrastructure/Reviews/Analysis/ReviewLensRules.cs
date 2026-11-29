@@ -135,6 +135,38 @@ public static class ReviewLensRules
         "Style",
         DiagnosticSeverity.Info);
 
+    // RL3001～RL3005：DbContext 生命週期與相依性注入。違反時會在執行階段造成錯誤的狀態或並行存取 DbContext，列為 Warning。
+
+    /// <summary>service-lifetimes（Scoped）與 scoped-service：hosted service 註冊為 singleton，不要從建構子注入 scoped 的 DbContext。</summary>
+    public static readonly DiagnosticDescriptor DbContextInHostedService = Rule(
+        "RL3001", "Don't inject a DbContext into a hosted service constructor",
+        "'{0}' is injected into the constructor of the hosted service '{1}', which is a singleton; create a scope or use a DbContext factory per unit of work",
+        "DependencyInjection");
+
+    /// <summary>ASP.NET Core middleware（Per-request middleware dependencies）：傳統 middleware 只建構一次，scoped 服務應放在 InvokeAsync 的參數。</summary>
+    public static readonly DiagnosticDescriptor DbContextInMiddleware = Rule(
+        "RL3002", "Don't inject a DbContext into a middleware constructor",
+        "'{0}' is injected into the constructor of the middleware '{1}', which is constructed once per application lifetime; add it to the InvokeAsync parameters",
+        "DependencyInjection");
+
+    /// <summary>EF Core DbContext Lifetime：DbContext 只用於一個工作單元、不是 thread-safe；AddDbContext 預設為 scoped。</summary>
+    public static readonly DiagnosticDescriptor SingletonDbContext = Rule(
+        "RL3003", "Don't register a DbContext as a singleton",
+        "A DbContext is registered as a singleton; a DbContext is designed for a single unit of work and isn't thread-safe",
+        "DependencyInjection");
+
+    /// <summary>DI guidelines（Recommendations）：設定服務時避免呼叫 BuildServiceProvider，改用接受 IServiceProvider 的多載。</summary>
+    public static readonly DiagnosticDescriptor BuildServiceProviderWhileConfiguring = Rule(
+        "RL3004", "Avoid calls to BuildServiceProvider when configuring services",
+        "BuildServiceProvider is called on '{0}' while services are being configured; use an overload that includes the IServiceProvider instead",
+        "DependencyInjection");
+
+    /// <summary>EF Core DbContext Lifetime（不是 thread-safe、一個工作單元）與 DI guidelines（避免 static 的狀態）：不要以 static 成員共用 DbContext。</summary>
+    public static readonly DiagnosticDescriptor StaticDbContext = Rule(
+        "RL3005", "Don't share a DbContext through a static member",
+        "Static member '{0}' shares the DbContext '{1}' across threads and units of work",
+        "DependencyInjection");
+
     /// <summary>各規則對應的官方文件（必須在 sources.json 白名單內）。</summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> GuidelinePaths = new Dictionary<string, IReadOnlyList<string>>
     {
@@ -158,12 +190,23 @@ public static class ReviewLensRules
         ["RL2009"] = [CodingConventions],
         ["RL2010"] = [CodingConventions],
         ["RL2011"] = [CodingConventions],
+        ["RL3001"] = [ServiceLifetimes, "docs/core/extensions/scoped-service.md", DbContextLifetime],
+        ["RL3002"] = ["aspnetcore/fundamentals/middleware/write.md", ServiceLifetimes],
+        ["RL3003"] = [DbContextLifetime, ServiceLifetimes],
+        ["RL3004"] = [DependencyInjectionGuidelines],
+        ["RL3005"] = [DbContextLifetime, DependencyInjectionGuidelines],
     };
 
     public static ImmutableArray<DiagnosticAnalyzer> Analyzers { get; } =
-        [new AsyncVoidAnalyzer(), new NamingAnalyzer(), new HungarianNotationAnalyzer(), new LanguageGuidelinesAnalyzer(), new StyleGuidelinesAnalyzer()];
+        [
+            new AsyncVoidAnalyzer(), new NamingAnalyzer(), new HungarianNotationAnalyzer(), new LanguageGuidelinesAnalyzer(), new StyleGuidelinesAnalyzer(),
+            new DependencyInjectionAnalyzer(),
+        ];
 
     private const string CodingConventions = "docs/csharp/fundamentals/coding-style/coding-conventions.md";
+    private const string ServiceLifetimes = "docs/core/extensions/dependency-injection/service-lifetimes.md";
+    private const string DependencyInjectionGuidelines = "docs/core/extensions/dependency-injection/guidelines.md";
+    private const string DbContextLifetime = "entity-framework/core/dbcontext-configuration/index.md";
 
     /// <summary>診斷屬性中「規則直接產生的修正方式」的鍵值。</summary>
     public const string SuggestionProperty = "ReviewLens.Suggestion";

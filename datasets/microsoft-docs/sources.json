@@ -220,6 +220,27 @@
       "ruleId": null
     },
     {
+      "repository": "dotnet/docs",
+      "path": "docs/core/extensions/dependency-injection/service-lifetimes.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/core/extensions/dependency-injection/service-lifetimes",
+      "category": "DependencyInjection",
+      "ruleId": null
+    },
+    {
+      "repository": "dotnet/docs",
+      "path": "docs/core/extensions/dependency-injection/guidelines.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/core/extensions/dependency-injection/guidelines",
+      "category": "DependencyInjection",
+      "ruleId": null
+    },
+    {
+      "repository": "dotnet/docs",
+      "path": "docs/core/extensions/scoped-service.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/core/extensions/scoped-service",
+      "category": "DependencyInjection",
+      "ruleId": null
+    },
+    {
       "repository": "dotnet/EntityFramework.Docs",
       "path": "entity-framework/core/performance/efficient-querying.md",
       "learnUrl": "https://learn.microsoft.com/ef/core/performance/efficient-querying",
@@ -241,6 +262,13 @@
       "ruleId": null
     },
     {
+      "repository": "dotnet/EntityFramework.Docs",
+      "path": "entity-framework/core/dbcontext-configuration/index.md",
+      "learnUrl": "https://learn.microsoft.com/ef/core/dbcontext-configuration/",
+      "category": "DependencyInjection",
+      "ruleId": null
+    },
+    {
       "repository": "dotnet/AspNetCore.Docs",
       "path": "aspnetcore/mvc/security/authorization/simple.md",
       "learnUrl": "https://learn.microsoft.com/aspnet/core/mvc/security/authorization/simple",
@@ -252,6 +280,13 @@
       "path": "aspnetcore/security/authorization/introduction.md",
       "learnUrl": "https://learn.microsoft.com/aspnet/core/security/authorization/introduction",
       "category": "Security",
+      "ruleId": null
+    },
+    {
+      "repository": "dotnet/AspNetCore.Docs",
+      "path": "aspnetcore/fundamentals/middleware/write.md",
+      "learnUrl": "https://learn.microsoft.com/aspnet/core/fundamentals/middleware/write",
+      "category": "DependencyInjection",
       "ruleId": null
     }
   ]
