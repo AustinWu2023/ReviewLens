@@ -69,7 +69,7 @@
 
 | 驗證 | 不採用的情況 |
 | --- | --- |
-| 行號 | 超出程式碼範圍，或與 Roslyn 診斷的行重疊（避免把診斷換句話說再提一次） |
+| 行號 | 超出程式碼範圍，或與 Roslyn 診斷的行重疊（避免把診斷換句話說再提一次）。例外：同一行只有 Info 等級的風格診斷（例如 `RL2003` 的 `var`），而問題引用的官方文件與診斷不同時，是另一個問題，仍會採用（例如同一行的 SQL Injection） |
 | 命名大小寫 | 談 PascalCase、camelCase 等大小寫的問題。大小寫已由 `RL1001`～`RL1006` 確定性檢查，沒有對應的診斷就代表識別碼沒有問題（模型常把已經正確的名稱說成錯的）。縮寫、動詞、複數、前置詞等需要語意判斷的命名問題仍會採用 |
 | 規範原文 | 附上的原文不在引用的官方片段中（以單字比對，容許 Markdown 連結與標點的差異；至少 4 個單字、80% 以上出現在片段中） |
 | 與宣告矛盾 | 對名稱的說法與 Roslyn 的宣告資訊矛盾，見下表 |
@@ -84,9 +84,10 @@
 | 非 `[Flags]` 列舉是位元欄位，應使用複數 | 列舉沒有 `[Flags]` |
 | 缺少 `Async`／`Attribute`／`EventArgs`／`Exception` 等尾碼 | 名稱已經有該尾碼（基底型別依繼承鏈判斷） |
 | 事件名稱不是動詞 | 名稱已使用 -ed／-ing |
-| 布林屬性是動詞片語 | 名稱以 `Is`／`Can`／`Has`／`Should`／`Supports`／`Allows` 開頭 |
+| 布林屬性是動詞片語，或不是名詞／形容詞 | 名稱以 `Is`／`Can`／`Has`／`Should`／`Supports`／`Allows` 開頭的肯定說法（後面接 `Not`／`No`／`Never` 的否定說法不算；提到「否定」的說法仍會採用） |
 | 介面名稱應使用形容詞片語 | 規範同樣允許名詞（說名稱是動詞的仍會採用） |
-| 參數名稱太籠統 | `value`、`item`、`key`、`input` 等 .NET 慣用名稱 |
+| 方法名稱應為動詞 | 方法是 ASP.NET Core Controller 的 action（public、非 static、沒有 `[NonAction]`）：action 名稱對應路由與 View，官方文件以 `Index`、`Details`、`Edit` 命名 |
+| 參數名稱太籠統 | `value`、`item`、`key`、`input`、`id`、`message`、`buffer`、`path`、`to` 等 .NET 官方 API 慣用的名稱（例如 `Exception(string message)`、`Stream.Read(byte[] buffer, ...)`、`File.ReadAllText(string path)`、`MailMessage(string from, string to)`；`id` 依 ASP.NET Core 官方文件 Controller 動作的寫法） |
 | 參數依型別命名 | 名稱不像它的型別（例如 `string message`） |
 | 名稱的種類講錯（例如說「類別名稱」） | 點名的識別碼其實是另一種宣告（例如方法 `CountWords`） |
 

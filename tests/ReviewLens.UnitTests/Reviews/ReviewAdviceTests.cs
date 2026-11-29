@@ -79,6 +79,61 @@ public sealed class ReviewAdviceValidatorTests
     }
 
     [Fact]
+    public void FindingsOnAnInfoRoslynLine_CitingOtherDocuments_AreNotDuplicates_ButOnWarningLinesTheyAre()
+    {
+        var sqlHit = new KnowledgeSearchHit(Guid.NewGuid(), Guid.NewGuid(), "Secure Data Access", "Parameterized Commands and SQL Injection", "...",
+            "https://learn.microsoft.com/dotnet/framework/data/adonet/secure-data-access", null, 0.8);
+        var conventionsHit = new KnowledgeSearchHit(Guid.NewGuid(), Guid.NewGuid(), "C# coding conventions", "Implicitly typed local variables", "...",
+            "https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions", null, 0.8);
+        var request = Request with { Evidence = [new LabeledEvidence("E1", sqlHit), new LabeledEvidence("E2", conventionsHit)] };
+        var varFinding = new ReviewFinding(
+            new LineRange(3, 3), DomainSeverity.Info, "Style", "Use the explicit type 'string' for 'sql'", null, "RL2003", DomainEvidence.RoslynConfirmed,
+            [new FindingReference("C# coding conventions", conventionsHit.SourceUrl, null)]);
+        AdvisedFinding[] findings =
+        [
+            Finding(3, ["E1"], message: "以字串串接組合 SQL，應使用參數化命令以防止 SQL Injection。"),
+            Finding(3, ["E2"], message: "型別不明顯時應使用明確型別，不要使用 var。"),
+            Finding(3, [], message: "這一行有問題。"),
+            Finding(2, ["E1"], message: "async void 方法應改為傳回 Task。"),
+            Finding(4, ["E1"], message: "應使用參數化命令以防止 SQL Injection。"),
+        ];
+        var injectionFinding = new ReviewFinding(
+            new LineRange(4, 4), DomainSeverity.Warning, "Security", "Review if the query string passed to 'DbCommand.CommandText' accepts any user input",
+            null, "CA2100", DomainEvidence.RoslynConfirmed, [new FindingReference("CA2100", "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2100", null)]);
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [varFinding, Roslyn, injectionFinding], new Dictionary<(int, string), double>());
+
+        Assert.Equal("以字串串接組合 SQL，應使用參數化命令以防止 SQL Injection。", Assert.Single(result.Findings).Message);
+        Assert.Equal(4, result.Rejections.Duplicates);
+    }
+
+    [Fact]
+    public void VerbClaims_OnControllerActions_AreRejected_ButNotOnOtherMethods()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("Details", DeclarationKind.Method, 1, IsControllerAction: true),
+            new("Profile", DeclarationKind.Method, 2, IsControllerAction: true),
+            new("Details", DeclarationKind.Method, 3),
+            new("Details", DeclarationKind.Method, 4, IsControllerAction: true),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "方法名稱應為動詞或動詞片語，但 'Details' 是名詞。"),
+            Finding(2, [], message: "方法名稱應為動詞或動詞片語，但 'Profile' 是名詞。"),
+            Finding(3, [], message: "方法名稱應為動詞或動詞片語，但 'Details' 是名詞。"),
+            Finding(4, [], message: "'Details' 沒有檢查參數是否為 null。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([3, 4], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(2, result.Rejections.CompliantNames);
+    }
+
+    [Fact]
     public void NamingCasingFindings_AreRejected_OtherNamingFindingsAreKept()
     {
         var result = Validate(
@@ -198,6 +253,49 @@ public sealed class ReviewAdviceValidatorTests
     }
 
     [Fact]
+    public void GenericNameClaims_OnIdParameter_AreRejected()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("id", DeclarationKind.Parameter, 1, TypeName: "int"),
+            new("id", DeclarationKind.Parameter, 2, TypeName: "int"),
+            new("userId", DeclarationKind.Parameter, 3, TypeName: "int"),
+            new("id", DeclarationKind.Parameter, 4, TypeName: "int"),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "參數名稱 'id' 過於通用，未根據其含義命名。"),
+            Finding(2, [], message: "參數名稱 'id' 僅是通用縮寫，未根據參數的具體含義命名。"),
+            Finding(3, [], message: "參數名稱 'userId' 過於通用，未根據其含義命名。"),
+            Finding(4, [], message: "'id' 應先檢查是否大於 0。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([3, 4], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(2, result.Rejections.CompliantNames);
+    }
+
+    [Theory]
+    [InlineData("to", "參數名稱 'to' 未能清楚表達參數的意義，建議使用更具描述性的名稱。")]
+    [InlineData("message", "參數名稱 'message' 過於通用，未能體現參數的具體含義。")]
+    [InlineData("text", "參數名稱 'text' 過於通用，未能清楚表達參數的具體含義或上下文。")]
+    [InlineData("path", "參數名稱 'path' 過於通用，未能清楚表達其含義。")]
+    [InlineData("buffer", "參數名稱 'buffer' 僅描述了資料結構，未反映其語義含義。")]
+    public void GenericNameClaims_OnBclConventionalParameters_AreRejected(string name, string message)
+    {
+        CodeDeclaration[] declarations = [new(name, DeclarationKind.Parameter, 1, TypeName: "string")];
+        AdvisedFinding[] findings = [Finding(1, [], message: message)];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Empty(result.Findings);
+        Assert.Equal(1, result.Rejections.CompliantNames);
+    }
+
+    [Fact]
     public void VerbClaims_OnAffirmativeBooleanProperties_AreRejected()
     {
         CodeDeclaration[] declarations =
@@ -221,6 +319,31 @@ public sealed class ReviewAdviceValidatorTests
             new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
 
         Assert.Equal([3, 4, 5], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(2, result.Rejections.CompliantNames);
+    }
+
+    [Fact]
+    public void PartOfSpeechClaims_OnAffirmativeBooleanProperties_AreRejected_ButNegationClaimsAreNot()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("IsVisible", DeclarationKind.Property, 1, TypeName: "bool"),
+            new("CanResize", DeclarationKind.Property, 2, TypeName: "bool"),
+            new("IsNotVisible", DeclarationKind.Property, 3, TypeName: "bool"),
+            new("IsActive", DeclarationKind.Property, 4, TypeName: "bool"),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "屬性名稱應使用名詞、名詞片語或形容詞。'IsVisible' 是一個肯定句式的片語，而非單純的名詞或名詞片語。"),
+            Finding(2, [], message: "屬性名稱應使用名詞、名詞片語或形容詞。'CanResize' 是一個表示能力的肯定句式片語，不符合要求。"),
+            Finding(3, [], message: "屬性名稱應使用名詞或形容詞，'IsNotVisible' 是否定說法，應改為肯定的 IsVisible。"),
+            Finding(4, [], message: "屬性名稱 'IsActive' 不是名詞，而且是否定意義的反向寫法。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([3, 4], result.Findings.Select(f => f.Lines.Start).ToList());
         Assert.Equal(2, result.Rejections.CompliantNames);
     }
 
@@ -283,6 +406,9 @@ public sealed class ReviewAdviceValidatorTests
     [InlineData("Island", false)]
     [InlineData("Hash", false)]
     [InlineData("Is", false)]
+    [InlineData("IsNotVisible", false)]
+    [InlineData("HasNoItems", false)]
+    [InlineData("IsNoticeable", true)]
     public void IsAffirmativePhrase_RequiresAPrefixFollowedByAWord(string name, bool expected) =>
         Assert.Equal(expected, ReviewAdviceValidator.IsAffirmativePhrase(name));
 

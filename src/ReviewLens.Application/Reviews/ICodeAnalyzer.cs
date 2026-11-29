@@ -39,7 +39,9 @@ public enum DeclarationKind
 /// 型別與介面：基底類別或介面的名稱，每個基底各一筆（例如 class A : MemoryStream, IDisposable 有兩筆）；沒有基底時為 null。
 /// 其他種類為 null。
 /// </param>
-public sealed record CodeDeclaration(string Name, DeclarationKind Kind, int Line, bool IsFlagsEnum = false, string? TypeName = null);
+/// <param name="IsControllerAction">方法：是否為 ASP.NET Core Controller 的 action（Controller 中非 static、沒有 [NonAction] 的 public 方法）。</param>
+public sealed record CodeDeclaration(
+    string Name, DeclarationKind Kind, int Line, bool IsFlagsEnum = false, string? TypeName = null, bool IsControllerAction = false);
 
 /// <summary>單一診斷。</summary>
 /// <param name="Id">診斷編號，例如 CS1998、CA2000、RL0001。</param>
