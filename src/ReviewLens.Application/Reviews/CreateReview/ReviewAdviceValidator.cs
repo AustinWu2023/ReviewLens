@@ -210,6 +210,9 @@ public static partial class ReviewAdviceValidator
     /// <item>說介面名稱應該用形容詞片語（例如 IConverter 是名詞）：設計指南同樣允許名詞與名詞片語，只說名稱不是形容詞不構成違規。說名稱是動詞的不處理。</item>
     /// <item>說參數名稱太通用，但提到的參數都是 .NET 慣用名稱（例如 value、item、key）。</item>
     /// <item>說參數依型別而不是意義命名，但參數名稱不像它的型別（例如 string message、byte[] buffer）。</item>
+    /// <item>把非布林的屬性說成布林屬性（例如 DateTime? ExpiresAt）；名稱像布林（例如 IsActive）的不處理。</item>
+    /// <item>說 Controller 或 action 應加上 [Authorize]，但它已經要求授權（Controller 或 action 有 [Authorize]、且沒有 [AllowAnonymous]）；
+    /// 提到角色或授權原則（Roles、Policy）的說法不處理。</item>
     /// </list>
     /// 只在確定時捨棄：無法判斷單複數的名稱（例如 Status、Data）不處理，交給 AI 的判斷。
     /// </summary>
@@ -273,6 +276,26 @@ public static partial class ReviewAdviceValidator
         // ASP.NET Core：Controller 的 action 名稱對應路由與 View，官方文件與範本以 Index、Details、Edit 命名；不採用「方法應為動詞」的說法。
         if (ContainsAny(text, VerbTerms) &&
             onLines.Any(d => d.Kind == DeclarationKind.Method && d.IsControllerAction && StandaloneWord(named, d.Name)))
+        {
+            return true;
+        }
+
+        // 說「布林屬性」，但點名的屬性（沒有點名時為這幾行的屬性）都不是 bool。
+        var properties = onLines.Where(d => d.Kind == DeclarationKind.Property).ToList();
+        var namedProperties = properties.Where(d => StandaloneWord(named, d.Name)).ToList();
+        var claimedProperties = namedProperties.Count > 0 ? namedProperties : properties;
+        if (ContainsAny(text, BooleanPropertyTerms) && claimedProperties.Count > 0 &&
+            claimedProperties.All(d => d.TypeName is not ("bool" or "Boolean") && !IsAffirmativePhrase(d.Name)))
+        {
+            return true;
+        }
+
+        // 說要加上 [Authorize]，但點名的 Controller／action（沒有點名時為這幾行的）都已經要求授權。
+        var secured = onLines.Where(d => d.IsControllerAction || d.RequiresAuthorization).ToList();
+        var namedSecured = secured.Where(d => StandaloneWord(named, d.Name)).ToList();
+        var claimedSecured = namedSecured.Count > 0 ? namedSecured : secured;
+        if (StandaloneWord(text, "Authorize") && !ContainsAny(text, AuthorizationPolicyTerms) && claimedSecured.Count > 0 &&
+            claimedSecured.All(d => d.RequiresAuthorization))
         {
             return true;
         }
@@ -435,6 +458,10 @@ public static partial class ReviewAdviceValidator
     private static readonly string[] NegationTerms = ["否定", "negative", "negat"];
 
     /// <summary>只處理明確在說參數的說法，避免同一行的型別名稱問題（例如主要建構函式的類別）被誤擋。</summary>
+    private static readonly string[] BooleanPropertyTerms = ["布林屬性", "布林值屬性", "Boolean propert", "bool propert"];
+
+    private static readonly string[] AuthorizationPolicyTerms = ["Roles", "Policy", "角色", "原則", "政策"];
+
     private static readonly string[] ParameterTerms = ["參數", "parameter"];
 
     private static readonly string[] MeaningTerms = ["含義", "意義", "涵義", "meaning"];
@@ -556,7 +583,7 @@ public sealed record ValidatedAdvice(
 /// <param name="Duplicates">與 Roslyn 診斷重複的建議。</param>
 /// <param name="NamingCasing">命名大小寫的問題（已由 Roslyn 命名規則確認識別碼沒有問題）。</param>
 /// <param name="InvalidQuotes">引用的規範原文不在官方片段中。</param>
-/// <param name="CompliantNames">對名稱的說法與宣告矛盾（名稱已經符合規範）。</param>
+/// <param name="CompliantNames">對名稱或宣告的說法與宣告矛盾（例如名稱已經符合規範、action 已經要求授權）。</param>
 public sealed record AdviceRejections(
     int InvalidLines, int InvalidEvidence, int IrrelevantEvidence, int Duplicates, int NamingCasing = 0, int InvalidQuotes = 0, int CompliantNames = 0)
 {

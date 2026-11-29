@@ -91,6 +91,8 @@
 | 參數名稱太籠統 | `value`、`item`、`key`、`input`、`id`、`message`、`buffer`、`path`、`to` 等 .NET 官方 API 慣用的名稱（例如 `Exception(string message)`、`Stream.Read(byte[] buffer, ...)`、`File.ReadAllText(string path)`、`MailMessage(string from, string to)`；`id` 依 ASP.NET Core 官方文件 Controller 動作的寫法） |
 | 參數依型別命名 | 名稱不像它的型別（例如 `string message`） |
 | 名稱的種類講錯（例如說「類別名稱」） | 點名的識別碼其實是另一種宣告（例如方法 `CountWords`） |
+| 布林屬性應使用肯定說法 | 點名的屬性不是 `bool`（例如 `DateTime? ExpiresAt`）；名稱像布林的（例如 `string IsActive`）仍會採用 |
+| Controller 或 action 應加上 `[Authorize]` | 已經要求授權：Controller 或 action 有 `[Authorize]`，而且兩者都沒有 `[AllowAnonymous]`（提到 `Roles`、`Policy` 的說法仍會採用） |
 
 通過驗證的問題：
 

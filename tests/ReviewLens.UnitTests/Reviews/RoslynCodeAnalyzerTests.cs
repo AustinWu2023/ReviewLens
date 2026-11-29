@@ -82,6 +82,43 @@ public sealed class RoslynCodeAnalyzerTests
     }
 
     [Fact]
+    public async Task Declarations_MarkControllersAndActionsThatRequireAuthorization()
+    {
+        var result = await AnalyzeAsync("""
+            using Microsoft.AspNetCore.Authorization;
+            using Microsoft.AspNetCore.Mvc;
+
+            [Authorize]
+            public sealed class AccountController : Controller
+            {
+                [AllowAnonymous]
+                public IActionResult Login() => View();
+
+                public IActionResult Logout() => RedirectToAction(nameof(Login));
+            }
+
+            public sealed class ReportsController : Controller
+            {
+                [Authorize]
+                public IActionResult Export() => View();
+
+                public IActionResult Index() => View();
+            }
+
+            [AllowAnonymous]
+            [Authorize]
+            public sealed class PublicController : Controller
+            {
+                public IActionResult Index() => View();
+            }
+            """);
+
+        Assert.Equal(
+            ["AccountController", "Logout", "Export"],
+            result.Declarations.Where(d => d.RequiresAuthorization).Select(d => d.Name));
+    }
+
+    [Fact]
     public async Task Declarations_ListEachBaseTypeOfAType()
     {
         var result = await AnalyzeAsync("""

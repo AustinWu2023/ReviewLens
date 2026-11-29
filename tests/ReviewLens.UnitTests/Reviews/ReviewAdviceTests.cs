@@ -134,6 +134,56 @@ public sealed class ReviewAdviceValidatorTests
     }
 
     [Fact]
+    public void BooleanPropertyClaims_OnNonBooleanProperties_AreRejected()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("Expires", DeclarationKind.Property, 1, TypeName: "bool"),
+            new("ExpiresAt", DeclarationKind.Property, 2, TypeName: "DateTime"),
+            new("IsActive", DeclarationKind.Property, 3, TypeName: "string"),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "布林屬性應使用肯定詞組命名。屬性 Expires 未遵循此規則。"),
+            Finding(2, [], message: "布林屬性應使用肯定詞組命名。屬性 ExpiresAt 未遵循此規則。"),
+            Finding(3, [], message: "IsActive 看起來像布林屬性，但型別是 string。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([1, 3], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(1, result.Rejections.CompliantNames);
+    }
+
+    [Fact]
+    public void AuthorizeClaims_OnActionsThatAlreadyRequireAuthorization_AreRejected()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("AccountController", DeclarationKind.Type, 1, TypeName: "Controller", RequiresAuthorization: true),
+            new("Login", DeclarationKind.Method, 2, IsControllerAction: true),
+            new("Logout", DeclarationKind.Method, 3, IsControllerAction: true, RequiresAuthorization: true),
+            new("Delete", DeclarationKind.Method, 4, IsControllerAction: true, RequiresAuthorization: true),
+            new("Export", DeclarationKind.Method, 5, IsControllerAction: true),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(3, [], message: "Logout 動作未明確標示需要授權，建議加上 [Authorize] 屬性以符合規範。"),
+            Finding(1, [], message: "AccountController 應加上 [Authorize]。"),
+            Finding(4, [], message: "Delete 應加上 [Authorize(Roles = \"Admin\")]，只允許管理員刪除。"),
+            Finding(5, [], message: "Export 沒有 [Authorize]，任何人都能匯出資料。"),
+            Finding(2, [], message: "Login 應加上 [Authorize]。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([4, 5, 2], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(2, result.Rejections.CompliantNames);
+    }
+
+    [Fact]
     public void ClaimsThatNameNoIdentifier_UseTheCheckedIdentifier()
     {
         CodeDeclaration[] declarations =

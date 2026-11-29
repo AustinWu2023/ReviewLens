@@ -41,7 +41,8 @@ public enum DeclarationKind
 /// </param>
 /// <param name="IsControllerAction">方法：是否為 ASP.NET Core Controller 的 action（Controller 中非 static、沒有 [NonAction] 的 public 方法）。</param>
 public sealed record CodeDeclaration(
-    string Name, DeclarationKind Kind, int Line, bool IsFlagsEnum = false, string? TypeName = null, bool IsControllerAction = false);
+    string Name, DeclarationKind Kind, int Line, bool IsFlagsEnum = false, string? TypeName = null, bool IsControllerAction = false,
+    bool RequiresAuthorization = false);
 
 /// <summary>單一診斷。</summary>
 /// <param name="Id">診斷編號，例如 CS1998、CA2000、RL0001。</param>

@@ -164,7 +164,8 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
                 BaseTypeDeclarationSyntax t => TypeDeclarations(t, t is InterfaceDeclarationSyntax ? DeclarationKind.Interface : DeclarationKind.Type),
                 DelegateDeclarationSyntax d => [new CodeDeclaration(d.Identifier.ValueText, DeclarationKind.Type, LineOf(d.Identifier))],
                 MethodDeclarationSyntax m => [new CodeDeclaration(
-                    m.Identifier.ValueText, DeclarationKind.Method, LineOf(m.Identifier), IsControllerAction: IsControllerAction(m))],
+                    m.Identifier.ValueText, DeclarationKind.Method, LineOf(m.Identifier), IsControllerAction: IsControllerAction(m),
+                    RequiresAuthorization: IsControllerAction(m) && AuthorizationAnalyzer.RequiresAuthorization(m))],
                 LocalFunctionStatementSyntax f => [new CodeDeclaration(f.Identifier.ValueText, DeclarationKind.Method, LineOf(f.Identifier))],
                 EventFieldDeclarationSyntax ef => ef.Declaration.Variables
                     .Select(v => new CodeDeclaration(v.Identifier.ValueText, DeclarationKind.Event, LineOf(v.Identifier))).ToArray(),
@@ -177,17 +178,21 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
             })
             .ToList();
 
-    /// <summary>型別或介面的宣告：每個基底各一筆，沒有基底時一筆（TypeName 為 null）。</summary>
     /// <summary>Controller 的 action：所在類別是 Controller，方法為 public、非 static，且沒有 [NonAction]。</summary>
     private static bool IsControllerAction(MethodDeclarationSyntax method) =>
         method.Parent is ClassDeclarationSyntax type && RoslynGuidelineQueryBuilder.IsController(type) &&
         method.Modifiers.Any(SyntaxKind.PublicKeyword) && !method.Modifiers.Any(SyntaxKind.StaticKeyword) &&
         !method.AttributeLists.SelectMany(l => l.Attributes).Any(a => AttributeName(a.Name) == "NonAction");
 
-    private static CodeDeclaration[] TypeDeclarations(BaseTypeDeclarationSyntax t, DeclarationKind kind) =>
-        t.BaseList is { Types.Count: > 0 } baseList
-            ? baseList.Types.Select(b => new CodeDeclaration(t.Identifier.ValueText, kind, LineOf(t.Identifier), TypeName: TypeNameOf(b.Type))).ToArray()
-            : [new CodeDeclaration(t.Identifier.ValueText, kind, LineOf(t.Identifier))];
+    /// <summary>型別或介面的宣告：每個基底各一筆，沒有基底時一筆（TypeName 為 null）。</summary>
+    private static CodeDeclaration[] TypeDeclarations(BaseTypeDeclarationSyntax t, DeclarationKind kind)
+    {
+        var requiresAuthorization = t is ClassDeclarationSyntax c && RoslynGuidelineQueryBuilder.IsController(c) && AuthorizationAnalyzer.RequiresAuthorization(c);
+        return t.BaseList is { Types.Count: > 0 } baseList
+            ? baseList.Types.Select(b => new CodeDeclaration(
+                t.Identifier.ValueText, kind, LineOf(t.Identifier), TypeName: TypeNameOf(b.Type), RequiresAuthorization: requiresAuthorization)).ToArray()
+            : [new CodeDeclaration(t.Identifier.ValueText, kind, LineOf(t.Identifier), RequiresAuthorization: requiresAuthorization)];
+    }
 
     /// <summary>型別的簡單名稱：去掉陣列、可為 null、命名空間與泛型參數（byte[] → byte、List&lt;int&gt; → List）。</summary>
     private static string? TypeNameOf(TypeSyntax? type) => type switch
