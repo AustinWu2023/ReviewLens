@@ -52,9 +52,25 @@ ReviewLens 的 Finding 都來自 Roslyn 可以確認的診斷（`source: RoslynC
 
 直接 catch `Exception` 由官方的 CA1031 回報。需要語意判斷的慣例（例如不使用縮寫）不在規則範圍內，由選用的 [AI 規範檢查](llm-review.md#額外問題規範檢查)處理。
 
+## DbContext 生命週期與相依性注入（RL3001～RL3005）
+
+依據 .NET 的[服務生命週期](https://learn.microsoft.com/dotnet/core/extensions/dependency-injection/service-lifetimes)、[相依性注入指引](https://learn.microsoft.com/dotnet/core/extensions/dependency-injection/guidelines)、[在 BackgroundService 使用 scoped 服務](https://learn.microsoft.com/dotnet/core/extensions/scoped-service)、EF Core 的 [DbContext 生命週期](https://learn.microsoft.com/ef/core/dbcontext-configuration/)與 ASP.NET Core 的[撰寫自訂 middleware](https://learn.microsoft.com/aspnet/core/fundamentals/middleware/write)。違反時會在執行階段讓 `DbContext` 被多個請求或執行緒共用（狀態錯誤、並行存取例外），因此都列為 Warning。
+
+| 規則 | 嚴重程度 | 檢查內容 | 不回報的情況 |
+| --- | --- | --- | --- |
+| `RL3001` | Warning | 繼承 `BackgroundService` 或實作 `IHostedService` 的類別從建構子注入 `DbContext`（hosted service 註冊為 singleton） | 注入 `IServiceScopeFactory`、`IDbContextFactory<T>`；一般類別 |
+| `RL3002` | Warning | 傳統 middleware（建構子有 `RequestDelegate`、有 `Invoke`／`InvokeAsync`）從建構子注入 `DbContext`（middleware 只建構一次） | `DbContext` 放在 `InvokeAsync` 的參數；實作 `IMiddleware` 的 middleware（由 DI 依註冊的生命週期建立） |
+| `RL3003` | Warning | `AddDbContext` 的 `contextLifetime` 為 `ServiceLifetime.Singleton`，或以 `AddSingleton<XxxDbContext>()` 註冊 | `optionsLifetime` 為 singleton；預設的 scoped |
+| `RL3004` | Warning | 設定服務時對 `builder.Services` 或 `IServiceCollection` 參數（`ConfigureServices`、`AddXxx(this IServiceCollection services)`）呼叫 `BuildServiceProvider()` | 對區域變數呼叫（例如主控台程式 `new ServiceCollection()` 之後建立容器） |
+| `RL3005` | Warning | `static` 的 `DbContext` 欄位或屬性 | 執行個體成員 |
+
+- 單檔分析時，使用者的 `DbContext` 衍生類別通常定義在別的檔案、無法解析，因此依名稱判斷：名稱以 `DbContext` 結尾，或檔案有 `using Microsoft.EntityFrameworkCore` 且名稱以 `Context` 結尾；型別能解析時則確認是否繼承 `Microsoft.EntityFrameworkCore.DbContext`。
+- 只檢查 `DbContext`：其他自訂服務註冊為 scoped 還是 singleton 寫在 `Program.cs` 等其他檔案，單檔分析看不到。
+- 同時對同一個 `DbContext` 執行多個查詢（例如 `Task.WhenAll`）需要追蹤變數的來源，目前不檢查。
+
 ## 修正方式
 
-- `RL1007`、`RL1008` 與 `RL2001`～`RL2011` 的修正方式是機械式的（例如 `var` 改為明確型別、`"Hello, " + name` 改為 `$"Hello, {name}"`），由規則直接產生 `suggestion`，**不交給模型**：結果固定，也不會因為診斷變多而拖慢 Review。`summary` 會註明有幾項由規則提供。
+- `RL1007`、`RL1008`、`RL2001`～`RL2011` 與 `RL3001`～`RL3005` 的修正方式是機械式的（例如 `var` 改為明確型別、`"Hello, " + name` 改為 `$"Hello, {name}"`），由規則直接產生 `suggestion`，**不交給模型**：結果固定，也不會因為診斷變多而拖慢 Review。`summary` 會註明有幾項由規則提供。
 - 其他診斷的修正方式由 LLM 撰寫，見 [LLM 改善建議](llm-review.md)。
 
 ## 注入類漏洞

@@ -94,7 +94,23 @@ public sealed partial class KnowledgeSourceCatalogTests
     public void PerformanceDocuments_CoverEfCoreRelatedDataLoading() =>
         Assert.Equal(
             ["entity-framework/core/performance/efficient-querying.md", "entity-framework/core/querying/related-data/eager.md", "entity-framework/core/querying/related-data/lazy.md"],
-            Catalog.Sources.Where(s => s.Repository == "dotnet/EntityFramework.Docs").Select(s => s.Path).Order().ToList());
+            Catalog.Sources.Where(s => s.Repository == "dotnet/EntityFramework.Docs" && s.Category == "Performance").Select(s => s.Path).Order().ToList());
+
+    [Fact]
+    public void EveryReviewLensRule_CitesWhitelistedDocuments() =>
+        Assert.All(
+            ReviewLens.Infrastructure.Reviews.Analysis.ReviewLensRules.GuidelinePaths.SelectMany(rule => rule.Value),
+            path => Assert.NotNull(Catalog.Find(path)));
+
+    [Fact]
+    public void DependencyInjectionDocuments_CoverServiceLifetimes_DbContextLifetime_AndMiddleware() =>
+        Assert.Equal(
+            [
+                "aspnetcore/fundamentals/middleware/write.md", "docs/core/extensions/dependency-injection/guidelines.md",
+                "docs/core/extensions/dependency-injection/service-lifetimes.md", "docs/core/extensions/scoped-service.md",
+                "entity-framework/core/dbcontext-configuration/index.md",
+            ],
+            Catalog.Sources.Where(s => s.Category == "DependencyInjection").Select(s => s.Path).Order().ToList());
 
     [Fact]
     public void Find_IsExactPathMatch()
