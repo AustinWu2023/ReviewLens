@@ -8,6 +8,7 @@ using OllamaSharp.Models;
 using OllamaChatRequest = OllamaSharp.Models.Chat.ChatRequest;
 using ReviewLens.Application.Reviews;
 using ReviewLens.Infrastructure.Ollama;
+using ReviewLens.Infrastructure.Reviews.Analysis;
 
 namespace ReviewLens.Infrastructure.Reviews.Advice;
 
@@ -241,7 +242,7 @@ public sealed partial class OllamaReviewAdvisor(IChatClient chatClient, OllamaOp
                 chatOptions,
                 cancellationToken);
 
-            LogResponse(logger, options.ChatModel, response.Text);
+            LogCheckResponse(logger, options.ChatModel, evidence.Label, evidence.Hit.Heading ?? evidence.Hit.Title, response.Text);
             var category = evidence.Hit.Heading ?? evidence.Hit.Title;
             return TaiwanTerms.Normalize(new ReviewAdvice([], ParseViolations(response.Text, evidence.Label, category))).Findings;
         }
@@ -282,6 +283,12 @@ public sealed partial class OllamaReviewAdvisor(IChatClient chatClient, OllamaOp
         prompt.AppendLine("Guideline excerpt:");
         prompt.AppendLine(CultureInfo.InvariantCulture, $"[{evidence.Label}] {heading}");
         prompt.AppendLine(evidence.Hit.Content);
+        if (RoslynGuidelineQueryBuilder.DescribeFocus(request.Code, evidence.Hit.Heading) is { } focus)
+        {
+            prompt.AppendLine();
+            prompt.AppendLine(CultureInfo.InvariantCulture, $"Focus: {focus}");
+        }
+
         return prompt.ToString();
     }
 
@@ -340,7 +347,7 @@ public sealed partial class OllamaReviewAdvisor(IChatClient chatClient, OllamaOp
             .Where(c => c.Violates)
             .Select(c => new AdvisedFinding(
                 c.StartLine, c.EndLine, c.Severity ?? "Info", category, c.Message ?? string.Empty, c.Suggestion,
-                [evidenceLabel], c.Quote ?? string.Empty))
+                [evidenceLabel], c.Quote ?? string.Empty, c.Identifier))
             .ToList();
     }
 
@@ -352,6 +359,9 @@ public sealed partial class OllamaReviewAdvisor(IChatClient chatClient, OllamaOp
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "{Model} 回應：{Response}")]
     private static partial void LogResponse(ILogger logger, string model, string response);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Model} 規範檢查 {Evidence}（{Heading}）回應：{Response}")]
+    private static partial void LogCheckResponse(ILogger logger, string model, string evidence, string heading, string response);
 
     public string BuildUserPrompt(ReviewAdviceRequest request) => BuildUserPrompt(request, options.AllowAdditionalFindings && !UsesSeparateGuidelineCheck);
 

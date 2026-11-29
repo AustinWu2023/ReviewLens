@@ -141,6 +141,7 @@ public sealed class OllamaReviewAdvisorTests
         Assert.Equal(["E1"], finding.EvidenceLabels);
         Assert.Equal("Names of Methods", finding.Category);
         Assert.Equal("DO give methods names that are verbs.", finding.Quote);
+        Assert.Equal("Name", finding.Identifier);
     }
 
     [Fact]

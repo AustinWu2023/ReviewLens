@@ -68,9 +68,19 @@ ReviewLens 的 Finding 都來自 Roslyn 可以確認的診斷（`source: RoslynC
 - 只檢查 `DbContext`：其他自訂服務註冊為 scoped 還是 singleton 寫在 `Program.cs` 等其他檔案，單檔分析看不到。
 - 同時對同一個 `DbContext` 執行多個查詢（例如 `Task.WhenAll`）需要追蹤變數的來源，目前不檢查。
 
+## 授權（RL4001）
+
+依據 ASP.NET Core [MVC 簡單授權](https://learn.microsoft.com/aspnet/core/mvc/security/authorization/simple)的 Warning：「If you combine `[AllowAnonymous]` and one or more `[Authorize]` attributes, the `[Authorize]` attributes are ignored.」
+
+| 規則 | 嚴重程度 | 檢查內容 | 不回報的情況 |
+| --- | --- | --- | --- |
+| `RL4001` | Warning | Controller 加了 `[AllowAnonymous]`，Controller 本身或其中 action 的 `[Authorize]`；同一個 action 同時有 `[AllowAnonymous]` 與 `[Authorize]` | Controller 加 `[Authorize]`、個別 action（例如 `Login`）加 `[AllowAnonymous]`：這是文件說明的用法 |
+
+這個組合已由規則確定性回報，因此不再把授權規範送給 AI 規範檢查重述。
+
 ## 修正方式
 
-- `RL1007`、`RL1008`、`RL2001`～`RL2011` 與 `RL3001`～`RL3005` 的修正方式是機械式的（例如 `var` 改為明確型別、`"Hello, " + name` 改為 `$"Hello, {name}"`），由規則直接產生 `suggestion`，**不交給模型**：結果固定，也不會因為診斷變多而拖慢 Review。`summary` 會註明有幾項由規則提供。
+- `RL1007`、`RL1008`、`RL2001`～`RL2011`、`RL3001`～`RL3005` 與 `RL4001` 的修正方式是機械式的（例如 `var` 改為明確型別、`"Hello, " + name` 改為 `$"Hello, {name}"`），由規則直接產生 `suggestion`，**不交給模型**：結果固定，也不會因為診斷變多而拖慢 Review。`summary` 會註明有幾項由規則提供。
 - 其他診斷的修正方式由 LLM 撰寫，見 [LLM 改善建議](llm-review.md)。
 
 ## 注入類漏洞
@@ -84,7 +94,7 @@ ReviewLens 的 Finding 都來自 Roslyn 可以確認的診斷（`source: RoslynC
 
 - 這些診斷的那一行，`RL2007` 不會建議改用字串插值：插值一樣會把外部輸入直接放進 SQL、路徑或命令，應改用參數化命令或驗證輸入。組合 SQL 指令的串接（例如 `"SELECT * FROM Users WHERE Name = '" + name + "'"`）即使沒有觸發 CA2100，也不會建議改用插值。
 - Roslyn 抓不到的寫法（例如 EF Core 的 `FromSqlRaw`、Dapper 的 `Query`）由選用的 AI 規範檢查處理，依據是 [Secure Data Access](https://learn.microsoft.com/dotnet/framework/data/adonet/secure-data-access) 的「Parameterized Commands and SQL Injection」，見[官方文件片段的找法](llm-review.md#官方文件片段的找法)。
-- 權限相關的官方規則（例如 CA5391 防偽 token、CA5395 HttpVerb）在單檔分析下不會觸發。授權問題（例如 `[AllowAnonymous]` 讓 `[Authorize]` 失效）由選用的 AI 規範檢查處理，依據 ASP.NET Core 官方的 MVC 授權文件。
+- 權限相關的官方規則（例如 CA5391 防偽 token、CA5395 HttpVerb）在單檔分析下不會觸發。`[AllowAnonymous]` 讓 `[Authorize]` 失效由 [`RL4001`](#授權rl4001) 回報；Controller 沒有 `[Authorize]` 等其他授權寫法由選用的 AI 規範檢查處理，依據 ASP.NET Core 官方的 MVC 授權文件。
 
 ## 官方文件引用
 

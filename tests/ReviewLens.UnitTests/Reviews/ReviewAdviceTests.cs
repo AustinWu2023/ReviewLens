@@ -134,6 +134,28 @@ public sealed class ReviewAdviceValidatorTests
     }
 
     [Fact]
+    public void ClaimsThatNameNoIdentifier_UseTheCheckedIdentifier()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("Details", DeclarationKind.Method, 1, IsControllerAction: true),
+            new("Details", DeclarationKind.Method, 2),
+        ];
+        AdvisedFinding[] findings =
+        [
+            new(1, 1, "Info", "Names of Methods", "方法名稱應為動詞或動詞片語。", null, [], Identifier: "Details"),
+            new(2, 2, "Info", "Names of Methods", "方法名稱應為動詞或動詞片語。", null, [], Identifier: "Details"),
+            new(1, 1, "Info", "Names of Methods", "方法名稱應為動詞或動詞片語。", null, []),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([2, 1], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(1, result.Rejections.CompliantNames);
+    }
+
+    [Fact]
     public void NamingCasingFindings_AreRejected_OtherNamingFindingsAreKept()
     {
         var result = Validate(
@@ -417,6 +439,7 @@ public sealed class ReviewAdviceValidatorTests
     [InlineData("識別符名稱 'Sms' 使用了縮寫。", "改為 'ShortMessageService'。", true)]
     [InlineData("'HtmlEncoder' 的 HTML 是縮寫。", null, true)]
     [InlineData("類別名稱 'HtmlEncoder' 使用了縮寫 'Html'。", "請將 'Html' 替換為完整的名稱，例如 'HyperTextMarkup' 或 'Markup'。", true)]
+    [InlineData("參數名稱 'db' 使用了縮寫，不符合不使用縮寫的規範。", null, true)]
     [InlineData("識別符名稱使用了縮寫。", "將 'Cust' 改為 'Customer'。", false)]
     [InlineData("識別符名稱 'GetCustAddr' 使用了縮寫 'Cust' 和 'Addr'。", null, false)]
     [InlineData("'Html' 和 'Cust' 都是縮寫。", null, false)]

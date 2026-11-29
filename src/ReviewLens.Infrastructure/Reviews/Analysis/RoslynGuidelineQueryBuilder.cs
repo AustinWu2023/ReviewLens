@@ -102,7 +102,9 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
         var loadsRelatedDataInLoop = UsesEfCore(nodes) && nodes.OfType<CommonForEachStatementSyntax>().Any(LoadsDataPerItem);
         AddIf(loadsRelatedDataInLoop, EagerLoading);
         AddIf(loadsRelatedDataInLoop, LazyLoading);
-        AddIf(types.Any(IsController) && (!HasAttribute(nodes, "Authorize") || HasAttribute(nodes, "AllowAnonymous")), AuthorizeAttribute);
+        // [AllowAnonymous] 讓 [Authorize] 失效的組合已由 RL4001 確定性回報，不再請模型重述。
+        AddIf(types.Any(IsController) && (!HasAttribute(nodes, "Authorize") || HasAttribute(nodes, "AllowAnonymous")) &&
+              !nodes.OfType<ClassDeclarationSyntax>().Any(c => AuthorizationAnalyzer.IgnoredAuthorizeAttributes(c).Any()), AuthorizeAttribute);
         AddIf(nodes.Any(n => n is ThrowStatementSyntax or ThrowExpressionSyntax), SpecificExceptions);
         AddIf(nodes.Any(n => n is CatchClauseSyntax), CatchOnlyHandled);
         AddIf(nodes.OfType<MemberAccessExpressionSyntax>().Any(m => m.Name.Identifier.ValueText is "Result" or "Wait" or "GetResult"), BlockingTasks);
@@ -193,6 +195,40 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
         FlagsEnumNames, EnumNames, EnumFlagsSuffix, EnumSuffix, EnumValuePrefix, GenericTypeParameters, ClassPrefix, TypeNames, InterfaceNames,
         MethodNames, PropertyNames, ParameterNames, VariableNames, Abbreviations, Readability, AsyncGuidelines,
     ];
+
+    /// <summary>
+    /// 規範檢查的重點：片段是 EF Core 的 eager／lazy loading 規範時，指出程式碼中「每個項目各讀一次資料」的迴圈與行號，
+    /// 讓模型知道這段規範是因為哪幾行被選中；其他片段回傳 null。只陳述程式碼的結構，是否違反仍由模型依片段判斷。
+    /// </summary>
+    public static string? DescribeFocus(string code, string? heading)
+    {
+        if (heading is null || !(heading.Contains("eagerly", StringComparison.OrdinalIgnoreCase) ||
+                                 heading.Contains("lazy loading", StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
+        var tree = CSharpSyntaxTree.ParseText(code);
+        var nodes = tree.GetRoot().DescendantNodes().ToList();
+        if (!UsesEfCore(nodes))
+        {
+            return null;
+        }
+
+        var loops = nodes.OfType<CommonForEachStatementSyntax>()
+            .Where(LoadsDataPerItem)
+            .Where(loop => !loop.Ancestors().OfType<CommonForEachStatementSyntax>().Any(LoadsDataPerItem))
+            .Select(loop =>
+            {
+                var span = tree.GetLineSpan(loop.Span);
+                return $"lines {span.StartLinePosition.Line + 1}-{span.EndLinePosition.Line + 1} (the loop over `{loop.Expression}`)";
+            })
+            .ToList();
+        return loops.Count == 0
+            ? null
+            : $"This excerpt was selected because the code reads data for each item inside a loop: {string.Join("; ", loops)}. " +
+              "Check those statements against this excerpt, including how the related data is loaded before the loop.";
+    }
 
     /// <summary>EF Core 查詢的訊號：using Microsoft.EntityFrameworkCore、DbContext／DbSet 型別，或 Include、ToListAsync 等 EF Core 特有的方法。</summary>
     private static bool UsesEfCore(IReadOnlyList<SyntaxNode> nodes) =>

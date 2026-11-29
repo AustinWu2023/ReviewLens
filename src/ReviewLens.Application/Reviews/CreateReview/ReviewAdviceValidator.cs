@@ -216,6 +216,9 @@ public static partial class ReviewAdviceValidator
     internal static bool ContradictsDeclaration(AdvisedFinding item, string message, IReadOnlyList<CodeDeclaration> declarations)
     {
         var text = $"{message} {item.Suggestion}";
+
+        // 點名的識別碼：除了說法本身，也看規範檢查回報的 identifier（模型有時只寫「方法名稱應為動詞」而沒有寫出名稱）。
+        var named = $"{text} {item.Identifier}";
         var onLines = declarations.Where(d => d.Line >= item.StartLine && d.Line <= item.EndLine).ToList();
         if (onLines.Count == 0)
         {
@@ -253,7 +256,7 @@ public static partial class ReviewAdviceValidator
         }
 
         if (ContainsAny(text, VerbTenseTerms) &&
-            onLines.Any(d => d.Kind == DeclarationKind.Event && IsTensedEventName(d.Name) && StandaloneWord(text, d.Name)))
+            onLines.Any(d => d.Kind == DeclarationKind.Event && IsTensedEventName(d.Name) && StandaloneWord(named, d.Name)))
         {
             return true;
         }
@@ -262,26 +265,26 @@ public static partial class ReviewAdviceValidator
         // 說它是動詞、或說它不是名詞／形容詞（例如「IsVisible 是肯定句式的片語，而非名詞」）都不採用；提到「否定」的說法交給 AI 判斷。
         if ((ContainsAny(text, VerbTenseTerms) || ContainsAny(text, PartOfSpeechTerms)) && !ContainsAny(text, NegationTerms) &&
             onLines.Any(d => d.Kind == DeclarationKind.Property && d.TypeName is ("bool" or "Boolean") &&
-                IsAffirmativePhrase(d.Name) && StandaloneWord(text, d.Name)))
+                IsAffirmativePhrase(d.Name) && StandaloneWord(named, d.Name)))
         {
             return true;
         }
 
         // ASP.NET Core：Controller 的 action 名稱對應路由與 View，官方文件與範本以 Index、Details、Edit 命名；不採用「方法應為動詞」的說法。
         if (ContainsAny(text, VerbTerms) &&
-            onLines.Any(d => d.Kind == DeclarationKind.Method && d.IsControllerAction && StandaloneWord(text, d.Name)))
+            onLines.Any(d => d.Kind == DeclarationKind.Method && d.IsControllerAction && StandaloneWord(named, d.Name)))
         {
             return true;
         }
 
         // 設計指南：介面用形容詞片語，「或偶爾用名詞或名詞片語」；名詞形式的介面名稱（例如 IConverter）沒有違反規範。
         if (ContainsAny(text, AdjectiveTerms) && !ContainsAny(text, VerbTerms) &&
-            onLines.Any(d => d.Kind == DeclarationKind.Interface && StandaloneWord(text, d.Name)))
+            onLines.Any(d => d.Kind == DeclarationKind.Interface && StandaloneWord(named, d.Name)))
         {
             return true;
         }
 
-        var parameters = onLines.Where(d => d.Kind == DeclarationKind.Parameter && StandaloneWord(text, d.Name)).ToList();
+        var parameters = onLines.Where(d => d.Kind == DeclarationKind.Parameter && StandaloneWord(named, d.Name)).ToList();
         if (ContainsAny(text, GenericNameTerms) && parameters.Count > 0 &&
             parameters.All(d => ConventionalParameterNames.Contains(d.Name)))
         {
@@ -342,7 +345,7 @@ public static partial class ReviewAdviceValidator
     private static readonly HashSet<string> AcceptedAcronyms = new(StringComparer.OrdinalIgnoreCase)
     {
         "Html", "Xml", "Json", "Http", "Https", "Url", "Uri", "Id", "Ok", "Io", "Ui", "Sql", "Sms", "Api", "Csv", "Pdf",
-        "Tcp", "Udp", "Ip", "Dns", "Smtp", "Ftp", "Guid", "Utf8", "Ascii", "Xaml", "Css",
+        "Tcp", "Udp", "Ip", "Dns", "Smtp", "Ftp", "Guid", "Utf8", "Ascii", "Xaml", "Css", "Db",
     };
 
     /// <summary>

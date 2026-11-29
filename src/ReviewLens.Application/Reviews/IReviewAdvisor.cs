@@ -41,6 +41,7 @@ public sealed record ReviewAdvice(
 public sealed record DiagnosticSuggestion(string DiagnosticLabel, string Suggestion);
 
 /// <param name="Quote">模型引用的規範原文；有值時必須出現在引用的官方片段中，否則不採用。</param>
+/// <param name="Identifier">規範檢查回報的程式碼元素（名稱或程式碼）；驗證說法點名的宣告時一併參考。</param>
 public sealed record AdvisedFinding(
     int StartLine,
     int EndLine,
@@ -49,7 +50,8 @@ public sealed record AdvisedFinding(
     string Message,
     string? Suggestion,
     IReadOnlyList<string> EvidenceLabels,
-    string? Quote = null);
+    string? Quote = null,
+    string? Identifier = null);
 
 /// <summary>模型回應不是預期的 JSON 格式。</summary>
 public sealed class ReviewAdviceFormatException(string message, Exception? innerException = null) : Exception(message, innerException);
