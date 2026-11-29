@@ -231,7 +231,7 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
     }
 
     /// <summary>ASP.NET Core Controller：繼承 Controller／ControllerBase，或標註 [ApiController]。</summary>
-    private static bool IsController(TypeDeclarationSyntax type) =>
+    internal static bool IsController(TypeDeclarationSyntax type) =>
         type.BaseList?.Types.Any(b => SimpleName(b.Type) is "Controller" or "ControllerBase") == true ||
         type.AttributeLists.SelectMany(l => l.Attributes).Any(a => SimpleName(a.Name) is "ApiController" or "ApiControllerAttribute");
 

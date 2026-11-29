@@ -57,6 +57,31 @@ public sealed class RoslynCodeAnalyzerTests
     }
 
     [Fact]
+    public async Task Declarations_MarkControllerActions()
+    {
+        var result = await AnalyzeAsync("""
+            using Microsoft.AspNetCore.Mvc;
+
+            public sealed class OrdersController : Controller
+            {
+                public IActionResult Details(int id) => View();
+                [NonAction] public IActionResult Render() => View();
+                private IActionResult Helper() => View();
+                public static string Version() => "1";
+            }
+
+            public sealed class OrderService
+            {
+                public string Details() => "";
+            }
+            """);
+
+        Assert.Equal(
+            ["Details"],
+            result.Declarations.Where(d => d.Kind == DeclarationKind.Method && d.IsControllerAction).Select(d => d.Name));
+    }
+
+    [Fact]
     public async Task Declarations_ListEachBaseTypeOfAType()
     {
         var result = await AnalyzeAsync("""

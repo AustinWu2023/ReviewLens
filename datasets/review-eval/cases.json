@@ -3107,6 +3107,23 @@
         "{",
         "}"
       ]
+    },
+    {
+      "id": "clean-orders-controller-id",
+      "code": [
+        "using Microsoft.AspNetCore.Authorization;",
+        "using Microsoft.AspNetCore.Mvc;",
+        "",
+        "[Authorize]",
+        "public sealed class OrdersController : Controller",
+        "{",
+        "    public IActionResult Details(int id) => View(id);",
+        "",
+        "    public IActionResult Edit(int id) => View(id);",
+        "}"
+      ],
+      "expected": null,
+      "notes": "int id is the action parameter name used throughout the ASP.NET Core docs (e.g. Details(int? id))."
     }
   ],
   "suggestionCases": [

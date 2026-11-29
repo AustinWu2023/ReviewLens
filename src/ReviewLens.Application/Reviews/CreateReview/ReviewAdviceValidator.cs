@@ -92,7 +92,12 @@ public static partial class ReviewAdviceValidator
                 continue;
             }
 
-            if (DuplicatesRoslyn(item, message, roslynFindings))
+            var citedDocuments = item.EvidenceLabels
+                .Select(l => l.Trim())
+                .Where(evidence.ContainsKey)
+                .Select(l => evidence[l].Hit.SourceUrl)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (DuplicatesRoslyn(item, message, roslynFindings, citedDocuments))
             {
                 duplicates++;
                 continue;
@@ -152,14 +157,21 @@ public static partial class ReviewAdviceValidator
     };
 
     /// <summary>
-    /// 視為重複 Roslyn 診斷：行號與任一 Roslyn 診斷重疊（小模型常把診斷換句話說再提一次，該行已由 Roslyn 確認），
-    /// 或訊息與診斷訊息相同、互相包含。
+    /// 視為重複 Roslyn 診斷：訊息與診斷訊息相同、互相包含；或行號與 Roslyn 診斷重疊（小模型常把診斷換句話說再提一次，該行已由 Roslyn 確認）。
+    /// 例外：同一行的 Roslyn 診斷只是 Info 等級的風格問題，而 AI 引用的官方文件與它完全不同時，是另一個問題，不視為重複
+    /// （例如 AI 依 Secure Data Access 指出 SQL Injection，同一行的 RL2003 只是 var 的寫法）。
+    /// Warning 以上的診斷（例如 CA2100、CA1031）同一行的 AI 問題通常是在重述它；任一邊沒有引用時無法判斷，也都視為重複。
     /// </summary>
-    private static bool DuplicatesRoslyn(AdvisedFinding item, string message, IReadOnlyList<ReviewFinding> roslynFindings) =>
+    internal static bool DuplicatesRoslyn(
+        AdvisedFinding item, string message, IReadOnlyList<ReviewFinding> roslynFindings, IReadOnlySet<string> citedDocuments) =>
         roslynFindings.Any(r =>
-            (r.Lines.Start <= item.EndLine && item.StartLine <= r.Lines.End) ||
             message.Contains(r.Message, StringComparison.OrdinalIgnoreCase) ||
-            r.Message.Contains(message, StringComparison.OrdinalIgnoreCase));
+            r.Message.Contains(message, StringComparison.OrdinalIgnoreCase) ||
+            (r.Lines.Start <= item.EndLine && item.StartLine <= r.Lines.End && !CitesOtherDocuments(citedDocuments, r)));
+
+    private static bool CitesOtherDocuments(IReadOnlySet<string> citedDocuments, ReviewFinding roslynFinding) =>
+        roslynFinding.Severity == DomainSeverity.Info && citedDocuments.Count > 0 && roslynFinding.References.Count > 0 &&
+        !roslynFinding.References.Any(r => citedDocuments.Contains(r.Url));
 
     /// <summary>
     /// 規範原文是否出現在片段中。片段是 Markdown（連結、xref、反引號），模型引用的是讀起來的文字，
@@ -247,9 +259,17 @@ public static partial class ReviewAdviceValidator
         }
 
         // 設計指南：布林屬性用肯定說法（例如 CanSeek），不適用一般屬性「名詞或形容詞」的要求。
-        if (ContainsAny(text, VerbTenseTerms) &&
+        // 說它是動詞、或說它不是名詞／形容詞（例如「IsVisible 是肯定句式的片語，而非名詞」）都不採用；提到「否定」的說法交給 AI 判斷。
+        if ((ContainsAny(text, VerbTenseTerms) || ContainsAny(text, PartOfSpeechTerms)) && !ContainsAny(text, NegationTerms) &&
             onLines.Any(d => d.Kind == DeclarationKind.Property && d.TypeName is ("bool" or "Boolean") &&
                 IsAffirmativePhrase(d.Name) && StandaloneWord(text, d.Name)))
+        {
+            return true;
+        }
+
+        // ASP.NET Core：Controller 的 action 名稱對應路由與 View，官方文件與範本以 Index、Details、Edit 命名；不採用「方法應為動詞」的說法。
+        if (ContainsAny(text, VerbTerms) &&
+            onLines.Any(d => d.Kind == DeclarationKind.Method && d.IsControllerAction && StandaloneWord(text, d.Name)))
         {
             return true;
         }
@@ -385,9 +405,31 @@ public static partial class ReviewAdviceValidator
 
     private static readonly string[] AffirmativePrefixes = ["Is", "Can", "Has", "Should", "Supports", "Allows"];
 
-    /// <summary>布林屬性的肯定說法：以 Is、Can、Has 等開頭，後面接另一個單字（IsVisible、CanSeek；Island、Hash 不算）。</summary>
+    /// <summary>否定的說法緊接在前置詞後面（IsNotActive、HasNoItems、CanNeverClose），不是肯定說法。</summary>
+    private static readonly string[] NegatingWords = ["Not", "No", "Never"];
+
+    /// <summary>
+    /// 布林屬性的肯定說法：以 Is、Can、Has 等開頭，後面接另一個單字（IsVisible、CanSeek；Island、Hash 不算），
+    /// 而且那個單字不是 Not／No／Never（IsNotVisible 是規範要避免的否定說法）。
+    /// </summary>
     internal static bool IsAffirmativePhrase(string name) =>
-        AffirmativePrefixes.Any(p => name.Length > p.Length && name.StartsWith(p, StringComparison.Ordinal) && char.IsUpper(name[p.Length]));
+        AffirmativePrefixes.Any(p => name.Length > p.Length && name.StartsWith(p, StringComparison.Ordinal) && char.IsUpper(name[p.Length]) &&
+            !NegatingWords.Contains(FirstWord(name[p.Length..])));
+
+    private static string FirstWord(string name)
+    {
+        var end = 1;
+        while (end < name.Length && !char.IsUpper(name[end]))
+        {
+            end++;
+        }
+
+        return name[..end];
+    }
+
+    private static readonly string[] PartOfSpeechTerms = ["名詞", "形容詞", "noun", "adjective"];
+
+    private static readonly string[] NegationTerms = ["否定", "negative", "negat"];
 
     /// <summary>只處理明確在說參數的說法，避免同一行的型別名稱問題（例如主要建構函式的類別）被誤擋。</summary>
     private static readonly string[] ParameterTerms = ["參數", "parameter"];
@@ -429,10 +471,15 @@ public static partial class ReviewAdviceValidator
 
     private static readonly string[] GenericNameTerms = ["通用", "泛用", "籠統", "具體", "描述", "含義", "意義", "generic", "descriptive", "meaningful", "vague"];
 
-    /// <summary>.NET 慣用、本身就有明確意義的參數名稱（例如 Math.Clamp(value, min, max)、運算子的 left／right、事件處理常式的 sender／e）。</summary>
+    /// <summary>
+    /// .NET 官方 API 慣用、本身就有明確意義的參數名稱：Math.Clamp(value, min, max)、運算子的 left／right、事件處理常式的 sender／e、
+    /// ASP.NET Core 官方文件中 Controller 動作的 Details(int? id)、Exception(string message, Exception innerException)、
+    /// Stream.Read(byte[] buffer, ...)、File.ReadAllText(string path)、MailMessage(string from, string to)、MessageBox.Show(string text)。
+    /// </summary>
     private static readonly HashSet<string> ConventionalParameterNames = new(StringComparer.Ordinal)
     {
-        "value", "item", "key", "index", "count", "left", "right", "sender", "e", "input",
+        "value", "item", "key", "index", "count", "left", "right", "sender", "e", "input", "id",
+        "message", "innerException", "buffer", "path", "from", "to", "text",
     };
 
     /// <summary>
