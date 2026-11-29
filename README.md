@@ -16,7 +16,7 @@
 | 官方文件檢索 | Top-5 命中率 **100%** | 26 題，見[檢索評估](docs/retrieval-evaluation.md) |
 | AI 規範檢查：找到率 | **93.4%** | 66 段需要語意判斷的違規程式碼，見 [Review 評估](docs/review-evaluation.md) |
 | AI 規範檢查：誤報率 | **5.6%**（目標 ≤ 5%） | 68 段乾淨程式碼；因此 AI 額外問題預設關閉 |
-| Review 平均耗時 | **1.4 秒** | 預設設定；開啟 AI 額外問題約 8 秒 |
+| Review 平均耗時 | **1.4 秒** | 預設設定；開啟 AI 額外問題約 11 秒 |
 
 ---
 
@@ -418,13 +418,13 @@ curl -G http://localhost:5080/api/knowledge/search --data-urlencode "query=Confi
 
 | 項目 | 平均 | P95 |
 | --- | --- | --- |
-| 文件匯入（23 份、454 個片段） | 約 9 秒 | — |
+| 文件匯入（33 份、569 個片段） | 約 11 秒 | — |
 | 檢索 Vector（預設） | 17 ms | 21 ms |
-| Code Review（預設設定，Demo 7 個案例） | 1.37 秒 | 2.35 秒 |
-| Code Review（開啟額外問題） | 約 8.3 秒 | 約 10.5 秒 |
+| Code Review（預設設定，Demo 7 個案例） | 1.39 秒 | 2.37 秒 |
+| Code Review（開啟額外問題） | 11.3 秒 | 16.9 秒 |
 
-- Review 的耗時九成以上花在 LLM，Roslyn 分析與資料庫合計只有數十毫秒；診斷越多，耗時越長。
-- 模型閒置 5 分鐘後 Ollama 會卸載模型，之後的第一次 Review 約 5 秒（載入模型）。
+- Review 的耗時大多花在 LLM（預設設定約 87%），Roslyn 分析、Embedding 與資料庫合計約 0.2 秒；開啟額外問題時，每次 Review 要多呼叫最多 6 次規範檢查。
+- 模型閒置 5 分鐘後 Ollama 會卸載模型，之後的第一次 Review 約 5 秒、開啟額外問題約 16 秒（載入模型）。
 - 量測方式見 [`docs/performance.md`](docs/performance.md)：
 
   ```bash
