@@ -167,6 +167,14 @@ public static class ReviewLensRules
         "Static member '{0}' shares the DbContext '{1}' across threads and units of work",
         "DependencyInjection");
 
+    // RL4001：授權。
+
+    /// <summary>ASP.NET Core MVC 授權（[Authorize] attribute 的 Warning）：[AllowAnonymous] 與 [Authorize] 同時套用時，[Authorize] 會被忽略。</summary>
+    public static readonly DiagnosticDescriptor AllowAnonymousOverridesAuthorize = Rule(
+        "RL4001", "Don't combine [AllowAnonymous] with [Authorize]",
+        "[Authorize] on '{0}' is ignored because [AllowAnonymous] is applied to {1}",
+        "Security");
+
     /// <summary>各規則對應的官方文件（必須在 sources.json 白名單內）。</summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> GuidelinePaths = new Dictionary<string, IReadOnlyList<string>>
     {
@@ -195,12 +203,13 @@ public static class ReviewLensRules
         ["RL3003"] = [DbContextLifetime, ServiceLifetimes],
         ["RL3004"] = [DependencyInjectionGuidelines],
         ["RL3005"] = [DbContextLifetime, DependencyInjectionGuidelines],
+        ["RL4001"] = ["aspnetcore/mvc/security/authorization/simple.md"],
     };
 
     public static ImmutableArray<DiagnosticAnalyzer> Analyzers { get; } =
         [
             new AsyncVoidAnalyzer(), new NamingAnalyzer(), new HungarianNotationAnalyzer(), new LanguageGuidelinesAnalyzer(), new StyleGuidelinesAnalyzer(),
-            new DependencyInjectionAnalyzer(),
+            new DependencyInjectionAnalyzer(), new AuthorizationAnalyzer(),
         ];
 
     private const string CodingConventions = "docs/csharp/fundamentals/coding-style/coding-conventions.md";

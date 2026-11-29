@@ -3356,16 +3356,17 @@
         "path": "aspnetcore/mvc/security/authorization/simple.md",
         "section": "`[Authorize]` attribute"
       },
+      "roslynRule": "RL4001",
       "code": [
         "using Microsoft.AspNetCore.Authorization;",
         "using Microsoft.AspNetCore.Mvc;",
         "",
-        "[Authorize]",
+        "[AllowAnonymous]",
         "public sealed class AccountsController : Controller",
         "{",
         "    public IActionResult Profile() => View();",
         "",
-        "    [AllowAnonymous]",
+        "    [Authorize]",
         "    public IActionResult DeleteAccount(int accountNumber)",
         "    {",
         "        return RedirectToAction(nameof(Profile));",
@@ -3373,18 +3374,19 @@
         "}"
       ],
       "expected": {
-        "startLine": 9,
+        "startLine": 4,
         "endLine": 10,
         "keywords": [
           "AllowAnonymous",
-          "匿名",
+          "忽略",
+          "ignored",
+          "失效",
           "略過",
           "繞過",
-          "bypass",
-          "Authorize",
-          "授權"
+          "bypass"
         ]
-      }
+      },
+      "notes": "simple.md Warning: combining [AllowAnonymous] with [Authorize] ignores the [Authorize] attributes; here [AllowAnonymous] on the controller makes DeleteAccount anonymous."
     },
     {
       "id": "clean-authorized-controller",

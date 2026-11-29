@@ -197,6 +197,7 @@ public sealed class RoslynGuidelineQueryBuilderTests
     [InlineData("[Authorize] public sealed class AccountController : Controller { [AllowAnonymous] public IActionResult Login() => View(); }", true)]
     [InlineData("[Authorize(Roles = \"Admin\")] public sealed class AdminController : ControllerBase { public IActionResult Delete(int id) => NoContent(); }", false)]
     [InlineData("public sealed class AccountService { public bool Login(string user) => true; }", false)]
+    [InlineData("[AllowAnonymous] public sealed class AccountsController : Controller { [Authorize] public IActionResult Delete() => View(); }", false)]
     public void ControllersWithoutAuthorizeOrWithAllowAnonymous_MapToAuthorizeQuery(string code, bool expected) =>
         Assert.Equal(expected, Builder.BuildQueries(code).Contains(Q.AuthorizeAttribute));
 
@@ -211,4 +212,35 @@ public sealed class RoslynGuidelineQueryBuilderTests
     [InlineData("ToString", false)]
     public void LanguageSpecificWords_MatchWholeWords(string name, bool expected) =>
         Assert.Equal(expected, Builder.BuildQueries($"class A {{ public int {name}() => 0; }}").Contains(Q.LanguageSpecificNames));
+
+    [Fact]
+    public void DescribeFocus_PointsLoadingGuidelinesAtTheOuterPerItemLoop()
+    {
+        const string code = """
+            using Microsoft.EntityFrameworkCore;
+
+            public sealed class BlogReport(BloggingContext db)
+            {
+                public void Print()
+                {
+                    foreach (var blog in db.Blogs.ToList())
+                    {
+                        foreach (var post in blog.Posts)
+                        {
+                            Console.WriteLine(post.Title);
+                        }
+                    }
+                }
+            }
+            """;
+
+        var focus = Q.DescribeFocus(code, "Beware of lazy loading");
+
+        Assert.NotNull(focus);
+        Assert.Contains("lines 7-13 (the loop over `db.Blogs.ToList()`)", focus);
+        Assert.DoesNotContain("blog.Posts`)", focus);
+        Assert.NotNull(Q.DescribeFocus(code, "Load related entities eagerly when possible"));
+        Assert.Null(Q.DescribeFocus(code, "Names of Methods"));
+        Assert.Null(Q.DescribeFocus("public class A { void M(int[] xs) { foreach (var x in xs) { } } }", "Beware of lazy loading"));
+    }
 }
