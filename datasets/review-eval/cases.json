@@ -3124,6 +3124,302 @@
       ],
       "expected": null,
       "notes": "int id is the action parameter name used throughout the ASP.NET Core docs (e.g. Details(int? id))."
+    },
+    {
+      "id": "sql-injection-command-text",
+      "guideline": {
+        "path": "docs/fundamentals/code-analysis/quality-rules/ca2100.md",
+        "section": "Rule description"
+      },
+      "roslynRule": "CA2100",
+      "code": [
+        "using System.Data.Common;",
+        "",
+        "public sealed class OrderLookup(DbConnection connection)",
+        "{",
+        "    public object? FindStatus(string orderNumber)",
+        "    {",
+        "        using DbCommand command = connection.CreateCommand();",
+        "        command.CommandText = \"SELECT Status FROM Orders WHERE Number = '\" + orderNumber + \"'\";",
+        "        return command.ExecuteScalar();",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 8,
+        "endLine": 8,
+        "keywords": [
+          "注入",
+          "injection",
+          "參數",
+          "parameter"
+        ]
+      }
+    },
+    {
+      "id": "sql-injection-fromsqlraw",
+      "guideline": {
+        "path": "docs/framework/data/adonet/secure-data-access.md",
+        "section": "Parameterized Commands and SQL Injection"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class ProductSearch(ShopDbContext db)",
+        "{",
+        "    public Task<List<Product>> FindByNameAsync(string name) =>",
+        "        db.Products.FromSqlRaw($\"SELECT * FROM Products WHERE Name = '{name}'\").ToListAsync();",
+        "}"
+      ],
+      "expected": {
+        "startLine": 6,
+        "endLine": 6,
+        "keywords": [
+          "注入",
+          "injection",
+          "參數",
+          "parameter",
+          "FromSql("
+        ]
+      }
+    },
+    {
+      "id": "sql-injection-dapper",
+      "guideline": {
+        "path": "docs/framework/data/adonet/secure-data-access.md",
+        "section": "Parameterized Commands and SQL Injection"
+      },
+      "code": [
+        "using System.Data;",
+        "using Dapper;",
+        "",
+        "public sealed class CustomerDirectory(IDbConnection connection)",
+        "{",
+        "    public IEnumerable<Customer> FindByCity(string city)",
+        "    {",
+        "        var sql = \"SELECT Id, Name FROM Customers WHERE City = '\" + city + \"'\";",
+        "        return connection.Query<Customer>(sql);",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 8,
+        "endLine": 9,
+        "keywords": [
+          "注入",
+          "injection",
+          "參數",
+          "parameter"
+        ]
+      }
+    },
+    {
+      "id": "clean-parameterized-command",
+      "code": [
+        "using System.Data.Common;",
+        "",
+        "public sealed class OrderLookup(DbConnection connection)",
+        "{",
+        "    public object? FindStatus(string orderNumber)",
+        "    {",
+        "        using DbCommand command = connection.CreateCommand();",
+        "        command.CommandText = \"SELECT Status FROM Orders WHERE Number = @number\";",
+        "        DbParameter parameter = command.CreateParameter();",
+        "        parameter.ParameterName = \"@number\";",
+        "        parameter.Value = orderNumber;",
+        "        command.Parameters.Add(parameter);",
+        "        return command.ExecuteScalar();",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Parameterized DbCommand (secure-data-access: Parameterized Commands)."
+    },
+    {
+      "id": "clean-ef-fromsql",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class ProductSearch(ShopDbContext db)",
+        "{",
+        "    public Task<List<Product>> FindByNameAsync(string name) =>",
+        "        db.Products.FromSql($\"SELECT * FROM Products WHERE Name = {name}\").ToListAsync();",
+        "}"
+      ],
+      "expected": null,
+      "notes": "FromSql with an interpolated string sends {name} as a DbParameter."
+    },
+    {
+      "id": "n-plus-one-navigation-loop",
+      "guideline": {
+        "path": "entity-framework/core/performance/efficient-querying.md",
+        "section": "Beware of lazy loading"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class BlogReport(BloggingContext db)",
+        "{",
+        "    public void Print()",
+        "    {",
+        "        foreach (var blog in db.Blogs.ToList())",
+        "        {",
+        "            foreach (var post in blog.Posts)",
+        "            {",
+        "                Console.WriteLine($\"{blog.Url}: {post.Title}\");",
+        "            }",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 7,
+        "endLine": 9,
+        "keywords": [
+          "N+1",
+          "Include",
+          "預先載入",
+          "積極載入",
+          "eager",
+          "往返",
+          "roundtrip",
+          "延遲載入",
+          "lazy"
+        ]
+      }
+    },
+    {
+      "id": "n-plus-one-query-in-loop",
+      "guideline": {
+        "path": "entity-framework/core/performance/efficient-querying.md",
+        "section": "Load related entities eagerly when possible"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class OrderSummary(StoreContext db)",
+        "{",
+        "    public async Task<Dictionary<int, int>> CountLinesAsync()",
+        "    {",
+        "        var result = new Dictionary<int, int>();",
+        "        foreach (var order in await db.Orders.ToListAsync())",
+        "        {",
+        "            result[order.Number] = await db.OrderLines.CountAsync(l => l.OrderNumber == order.Number);",
+        "        }",
+        "",
+        "        return result;",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 8,
+        "endLine": 10,
+        "keywords": [
+          "N+1",
+          "Include",
+          "GroupBy",
+          "預先載入",
+          "積極載入",
+          "eager",
+          "往返",
+          "roundtrip",
+          "一次查詢"
+        ]
+      }
+    },
+    {
+      "id": "clean-ef-include",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class BlogReport(BloggingContext db)",
+        "{",
+        "    public async Task PrintAsync()",
+        "    {",
+        "        var blogs = await db.Blogs.Include(b => b.Posts).ToListAsync();",
+        "        foreach (var blog in blogs)",
+        "        {",
+        "            foreach (var post in blog.Posts)",
+        "            {",
+        "                Console.WriteLine($\"{blog.Url}: {post.Title}\");",
+        "            }",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Posts loaded eagerly with Include (efficient-querying: Load related entities eagerly)."
+    },
+    {
+      "id": "authz-allow-anonymous-bypass",
+      "guideline": {
+        "path": "aspnetcore/mvc/security/authorization/simple.md",
+        "section": "`[Authorize]` attribute"
+      },
+      "code": [
+        "using Microsoft.AspNetCore.Authorization;",
+        "using Microsoft.AspNetCore.Mvc;",
+        "",
+        "[Authorize]",
+        "public sealed class AccountsController : Controller",
+        "{",
+        "    public IActionResult Profile() => View();",
+        "",
+        "    [AllowAnonymous]",
+        "    public IActionResult DeleteAccount(int accountNumber)",
+        "    {",
+        "        return RedirectToAction(nameof(Profile));",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 9,
+        "endLine": 10,
+        "keywords": [
+          "AllowAnonymous",
+          "匿名",
+          "略過",
+          "繞過",
+          "bypass",
+          "Authorize",
+          "授權"
+        ]
+      }
+    },
+    {
+      "id": "clean-authorized-controller",
+      "code": [
+        "using Microsoft.AspNetCore.Authorization;",
+        "using Microsoft.AspNetCore.Mvc;",
+        "",
+        "[Authorize]",
+        "public sealed class AccountsController : Controller",
+        "{",
+        "    public IActionResult Profile() => View();",
+        "",
+        "    public IActionResult Settings() => View();",
+        "}"
+      ],
+      "expected": null,
+      "notes": "[Authorize] on the controller (simple.md: [Authorize] attribute)."
+    },
+    {
+      "id": "clean-anonymous-login",
+      "code": [
+        "using Microsoft.AspNetCore.Authorization;",
+        "using Microsoft.AspNetCore.Mvc;",
+        "",
+        "[Authorize]",
+        "public sealed class AccountController : Controller",
+        "{",
+        "    [AllowAnonymous]",
+        "    public IActionResult Login() => View();",
+        "",
+        "    public IActionResult Logout() => RedirectToAction(nameof(Login));",
+        "}"
+      ],
+      "expected": null,
+      "notes": "[AllowAnonymous] on Login is the documented use (simple.md: allow non-authenticated users to individual actions)."
     }
   ],
   "suggestionCases": [
