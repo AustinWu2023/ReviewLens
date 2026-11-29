@@ -14,8 +14,8 @@
 | 指標 | 結果 | 說明 |
 | --- | --- | --- |
 | 官方文件檢索 | Top-5 命中率 **100%** | 26 題，見[檢索評估](docs/retrieval-evaluation.md) |
-| AI 規範檢查：找到率 | **93.4%** | 66 段需要語意判斷的違規程式碼，見 [Review 評估](docs/review-evaluation.md) |
-| AI 規範檢查：誤報率 | **5.6%**（目標 ≤ 5%） | 68 段乾淨程式碼；因此 AI 額外問題預設關閉 |
+| AI 規範檢查：找到率 | **93.1%** | 65 段需要語意判斷的違規程式碼，見 [Review 評估](docs/review-evaluation.md) |
+| AI 規範檢查：誤報率 | **2.3%**（目標 ≤ 5%） | 74 段乾淨程式碼；只有一次完整評估低於目標，AI 額外問題仍預設關閉 |
 | Review 平均耗時 | **1.4 秒** | 預設設定；開啟 AI 額外問題約 11 秒 |
 
 ---
@@ -58,12 +58,12 @@
 | C# 語法與命名、程式碼慣例 | ✅ 已驗證（部分規範） | 編譯器診斷、`RL1001`～`RL1008`、`RL2001`～`RL2011`（見 [Roslyn 規則](docs/rules.md)）；評估中 20 個 Roslyn 案例都在預期行號回報 |
 | Microsoft Analyzer 規則 | ✅ 已驗證（部分規則） | NetAnalyzers 的 Warning 以上規則，另外啟用 10 條有官方文件的 CA 規則；Demo 驗證了 CA2007、CA1031 |
 | Async/Await 不當使用 | ✅ 已驗證 | `RL0001`（async void）、`CA2007`（ConfigureAwait）、`CA1849`（在 async 方法中同步等待）；開啟 AI 規範檢查時，阻塞等待與缺少 `Async` 尾碼的 5 個評估案例兩輪都找到 |
-| 命名的語意問題（縮寫、詞性等） | 🟡 選用，預設關閉 | 需要開啟 AI 規範檢查（`Ollama:AllowAdditionalFindings`）。評估中有問題的程式碼 93.4% 能被指出，沒有問題的程式碼有 5.6% 被誤報（目標 ≤ 5%） |
-| EF Core N+1 查詢 | 🟡 選用，預設關閉 | 需要開啟 AI 規範檢查。用到 EF Core、且在迴圈中逐筆載入資料時，送出 EF Core 官方的「Load related entities eagerly」「Beware of lazy loading」規範；規範檢查會附上 Roslyn 找到的迴圈行號，讓模型知道這段規範是因為哪幾行被選中；評估集案例各執行 5 次：迴圈內執行查詢、巢狀 `foreach` 存取導覽屬性都 5 / 5 指出（沒有附行號時分別是 0 / 5、5 / 5），使用 `Include` 的寫法沒有誤報。沒有官方的 Roslyn 規則；單檔分析看不到是否開啟延遲載入，只能指出可能的 N+1 |
+| 命名的語意問題（縮寫、詞性等） | 🟡 選用，預設關閉 | 需要開啟 AI 規範檢查（`Ollama:AllowAdditionalFindings`）。評估中有問題的程式碼 93.1% 能被指出，沒有問題的程式碼有 2.3% 被誤報（目標 ≤ 5%） |
+| EF Core N+1 查詢 | 🟡 選用，預設關閉 | 需要開啟 AI 規範檢查。用到 EF Core、且在迴圈中逐筆載入資料時，送出 EF Core 官方的「Load related entities eagerly」「Beware of lazy loading」規範；規範檢查會附上 Roslyn 找到的迴圈行號，讓模型知道這段規範是因為哪幾行被選中；迴圈內執行查詢、巢狀 `foreach` 存取導覽屬性在完整評估兩輪都 6 / 6 指出（沒有附行號時的小量測試分別是 0 / 5、5 / 5），使用 `Include` 的寫法沒有誤報。沒有官方的 Roslyn 規則；單檔分析看不到是否開啟延遲載入，只能指出可能的 N+1 |
 | DbContext 生命週期、DI Scope 使用錯誤 | ✅ 已驗證（部分寫法） | `RL3001`～`RL3005`（見 [Roslyn 規則](docs/rules.md#dbcontext-生命週期與相依性注入rl3001rl3005)）：hosted service 或 middleware 的建構子注入 `DbContext`、`DbContext` 註冊為 singleton、設定服務時呼叫 `BuildServiceProvider`、以 static 成員共用 `DbContext`，依據 .NET 的服務生命週期與 DI 指引、EF Core 的 DbContext 生命週期與 ASP.NET Core middleware 官方文件，以單元測試驗證。只認得 `DbContext`：其他自訂服務的生命週期註冊在別的檔案，單檔分析看不到；同時對同一個 `DbContext` 執行多個查詢（例如 `Task.WhenAll`）也還不支援 |
 | 多執行緒競爭問題 | ❌ 目前不支援 | 沒有對應規則與文件 |
-| SQL Injection、檔案路徑與命令注入 | ✅ 已驗證（部分寫法） | `CA2100`（SQL 命令字串包含非常數的值）、`CA3001`／`CA3003`／`CA3006`（以資料流追蹤 Controller 參數流入 SQL、檔案路徑或命令），以單元與整合測試驗證。Roslyn 抓不到的寫法（例如 EF Core `FromSqlRaw`、Dapper）需要開啟 AI 規範檢查；評估集案例各執行 3 次，兩種寫法都 3 / 3 指出，參數化命令與 `FromSql` 插值（自動轉成參數）沒有誤報 |
-| 權限漏洞 | 🟡 部分情境 | `[AllowAnonymous]` 讓 `[Authorize]` 失效（Controller 加 `[AllowAnonymous]`、action 加 `[Authorize]`，或兩者在同一處）由 `RL4001` 確定性回報，依據 ASP.NET Core 官方 MVC 授權文件的 Warning。在個別 action（例如 `Login`）加 `[AllowAnonymous]` 是文件說明的用法，不回報；開啟 AI 規範檢查時，`[Authorize]` 的 Controller 與這種寫法都沒有誤報；Controller 完全沒有 `[Authorize]` 則不會指出（官方文件沒有要求每個端點都要加，且單檔分析看不到 `Program.cs` 的全域授權政策）。官方規則 CA5391、CA5395 在單檔分析下不會觸發 |
+| SQL Injection、檔案路徑與命令注入 | ✅ 已驗證（部分寫法） | `CA2100`（SQL 命令字串包含非常數的值）、`CA3001`／`CA3003`／`CA3006`（以資料流追蹤 Controller 參數流入 SQL、檔案路徑或命令），以單元與整合測試驗證。Roslyn 抓不到的寫法（例如 EF Core `FromSqlRaw`、Dapper）需要開啟 AI 規範檢查；完整評估兩輪中兩種寫法都 6 / 6 指出，參數化命令與 `FromSql` 插值（自動轉成參數）沒有誤報 |
+| 權限漏洞 | 🟡 部分情境 | `[AllowAnonymous]` 讓 `[Authorize]` 失效（Controller 加 `[AllowAnonymous]`、action 加 `[Authorize]`，或兩者在同一處）由 `RL4001` 確定性回報，依據 ASP.NET Core 官方 MVC 授權文件的 Warning。在個別 action（例如 `Login`）加 `[AllowAnonymous]` 是文件說明的用法，不回報；開啟 AI 規範檢查時，完整評估兩輪中 `[Authorize]` 的 Controller 沒有誤報，這種寫法 6 次中誤報 1 次（模型說 `Logout` 應加 `[Authorize]`，但 Controller 已經加了）；Controller 完全沒有 `[Authorize]` 則不會指出（官方文件沒有要求每個端點都要加，且單檔分析看不到 `Program.cs` 的全域授權政策）。官方規則 CA5391、CA5395 在單檔分析下不會觸發 |
 | 跨檔案業務邏輯、Clean Architecture 相依方向 | ❌ 目前不支援 | 一次只分析一個檔案，見[限制](#限制) |
 | Redis 與資料庫一致性 | ❌ 不在範圍 | 需要執行期與架構層級的資訊 |
 
@@ -403,16 +403,16 @@ curl -G http://localhost:5080/api/knowledge/search --data-urlencode "query=Confi
 
 | 指標 | 結果 | 計畫目標 |
 | --- | --- | --- |
-| 找到率（Recall）：需要語意判斷的違規程式碼 | **93.4%** | ≥ 60% |
-| 驗證案例找到率（Holdout Recall）：調整完成後才撰寫的案例 | 80% | — |
-| 乾淨程式碼誤報率（False Positive Rate） | **5.6%** | ≤ 5% |
-| 改善建議正確率（Suggestion Accuracy） | 90.7% | — |
+| 找到率（Recall）：需要語意判斷的違規程式碼 | **93.1%** | ≥ 60% |
+| 驗證案例找到率（Holdout Recall）：調整完成後才撰寫的案例 | 83.3% | — |
+| 乾淨程式碼誤報率（False Positive Rate） | **2.3%** | ≤ 5% |
+| 改善建議正確率（Suggestion Accuracy） | 88.9% | — |
 | 中文比例（Traditional Chinese Output Rate） | 100% | — |
-| Roslyn 確定性案例（Deterministic Rule Cases） | 18 / 18 在預期行號回報 | — |
+| Roslyn 確定性案例（Deterministic Rule Cases） | 20 / 20 在預期行號回報 | — |
 
-- 2026-11-27，`qwen3.6:35b-a3b`＋獨立規範檢查，每個案例 3 次、整輪兩輪。
-- 兩輪評估之後又新增 `RL1008` 與一條驗證規則，以同一批回應重新計算為找到率 93.7%、誤報率 4.4%，還沒有經過完整評估。
-- 誤報率在目標上下，因此 AI 額外問題維持預設關閉。各次調整的過程與結果見[調整歷程](docs/review-evaluation.md#調整歷程)。
+- 2026-11-29，`qwen3.6:35b-a3b`＋獨立規範檢查，每個案例 3 次、整輪兩輪；評估集包含 SQL Injection、EF Core N+1 與授權的案例。
+- 誤報率由上一次完整評估的 6.2% 降到 2.3%，但部分驗證規則是看過評估的誤報後才加入的，數字可能偏樂觀；乾淨驗證案例的誤報率仍有 6.7%。
+- 只有這一次完整評估低於目標，因此 AI 額外問題維持預設關閉。各次調整的過程與結果見[調整歷程](docs/review-evaluation.md#調整歷程)。
 
 ### 效能
 
