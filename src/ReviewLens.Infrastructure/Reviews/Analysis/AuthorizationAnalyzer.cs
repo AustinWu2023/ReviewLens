@@ -69,6 +69,16 @@ public sealed class AuthorizationAnalyzer : DiagnosticAnalyzer
         }
     }
 
+    /// <summary>Controller 已要求授權：加了 [Authorize]，而且沒有 [AllowAnonymous]（否則 [Authorize] 會被忽略）。</summary>
+    internal static bool RequiresAuthorization(ClassDeclarationSyntax controller) =>
+        Attributes(controller.AttributeLists, "Authorize").Any() && !Attributes(controller.AttributeLists, "AllowAnonymous").Any();
+
+    /// <summary>Controller 的 action 已要求授權：action 或 Controller 加了 [Authorize]，而且兩者都沒有 [AllowAnonymous]。</summary>
+    internal static bool RequiresAuthorization(MethodDeclarationSyntax action) =>
+        action.Parent is ClassDeclarationSyntax controller &&
+        !Attributes(controller.AttributeLists, "AllowAnonymous").Any() && !Attributes(action.AttributeLists, "AllowAnonymous").Any() &&
+        (Attributes(controller.AttributeLists, "Authorize").Any() || Attributes(action.AttributeLists, "Authorize").Any());
+
     private static IEnumerable<AttributeSyntax> Attributes(SyntaxList<AttributeListSyntax> lists, string name) =>
         lists.SelectMany(l => l.Attributes).Where(a => AttributeName(a.Name) == name || AttributeName(a.Name) == name + "Attribute");
 
