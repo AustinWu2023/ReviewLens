@@ -98,7 +98,7 @@ public static partial class ReviewAdviceValidator
                 .Where(evidence.ContainsKey)
                 .Select(l => evidence[l].Hit.SourceUrl)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            if (DuplicatesRoslyn(item, message, roslynFindings, citedDocuments))
+            if (DuplicatesRoslyn(item, message, roslynFindings, citedDocuments) || RestatesRoslynConvention(message))
             {
                 duplicates++;
                 continue;
@@ -170,6 +170,25 @@ public static partial class ReviewAdviceValidator
             message.Contains(r.Message, StringComparison.OrdinalIgnoreCase) ||
             r.Message.Contains(message, StringComparison.OrdinalIgnoreCase) ||
             (r.Lines.Start <= item.EndLine && item.StartLine <= r.Lines.End && !CitesOtherDocuments(citedDocuments, r)));
+
+    /// <summary>
+    /// 說法屬於 Roslyn 規則確定性檢查的慣例：ConfigureAwait（CA2007）、var 與明確型別（RL2003、RL2004）、
+    /// 註解放在單獨一行（RL2010）、語言關鍵字（RL2001）、一行只宣告一個變數（RL2009）。
+    /// 這些規則是否回報已由 Roslyn 決定；Roslyn 沒有回報（例如型別無法解析而不確定）時，模型補上的說法同樣無法確認，不採用。
+    /// 只看訊息本身：ConfigureAwait 的說法提到阻塞等待（.Result、.Wait()）時是另一個問題，仍會採用。
+    /// </summary>
+    internal static bool RestatesRoslynConvention(string message) =>
+        (message.Contains("ConfigureAwait", StringComparison.OrdinalIgnoreCase) && !ContainsAny(message, BlockingTerms)) ||
+        ContainsAny(message, ExplicitTypeTerms) ||
+        (ContainsAny(message, "註解", "comment") && ContainsAny(message, SeparateLineTerms)) ||
+        ContainsAny(message, "語言關鍵字", "language keyword") ||
+        ContainsAny(message, "一行只", "每行只", "one declaration per line");
+
+    private static readonly string[] BlockingTerms = ["阻塞", ".Result", ".Wait", "同步等待", "block"];
+
+    private static readonly string[] ExplicitTypeTerms = ["明確型別", "明確的型別", "明確類型", "explicit type", "隱含型別", "implicitly typed", "implicit typing"];
+
+    private static readonly string[] SeparateLineTerms = ["單獨", "獨立", "末尾", "行尾", "separate line", "end of a line", "end of the line"];
 
     private static bool CitesOtherDocuments(IReadOnlySet<string> citedDocuments, ReviewFinding roslynFinding) =>
         roslynFinding.Severity == DomainSeverity.Info && citedDocuments.Count > 0 && roslynFinding.References.Count > 0 &&

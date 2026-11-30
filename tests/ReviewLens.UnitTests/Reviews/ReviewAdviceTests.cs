@@ -450,6 +450,17 @@ public sealed class ReviewAdviceValidatorTests
         Assert.Equal(2, result.Rejections.CompliantNames);
     }
 
+    [Theory]
+    [InlineData("請考慮在等待的任務上呼叫 ConfigureAwait。", true)]
+    [InlineData("變數 'client' 的型別無法從右側明確看出，應使用明確型別宣告。", true)]
+    [InlineData("註解應放在單獨的一行，而不是在程式碼行的末尾。", true)]
+    [InlineData("Use the language keyword 'string' instead of String.", true)]
+    [InlineData("不要用 .Result 阻塞等待，改用 await（必要時加上 ConfigureAwait(false)）。", false)]
+    [InlineData("此程式碼使用字串插值將外部輸入嵌入 SQL 指令。", false)]
+    [InlineData("這段註解與程式碼不一致，描述的是舊的行為。", false)]
+    public void ClaimsCoveredByRoslynConventionRules_AreTreatedAsDuplicates(string message, bool expected) =>
+        Assert.Equal(expected, ReviewAdviceValidator.RestatesRoslynConvention(message));
+
     [Fact]
     public void NamingClaims_OnLambdaParametersAndInheritedNames_AreRejected()
     {
