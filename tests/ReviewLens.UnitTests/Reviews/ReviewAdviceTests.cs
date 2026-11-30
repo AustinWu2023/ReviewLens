@@ -428,6 +428,7 @@ public sealed class ReviewAdviceValidatorTests
             new("IProcessOrders", DeclarationKind.Interface, 2),
             new("Converter", DeclarationKind.Type, 3),
             new("IConverter", DeclarationKind.Interface, 4),
+            new("IConverter", DeclarationKind.Interface, 5),
         ];
         AdvisedFinding[] findings =
         [
@@ -436,13 +437,43 @@ public sealed class ReviewAdviceValidatorTests
             Finding(2, [], message: "介面 'IProcessOrders' 是動詞片語，應使用形容詞片語或名詞。"),
             Finding(3, [], message: "'Converter' 應使用形容詞片語。"),
             Finding(4, [], message: "介面 'IConverter' 使用了縮寫。"),
+            Finding(5, [], message: "介面名稱 'IConverter' 是名詞（動詞轉名詞），不符合建議的形容詞片語命名規範，且可能表示該類型應為抽象類別而非介面。")
+                with { Suggestion = "考慮將介面名稱改為形容詞片語（例如 'IConvertible'）。" },
         ];
 
         var result = ReviewAdviceValidator.Validate(
             new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
 
         Assert.Equal([2, 3, 4], result.Findings.Select(f => f.Lines.Start).ToList());
-        Assert.Equal(1, result.Rejections.CompliantNames);
+        Assert.Equal(2, result.Rejections.CompliantNames);
+    }
+
+    [Fact]
+    public void WordOrderClaims_ThatReorderANounNounName_AreRejected()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("ShipmentStatus", DeclarationKind.Enum, 1),
+            new("AlignmentHorizontal", DeclarationKind.Property, 2, TypeName: "int"),
+            new("HorizontalAlignment", DeclarationKind.Property, 3, TypeName: "int"),
+            new("OrderStatus", DeclarationKind.Enum, 4),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "識別符的名稱可讀性較差，建議使用更符合英文語序的名稱。")
+                with { Suggestion = "考慮將名稱改為 'StatusShipment' 或其他更易於閱讀的形式。" },
+            Finding(2, [], message: "屬性名稱 'AlignmentHorizontal' 可讀性較差。")
+                with { Suggestion = "改為 'HorizontalAlignment'。" },
+            Finding(3, [], message: "名稱可讀性較差，建議將修飾詞放在名詞之後。")
+                with { Suggestion = "改為 'AlignmentHorizontal'。" },
+            Finding(4, [], message: "名稱可讀性較差。") with { Suggestion = "改為更具描述性的名稱，例如 'OrderLifecycleStatus'。" },
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([2, 4], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(2, result.Rejections.CompliantNames);
     }
 
     [Theory]
