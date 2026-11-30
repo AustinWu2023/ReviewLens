@@ -98,9 +98,11 @@
 | 布林屬性應使用肯定說法 | 點名的屬性不是 `bool`（例如 `DateTime? ExpiresAt`）；名稱像布林的（例如 `string IsActive`）仍會採用 |
 | 名稱語序不好讀 | 建議的名稱只是把單字換順序，而原本名稱不是以形容詞結尾（例如 `ShipmentStatus` → `StatusShipment`）；`AlignmentHorizontal` → `HorizontalAlignment` 仍會採用 |
 | Controller 或 action 應加上 `[Authorize]` | 已經要求授權：Controller 或 action 有 `[Authorize]`，而且兩者都沒有 `[AllowAnonymous]`（提到 `Roles`、`Policy` 的說法仍會採用） |
-| 方法或參數的名稱不好（太籠統、依型別命名、不是動詞等） | 名稱不是作者自己取的：lambda 參數（例如 EF Core 設定的 `x => x.Name`），或 override／明確介面實作的方法與其參數（例如 `OnModelCreating(ModelBuilder modelBuilder)`） |
+| 方法或參數的名稱不好（太籠統、依型別命名、不是動詞、缺少 `Async` 尾碼等） | 名稱不是作者自己取的，或不適用 API 的命名規範：lambda 參數（例如 EF Core 設定的 `x => x.Name`）、override／明確介面實作的方法與其參數（例如 `OnModelCreating(ModelBuilder modelBuilder)`）、程式進入點的 `Main` 與 `args`（含頂層陳述式），以及由測試框架呼叫的方法（`[Fact]`、`[Test]`、`[OneTimeSetUp]` 等） |
+| 類別名稱應為名詞（說它是動詞片語） | 名稱的最後一個字是常見的名詞結尾（`Response`、`Request`、`ViewModel`、`Dto`、`Command`、`Handler`、`Tests` 等），整個名稱就是名詞片語（例如 `DeleteItemResponse`） |
+| 不應攔截一般例外 | 這幾行的 `catch` 區塊會重新丟出（`throw;`），沒有吞掉例外，CA1031 也不回報 |
 | 應使用更具體的例外 | 這幾行丟出的已是特定的例外（例如物件狀態不對時的 `InvalidOperationException`）；程式碼慣例針對的是丟出 `Exception`、`SystemException`、`ApplicationException` |
-| 衍生類別應以基底名稱結尾 | 只實作介面，或基底是以 `Base` 開頭、整個分層共用的超型別（例如 `Device : BaseEntity`） |
+| 衍生類別應以基底名稱結尾 | 只實作介面，或基底是以 `Base` 開頭、整個分層共用的超型別（例如 `Device : BaseEntity`）；基底是 `XxxBase` 時，名稱以 `Xxx` 或複數 `Xxxs` 結尾都算（例如 `CreateItemTests : TestBase`） |
 
 通過驗證的問題：
 

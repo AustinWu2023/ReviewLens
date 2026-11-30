@@ -174,7 +174,8 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
                 DelegateDeclarationSyntax d => [new CodeDeclaration(d.Identifier.ValueText, DeclarationKind.Type, LineOf(d.Identifier))],
                 MethodDeclarationSyntax m => [new CodeDeclaration(
                     m.Identifier.ValueText, DeclarationKind.Method, LineOf(m.Identifier), IsControllerAction: IsControllerAction(m),
-                    RequiresAuthorization: IsControllerAction(m) && AuthorizationAnalyzer.RequiresAuthorization(m), IsOverride: IsInheritedName(m))],
+                    RequiresAuthorization: IsControllerAction(m) && AuthorizationAnalyzer.RequiresAuthorization(m), IsOverride: IsInheritedName(m),
+                    IsTestMethod: TestMethods.IsTestMethod(m))],
                 LocalFunctionStatementSyntax f => [new CodeDeclaration(f.Identifier.ValueText, DeclarationKind.Method, LineOf(f.Identifier))],
                 EventFieldDeclarationSyntax ef => ef.Declaration.Variables
                     .Select(v => new CodeDeclaration(v.Identifier.ValueText, DeclarationKind.Event, LineOf(v.Identifier))).ToArray(),
@@ -189,9 +190,10 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
             })
             .ToList();
 
-    /// <summary>名稱由基底型別決定的方法：override 或明確介面實作。</summary>
+    /// <summary>名稱由基底型別或框架決定的方法：override、明確介面實作，以及程式進入點 static Main。</summary>
     private static bool IsInheritedName(MethodDeclarationSyntax method) =>
-        method.Modifiers.Any(SyntaxKind.OverrideKeyword) || method.ExplicitInterfaceSpecifier is not null;
+        method.Modifiers.Any(SyntaxKind.OverrideKeyword) || method.ExplicitInterfaceSpecifier is not null ||
+        (method.Identifier.ValueText == "Main" && method.Modifiers.Any(SyntaxKind.StaticKeyword));
 
     /// <summary>Controller 的 action：所在類別是 Controller，方法為 public、非 static，且沒有 [NonAction]。</summary>
     private static bool IsControllerAction(MethodDeclarationSyntax method) =>

@@ -490,6 +490,67 @@ public sealed class ReviewAdviceValidatorTests
     }
 
     [Fact]
+    public void ClaimsOnTestMethodsEntryPointsAndNounHeadedTypes_AreRejected()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("ShouldCreateItem", DeclarationKind.Method, 1, IsTestMethod: true),
+            new("Main", DeclarationKind.Method, 2, IsOverride: true),
+            new("args", DeclarationKind.Parameter, 2, TypeName: "string", IsOverride: true),
+            new("EnableAuthenticatorViewModel", DeclarationKind.Type, 3),
+            new("ValidateInput", DeclarationKind.Type, 4),
+            new("LoadOrders", DeclarationKind.Method, 5),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "非同步方法名稱應加上 \"Async\" 後綴。"),
+            Finding(2, [], message: "參數名稱 'args' 僅是 'arguments' 的縮寫。"),
+            Finding(3, [], message: "類別名稱應使用名詞或名詞片語，但 'EnableAuthenticatorViewModel' 以動詞 'Enable' 開頭。"),
+            Finding(4, [], message: "類別名稱應使用名詞或名詞片語，但 'ValidateInput' 是動詞片語。"),
+            Finding(5, [], message: "非同步方法名稱應加上 \"Async\" 後綴。"),
+            Finding(6, [], message: "方法名稱應為動詞或動詞片語，參數名稱 'args' 是縮寫。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([4, 5], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(4, result.Rejections.CompliantNames);
+    }
+
+    [Fact]
+    public void GeneralCatchClaims_OnCatchBlocksThatRethrow_AreRejected()
+    {
+        var request = Request with
+        {
+            Code = "try { Run(); }\ncatch (Exception ex)\n{\n    Log(ex);\n    throw;\n}\ncatch (Exception) { return 0; }",
+        };
+        AdvisedFinding[] findings =
+        [
+            Finding(2, [], message: "僅捕獲可以適當處理的例外狀況；避免捕獲一般例外狀況。"),
+            Finding(7, [], message: "避免捕獲一般例外狀況（System.Exception）。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+
+        Assert.Equal([7], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(1, result.Rejections.CompliantNames);
+    }
+
+    [Fact]
+    public void BaseNameSuffixClaims_WhenTheNameEndsWithThePluralSuffix_AreRejected()
+    {
+        CodeDeclaration[] declarations = [new("CreateTodoItemTests", DeclarationKind.Type, 1, TypeName: "TestBase")];
+        AdvisedFinding[] findings = [Finding(1, [], message: "建議將衍生類別的名稱結尾設為基底類別的名稱。")];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Empty(result.Findings);
+    }
+
+    [Fact]
     public void SpecificExceptionClaims_OnStandardExceptions_AreRejected()
     {
         var request = Request with
