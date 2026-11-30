@@ -86,12 +86,13 @@
 | 缺少 `Async`／`Attribute`／`EventArgs`／`Exception` 等尾碼 | 名稱已經有該尾碼（基底型別依繼承鏈判斷） |
 | 事件名稱不是動詞 | 名稱已使用 -ed／-ing |
 | 布林屬性是動詞片語，或不是名詞／形容詞 | 名稱以 `Is`／`Can`／`Has`／`Should`／`Supports`／`Allows` 開頭的肯定說法（後面接 `Not`／`No`／`Never` 的否定說法不算；提到「否定」的說法仍會採用） |
-| 介面名稱應使用形容詞片語 | 規範同樣允許名詞（說名稱是動詞的仍會採用） |
+| 介面名稱應使用形容詞片語 | 規範同樣允許名詞（說名稱是動詞的仍會採用；「動詞轉名詞」仍算是在說名詞） |
 | 方法名稱應為動詞 | 方法是 ASP.NET Core Controller 的 action（public、非 static、沒有 `[NonAction]`）：action 名稱對應路由與 View，官方文件以 `Index`、`Details`、`Edit` 命名 |
 | 參數名稱太籠統 | `value`、`item`、`key`、`input`、`id`、`message`、`buffer`、`path`、`to` 等 .NET 官方 API 慣用的名稱（例如 `Exception(string message)`、`Stream.Read(byte[] buffer, ...)`、`File.ReadAllText(string path)`、`MailMessage(string from, string to)`；`id` 依 ASP.NET Core 官方文件 Controller 動作的寫法） |
 | 參數依型別命名 | 名稱不像它的型別（例如 `string message`） |
 | 名稱的種類講錯（例如說「類別名稱」） | 點名的識別碼其實是另一種宣告（例如方法 `CountWords`） |
 | 布林屬性應使用肯定說法 | 點名的屬性不是 `bool`（例如 `DateTime? ExpiresAt`）；名稱像布林的（例如 `string IsActive`）仍會採用 |
+| 名稱語序不好讀 | 建議的名稱只是把單字換順序，而原本名稱不是以形容詞結尾（例如 `ShipmentStatus` → `StatusShipment`）；`AlignmentHorizontal` → `HorizontalAlignment` 仍會採用 |
 | Controller 或 action 應加上 `[Authorize]` | 已經要求授權：Controller 或 action 有 `[Authorize]`，而且兩者都沒有 `[AllowAnonymous]`（提到 `Roles`、`Policy` 的說法仍會採用） |
 
 通過驗證的問題：
