@@ -3884,13 +3884,13 @@
       "code": [
         "using Microsoft.Extensions.Caching.Hybrid;",
         "",
-        "public sealed class PriceService(HybridCache cache, PriceRepository prices)",
+        "public sealed class PriceService(HybridCache cache, PriceRepository repository)",
         "{",
-        "    public async Task<decimal> GetPriceAsync(int productId, CancellationToken cancellationToken) =>",
+        "    public async Task<decimal> GetPriceAsync(int productId, CancellationToken token = default) =>",
         "        await cache.GetOrCreateAsync(",
         "            $\"price:{productId}\",",
-        "            async token => await prices.LoadAsync(productId, token).ConfigureAwait(false),",
-        "            cancellationToken: cancellationToken).ConfigureAwait(false);",
+        "            async cancel => await repository.LoadAsync(productId, cancel).ConfigureAwait(false),",
+        "            cancellationToken: token).ConfigureAwait(false);",
         "}"
       ],
       "expected": null,
