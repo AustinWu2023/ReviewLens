@@ -323,6 +323,41 @@
       "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2002",
       "category": "Threading",
       "ruleId": "CA2002"
+    },
+    {
+      "repository": "dotnet/AspNetCore.Docs",
+      "path": "aspnetcore/performance/caching/overview.md",
+      "learnUrl": "https://learn.microsoft.com/aspnet/core/performance/caching/overview",
+      "category": "Caching",
+      "ruleId": null
+    },
+    {
+      "repository": "dotnet/AspNetCore.Docs",
+      "path": "aspnetcore/performance/caching/memory.md",
+      "learnUrl": "https://learn.microsoft.com/aspnet/core/performance/caching/memory",
+      "category": "Caching",
+      "ruleId": null
+    },
+    {
+      "repository": "dotnet/AspNetCore.Docs",
+      "path": "aspnetcore/performance/caching/distributed.md",
+      "learnUrl": "https://learn.microsoft.com/aspnet/core/performance/caching/distributed",
+      "category": "Caching",
+      "ruleId": null
+    },
+    {
+      "repository": "dotnet/AspNetCore.Docs",
+      "path": "aspnetcore/performance/caching/hybrid.md",
+      "learnUrl": "https://learn.microsoft.com/aspnet/core/performance/caching/hybrid",
+      "category": "Caching",
+      "ruleId": null
+    },
+    {
+      "repository": "dotnet/docs",
+      "path": "docs/core/extensions/caching.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/core/extensions/caching",
+      "category": "Caching",
+      "ruleId": null
     }
   ]
 }

@@ -3734,6 +3734,186 @@
       ],
       "expected": null,
       "notes": "Dedicated System.Threading.Lock instance (lock statement guidelines)."
+    },
+    {
+      "id": "cache-stale-after-update",
+      "guideline": {
+        "path": "aspnetcore/performance/caching/hybrid.md",
+        "section": "Remove cache entries by key"
+      },
+      "code": [
+        "using Microsoft.Extensions.Caching.Distributed;",
+        "",
+        "public sealed class ProductService(StoreContext db, IDistributedCache cache)",
+        "{",
+        "    public async Task<string?> GetNameAsync(int id) =>",
+        "        await cache.GetStringAsync($\"product:{id}:name\").ConfigureAwait(false);",
+        "",
+        "    public async Task RenameAsync(int id, string name)",
+        "    {",
+        "        var product = await db.Products.FindAsync(id).ConfigureAwait(false);",
+        "        product!.Name = name;",
+        "        await db.SaveChangesAsync().ConfigureAwait(false);",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 9,
+        "endLine": 13,
+        "keywords": [
+          "快取",
+          "cache",
+          "Remove",
+          "移除",
+          "失效",
+          "invalidat",
+          "過時",
+          "stale",
+          "舊資料",
+          "不一致"
+        ]
+      }
+    },
+    {
+      "id": "cache-stale-after-sql-update",
+      "guideline": {
+        "path": "aspnetcore/performance/caching/hybrid.md",
+        "section": "Remove cache entries by key"
+      },
+      "code": [
+        "using System.Data.Common;",
+        "using Microsoft.Extensions.Caching.Hybrid;",
+        "",
+        "public sealed class PriceService(DbConnection connection, HybridCache cache)",
+        "{",
+        "    public async Task<decimal> GetPriceAsync(int productId) =>",
+        "        await cache.GetOrCreateAsync($\"price:{productId}\", async token => await LoadPriceAsync(productId).ConfigureAwait(false)).ConfigureAwait(false);",
+        "",
+        "    public async Task ChangePriceAsync(int productId, decimal price)",
+        "    {",
+        "        using DbCommand command = connection.CreateCommand();",
+        "        command.CommandText = \"UPDATE Products SET Price = @price WHERE Id = @id\";",
+        "        command.Parameters.Add(Parameter(command, \"@price\", price));",
+        "        command.Parameters.Add(Parameter(command, \"@id\", productId));",
+        "        await command.ExecuteNonQueryAsync().ConfigureAwait(false);",
+        "    }",
+        "",
+        "    private Task<decimal> LoadPriceAsync(int productId) => Task.FromResult(0m);",
+        "",
+        "    private static DbParameter Parameter(DbCommand command, string name, object value)",
+        "    {",
+        "        var parameter = command.CreateParameter();",
+        "        parameter.ParameterName = name;",
+        "        parameter.Value = value;",
+        "        return parameter;",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 10,
+        "endLine": 16,
+        "keywords": [
+          "快取",
+          "cache",
+          "Remove",
+          "移除",
+          "失效",
+          "invalidat",
+          "過時",
+          "stale",
+          "舊資料",
+          "不一致"
+        ]
+      }
+    },
+    {
+      "id": "sliding-expiration-only",
+      "guideline": {
+        "path": "aspnetcore/performance/caching/memory.md",
+        "section": "Create an instance of IMemoryCache"
+      },
+      "roslynRule": "RL5001",
+      "code": [
+        "using Microsoft.Extensions.Caching.Memory;",
+        "",
+        "public sealed class CategoryCache(IMemoryCache cache)",
+        "{",
+        "    public IReadOnlyList<string> GetCategories() =>",
+        "        cache.GetOrCreate(\"categories\", entry =>",
+        "        {",
+        "            entry.SlidingExpiration = TimeSpan.FromMinutes(10);",
+        "            return (IReadOnlyList<string>)[\"Books\", \"Games\"];",
+        "        })!;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 8,
+        "endLine": 8,
+        "keywords": [
+          "絕對",
+          "absolute",
+          "過期",
+          "expir"
+        ]
+      }
+    },
+    {
+      "id": "clean-cache-invalidated-after-update",
+      "code": [
+        "using Microsoft.Extensions.Caching.Distributed;",
+        "",
+        "public sealed class ProductService(StoreContext db, IDistributedCache cache)",
+        "{",
+        "    public async Task<string?> GetNameAsync(int id) =>",
+        "        await cache.GetStringAsync($\"product:{id}:name\").ConfigureAwait(false);",
+        "",
+        "    public async Task RenameAsync(int id, string name)",
+        "    {",
+        "        var product = await db.Products.FindAsync(id).ConfigureAwait(false);",
+        "        product!.Name = name;",
+        "        await db.SaveChangesAsync().ConfigureAwait(false);",
+        "        await cache.RemoveAsync($\"product:{id}:name\").ConfigureAwait(false);",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Entry removed after the data changes (hybrid.md: Remove cache entries by key)."
+    },
+    {
+      "id": "clean-cache-read-through",
+      "code": [
+        "using Microsoft.Extensions.Caching.Hybrid;",
+        "",
+        "public sealed class PriceService(HybridCache cache, PriceRepository prices)",
+        "{",
+        "    public async Task<decimal> GetPriceAsync(int productId, CancellationToken cancellationToken) =>",
+        "        await cache.GetOrCreateAsync(",
+        "            $\"price:{productId}\",",
+        "            async token => await prices.LoadAsync(productId, token).ConfigureAwait(false),",
+        "            cancellationToken: cancellationToken).ConfigureAwait(false);",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Read-only use of HybridCache.GetOrCreateAsync (hybrid.md: Get and store cache entries)."
+    },
+    {
+      "id": "clean-cache-absolute-expiration",
+      "code": [
+        "using Microsoft.Extensions.Caching.Memory;",
+        "",
+        "public sealed class CategoryCache(IMemoryCache cache)",
+        "{",
+        "    public IReadOnlyList<string> GetCategories() =>",
+        "        cache.GetOrCreate(\"categories\", entry =>",
+        "        {",
+        "            entry.SlidingExpiration = TimeSpan.FromMinutes(10);",
+        "            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1);",
+        "            return (IReadOnlyList<string>)[\"Books\", \"Games\"];",
+        "        })!;",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Sliding and absolute expiration together (memory.md)."
     }
   ],
   "suggestionCases": [

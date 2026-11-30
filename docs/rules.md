@@ -78,9 +78,21 @@ ReviewLens 的 Finding 都來自 Roslyn 可以確認的診斷（`source: RoslynC
 
 這個組合已由規則確定性回報，因此不再把授權規範送給 AI 規範檢查重述。
 
+## 快取（RL5001）
+
+依據 ASP.NET Core [記憶體快取](https://learn.microsoft.com/aspnet/core/performance/caching/memory)：「A cached item set with only a sliding expiration is at risk of never expiring.」
+
+| 規則 | 嚴重程度 | 檢查內容 | 不回報的情況 |
+| --- | --- | --- | --- |
+| `RL5001` | Warning | 同一個快取項目或選項物件設定了 `SlidingExpiration`（含 `SetSlidingExpiration`），卻沒有設定 `AbsoluteExpiration`／`AbsoluteExpirationRelativeToNow`（含 `SetAbsoluteExpiration`） | 同時設定了絕對期限；`DistributedCacheEntryOptions`（分散式快取，文件沒有這項要求） |
+
+- 只看同一個成員中的設定（例如 `GetOrCreate` 的 `entry`、`new MemoryCacheEntryOptions()` 的串接呼叫或物件初始設定式）；在 DI 設定預設選項等其他檔案中的設定看不到。
+- 更新資料後沒有移除或更新快取，沒有確定性的規則，由選用的 AI 規範檢查處理，依據 [HybridCache](https://learn.microsoft.com/aspnet/core/performance/caching/hybrid) 的「Remove cache entries by key」，見[官方文件片段的找法](llm-review.md#官方文件片段的找法)。
+- Redis 與資料庫整體的一致性策略（交易、先寫資料庫還是先刪快取、多個實例之間的同步）需要執行期與架構資訊，官方 .NET 文件也沒有涵蓋，不在範圍內。Azure Architecture Center 的 Cache-Aside 模式不在公開的 GitHub repo，不列入知識庫。
+
 ## 修正方式
 
-- `RL1007`、`RL1008`、`RL2001`～`RL2011`、`RL3001`～`RL3005` 與 `RL4001` 的修正方式是機械式的（例如 `var` 改為明確型別、`"Hello, " + name` 改為 `$"Hello, {name}"`），由規則直接產生 `suggestion`，**不交給模型**：結果固定，也不會因為診斷變多而拖慢 Review。`summary` 會註明有幾項由規則提供。
+- `RL1007`、`RL1008`、`RL2001`～`RL2011`、`RL3001`～`RL3005`、`RL4001` 與 `RL5001` 的修正方式是機械式的（例如 `var` 改為明確型別、`"Hello, " + name` 改為 `$"Hello, {name}"`），由規則直接產生 `suggestion`，**不交給模型**：結果固定，也不會因為診斷變多而拖慢 Review。`summary` 會註明有幾項由規則提供。
 - 其他診斷的修正方式由 LLM 撰寫，見 [LLM 改善建議](llm-review.md)。
 
 ## 注入類漏洞
