@@ -3914,6 +3914,113 @@
       ],
       "expected": null,
       "notes": "Sliding and absolute expiration together (memory.md)."
+    },
+    {
+      "id": "clean-ef-entity-configuration",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "using Microsoft.EntityFrameworkCore.Metadata.Builders;",
+        "",
+        "public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>",
+        "{",
+        "    public void Configure(EntityTypeBuilder<Product> builder)",
+        "    {",
+        "        builder.HasKey(x => x.Id);",
+        "        builder.Property(x => x.Name).HasMaxLength(100).IsRequired();",
+        "        builder.HasIndex(x => x.Sku).IsUnique();",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Lambda parameters in EF Core configuration (x => x.Name) are not API parameter names."
+    },
+    {
+      "id": "clean-dbcontext-model-creating",
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class StoreContext(DbContextOptions<StoreContext> options) : DbContext(options)",
+        "{",
+        "    public DbSet<Product> Products => Set<Product>();",
+        "",
+        "    protected override void OnModelCreating(ModelBuilder modelBuilder)",
+        "    {",
+        "        modelBuilder.ApplyConfigurationsFromAssembly(typeof(StoreContext).Assembly);",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "OnModelCreating(ModelBuilder modelBuilder) is an override; its names come from DbContext."
+    },
+    {
+      "id": "clean-invalid-state-exception",
+      "code": [
+        "public sealed class Shipment",
+        "{",
+        "    public bool IsDispatched { get; private set; }",
+        "",
+        "    public void Dispatch()",
+        "    {",
+        "        if (IsDispatched)",
+        "        {",
+        "            throw new InvalidOperationException(\"The shipment has already been dispatched.\");",
+        "        }",
+        "",
+        "        IsDispatched = true;",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "InvalidOperationException is the standard exception for an object in an invalid state."
+    },
+    {
+      "id": "clean-entity-base-class",
+      "code": [
+        "public abstract class BaseEntity",
+        "{",
+        "    public Guid Id { get; protected set; } = Guid.NewGuid();",
+        "}",
+        "",
+        "public sealed class Warehouse : BaseEntity",
+        "{",
+        "    public string Name { get; private set; } = string.Empty;",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Domain entities deriving from a layer supertype (BaseEntity) don't need the Entity suffix."
+    },
+    {
+      "id": "clean-xunit-test-names",
+      "code": [
+        "using Xunit;",
+        "",
+        "public sealed class ShipmentTests",
+        "{",
+        "    [Fact]",
+        "    public void Dispatch_WhenAlreadyDispatched_Throws()",
+        "    {",
+        "        var shipment = new Shipment();",
+        "        shipment.Dispatch();",
+        "",
+        "        Assert.Throws<InvalidOperationException>(shipment.Dispatch);",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Unit testing best practices: MethodName_Scenario_ExpectedBehavior."
+    },
+    {
+      "id": "clean-top-level-program",
+      "code": [
+        "var builder = WebApplication.CreateBuilder(args);",
+        "builder.Services.AddProblemDetails();",
+        "",
+        "var app = builder.Build();",
+        "app.MapGet(\"/health\", () => Results.Ok());",
+        "app.Run();"
+      ],
+      "expected": null,
+      "notes": "Program.cs with top-level statements."
     }
   ],
   "suggestionCases": [

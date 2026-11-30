@@ -13,6 +13,8 @@ ReviewLens 的 Finding 都來自 Roslyn 可以確認的診斷（`source: RoslynC
 編譯器診斷的例外：
 
 - 單檔分析時，因缺少其他檔案而必然出現的錯誤（例如 CS0246 找不到型別）會略過，並在 `summary` 註明略過幾項。
+- 型別無法解析的連帶錯誤也會略過：錯誤所在的陳述式或成員用到了無法解析的型別（例如繼承其他檔案的 `BaseEntity` 後存取 `Id`、EF Core 設定的 `HasConversion` 因型別不明而無法選擇多載）。只看錯誤所在的陳述式或成員，同一個類別中與其他檔案無關的錯誤仍會回報。
+- 有頂層陳述式的檔案（`Program.cs`）以可執行檔編譯，不會出現 CS8805。
 - Source Generator 產生實作的 partial 成員（例如 `[GeneratedRegex]`、`[LibraryImport]`、`[LoggerMessage]` 的 CS8795）也會略過。
 - 新版 C# 編譯器已不再回報 CS1998（async 方法沒有 await），因此這類情況不會出現在結果中。
 
@@ -23,7 +25,7 @@ ReviewLens 的 Finding 都來自 Roslyn 可以確認的診斷（`source: RoslynC
 | `RL0001` | Warning | `async void` 方法 | 事件處理常式 |
 | `RL1001` | Warning | 介面名稱沒有 `I` 前置詞 | — |
 | `RL1002` | Warning | 型別名稱不是 PascalCase | — |
-| `RL1003` | Warning | 方法、屬性、事件名稱不是 PascalCase | 覆寫、明確介面實作、建構子與運算子 |
+| `RL1003` | Warning | 方法、屬性、事件名稱不是 PascalCase | 覆寫、明確介面實作、建構子與運算子、編譯器產生的名稱（頂層陳述式的 `<Main>$`）；測試方法（`[Fact]`、`[Theory]`、`[Test]`、`[TestCase]`、`[TestMethod]`）依[單元測試最佳做法](https://learn.microsoft.com/dotnet/core/testing/unit-testing-best-practices#follow-test-naming-standards)以「受測方法_情境_預期行為」命名，底線不回報 |
 | `RL1004` | Warning | 參數名稱不是 camelCase | 名稱為 `_` |
 | `RL1005` | Warning | public／protected 欄位與常數不是 PascalCase，或加了前置詞（設計指南） | — |
 | `RL1006` | Info | 私有／內部欄位不是 `_camelCase`、static 不是 `s_`、thread static 不是 `t_`、常數不是 PascalCase | 自動屬性的支援欄位、列舉成員 |

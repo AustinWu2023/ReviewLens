@@ -451,6 +451,81 @@ public sealed class ReviewAdviceValidatorTests
     }
 
     [Fact]
+    public void NamingClaims_OnLambdaParametersAndInheritedNames_AreRejected()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("x", DeclarationKind.Parameter, 1, IsLambdaParameter: true),
+            new("OnModelCreating", DeclarationKind.Method, 2, IsOverride: true),
+            new("modelBuilder", DeclarationKind.Parameter, 2, TypeName: "ModelBuilder", IsOverride: true),
+            new("Apply", DeclarationKind.Method, 3),
+            new("data", DeclarationKind.Parameter, 3, TypeName: "string"),
+            new("x", DeclarationKind.Parameter, 4, IsLambdaParameter: true),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "參數名稱 'x' 缺乏含義，未反映其類型或用途。"),
+            Finding(2, [], message: "方法名稱應為動詞或動詞片語。"),
+            Finding(2, [], message: "參數名稱 'modelBuilder' 基於類型而非意義，不符合指南要求。"),
+            Finding(3, [], message: "參數名稱 'data' 過於籠統，請依意義命名。"),
+            Finding(4, [], message: "在 lambda 中存取 x.Items 會在迴圈內執行查詢。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([3, 4], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(3, result.Rejections.CompliantNames);
+    }
+
+    [Fact]
+    public void SpecificExceptionClaims_OnStandardExceptions_AreRejected()
+    {
+        var request = Request with
+        {
+            Code = "throw new InvalidOperationException(\"Already completed.\");\nthrow new Exception(\"Failed.\");\nthrow new System.ArgumentOutOfRangeException(nameof(x));\nreturn x;\nline5\nline6",
+        };
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "應使用更具體的例外類型（如 ArgumentException）來提供有意義的錯誤訊息，而非通用的 InvalidOperationException。"),
+            Finding(2, [], message: "應使用更具體的例外類型來提供有意義的錯誤訊息。"),
+            Finding(3, [], message: "Use a more specific exception type."),
+            Finding(4, [], message: "應使用更具體的例外類型。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+
+        Assert.Equal([2, 4], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(2, result.Rejections.CompliantNames);
+    }
+
+    [Fact]
+    public void BaseNameSuffixClaims_OnInterfacesAndLayerSupertypes_AreRejected()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("Device", DeclarationKind.Type, 1, TypeName: "BaseEntity"),
+            new("AspNetPasswordService", DeclarationKind.Type, 2, TypeName: "IPasswordService"),
+            new("ConsoleOutput", DeclarationKind.Type, 3, TypeName: "TextWriter"),
+            new("DatabaseRecord", DeclarationKind.Type, 4, TypeName: "DatabaseObject"),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "建議考慮將衍生類別的名稱以基底類別的名稱結尾。"),
+            Finding(2, [], message: "類別名稱未以基底介面或類別的名稱結尾。"),
+            Finding(3, [], message: "建議將衍生類別的名稱以基底類別的名稱結尾，例如 ConsoleWriter。"),
+            Finding(4, [], message: "建議將衍生類別的名稱以基底類別的名稱結尾。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([3, 4], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(2, result.Rejections.CompliantNames);
+    }
+
+    [Fact]
     public void WordOrderClaims_ThatReorderANounNounName_AreRejected()
     {
         CodeDeclaration[] declarations =

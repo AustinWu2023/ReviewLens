@@ -408,13 +408,15 @@ public sealed class NamingAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        // 只檢查一般方法；建構子、運算子、屬性存取子、明確介面實作等名稱不是自己取的。
-        if (symbol is IMethodSymbol { MethodKind: not MethodKind.Ordinary } || IsExplicitImplementation(symbol))
+        // 只檢查一般方法；建構子、運算子、屬性存取子、明確介面實作等名稱不是自己取的；
+        // 頂層陳述式產生的 <Main>$ 等編譯器合成的名稱也不檢查。
+        if (symbol is IMethodSymbol { MethodKind: not MethodKind.Ordinary } || IsExplicitImplementation(symbol) || !symbol.CanBeReferencedByName)
         {
             return;
         }
 
-        if (!IsPascalCase(symbol.Name))
+        // 測試方法：單元測試最佳做法（Follow test naming standards）以「受測方法_情境_預期行為」命名，底線是慣例。
+        if (!IsPascalCase(symbol.Name) && !IsTestMethod(symbol))
         {
             var kind = symbol.Kind switch { SymbolKind.Property => "Property", SymbolKind.Event => "Event", _ => "Method" };
             context.ReportDiagnostic(Diagnostic.Create(ReviewLensRules.MemberPascalCase, location, symbol.Name, kind));
@@ -431,6 +433,18 @@ public sealed class NamingAnalyzer : DiagnosticAnalyzer
             }
         }
     }
+
+    /// <summary>xUnit、NUnit、MSTest 的測試方法（[Fact]、[Theory]、[Test]、[TestCase]、[TestMethod]、[DataTestMethod]）。</summary>
+    private static bool IsTestMethod(ISymbol symbol) =>
+        symbol is IMethodSymbol method && method.GetAttributes().Any(a => a.AttributeClass?.Name is { } name && TestAttributes.Contains(name)) ||
+        symbol.DeclaringSyntaxReferences.Select(r => r.GetSyntax()).OfType<Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax>()
+            .SelectMany(m => m.AttributeLists).SelectMany(l => l.Attributes)
+            .Any(a => TestAttributes.Contains(a.Name.ToString().Split('.')[^1]) || TestAttributes.Contains(a.Name.ToString().Split('.')[^1] + "Attribute"));
+
+    private static readonly HashSet<string> TestAttributes = new(StringComparer.Ordinal)
+    {
+        "FactAttribute", "TheoryAttribute", "TestAttribute", "TestCaseAttribute", "TestCaseSourceAttribute", "TestMethodAttribute", "DataTestMethodAttribute",
+    };
 
     private static bool IsExplicitImplementation(ISymbol symbol) => symbol switch
     {
