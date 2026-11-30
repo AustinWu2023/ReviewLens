@@ -487,6 +487,27 @@ public sealed class RoslynCodeAnalyzerTests
     }
 
     [Fact]
+    public async Task ConfigureAwait_IsNotReportedInTestClasses()
+    {
+        var result = await AnalyzeAsync("""
+            public sealed class OrderTests
+            {
+                [Fact]
+                public async Task Loads() => await Task.Delay(1);
+
+                private static async Task PrepareAsync() => await Task.Delay(1);
+            }
+
+            public sealed class OrderLoader
+            {
+                public async Task LoadAsync() => await Task.Delay(1);
+            }
+            """);
+
+        Assert.Equal([11], result.Diagnostics.Where(d => d.Id == "CA2007").Select(d => d.StartLine).ToList());
+    }
+
+    [Fact]
     public async Task TestMethodsWithUnderscores_AreNotReportedByRL1003()
     {
         var result = await AnalyzeAsync("""

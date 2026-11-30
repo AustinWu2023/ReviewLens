@@ -151,7 +151,8 @@ Development 環境的設定在 `src/ReviewLens.Api/appsettings.Development.json`
 | `AllowAdditionalFindings` | `false` | 是否讓模型提出 Roslyn 以外的額外問題，見 [LLM 規範檢查](docs/llm-review.md#額外問題規範檢查) |
 | `SeparateGuidelineCheck` | `true` | 額外問題改為每段規範各檢查一次 |
 | `MaxGuidelineChecks` | 6 | 每次 Review 最多檢查幾段規範 |
-| `ChatContextLength`／`MaxOutputTokens` | 8192／1500 | 模型的 context 長度與輸出上限 |
+| `ChatContextLength`／`MaxOutputTokens` | 16384／1500 | 模型的 context 長度與輸出上限 |
+| `MaxCodeLength` | 24000 | 送給模型的程式碼長度上限（字元）；調整 context 長度時一併調整 |
 | `ChatThink` | `false` | 關閉推論模型的思考模式；不支援思考模式的模型請設為 `null` |
 | `TimeoutSeconds` | 120 | 呼叫模型的逾時 |
 
@@ -537,11 +538,11 @@ flowchart TB
 dotnet test
 ```
 
-目前共 589 個測試：
+目前共 592 個測試：
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 516 | Domain 不變條件、Value Object、Mapper；文件白名單、DocFX 語法清除與切塊；檢索查詢與 RRF 合併；Roslyn 分析與 RL 規則的正反例（含 Review 評估案例）；SQL 字串的判斷與注入類規則；N+1、授權、執行緒與快取的規範查詢；DbContext 生命週期與 DI 規則；快取期限規則；多個 repo 的白名單；LLM 的 Prompt、JSON Schema 與回應驗證；台灣用語轉換 |
+| `ReviewLens.UnitTests` | 519 | Domain 不變條件、Value Object、Mapper；文件白名單、DocFX 語法清除與切塊；檢索查詢與 RRF 合併；Roslyn 分析與 RL 規則的正反例（含 Review 評估案例）；SQL 字串的判斷與注入類規則；N+1、授權、執行緒與快取的規範查詢；DbContext 生命週期與 DI 規則；快取期限規則；多個 repo 的白名單；LLM 的 Prompt、JSON Schema 與回應驗證；台灣用語轉換 |
 | `ReviewLens.IntegrationTests` | 73 | 所有 API 與驗證錯誤、只審查異動行、除錯資訊、健康檢查、Swagger、架構規則、資料庫儲存與三種檢索模式、連不上 Ollama 時的 Review、Controller 參數流入 SQL 與檔案路徑、匯入其他官方 repo 的文件 |
 
 有些測試需要外部服務，偵測不到時會自動略過：
@@ -596,7 +597,7 @@ flowchart LR
 | `targetFramework` | 只記錄在結果中 | 一律用 .NET 10 的參考元件與最新的 C# 語言版本分析 |
 | `.editorconfig` 與專案設定 | 不讀取；規則嚴重程度固定；Nullable 只開啟註記；隱含 `using` 固定為一般主控台專案的那一組 | 團隊自訂的規則不會套用；不回報可能為 null 的警告（例如 CS8602） |
 | 規則範圍 | 編譯器、NetAnalyzers（CA 規則）與 ReviewLens 自訂規則（RL0001、RL1001～RL1008、RL2001～RL2011、RL3001～RL3005、RL4001、RL5001） | 不含 IDE 程式碼樣式規則（IDExxxx）；命名大小寫只涵蓋介面、型別、方法／屬性／事件、參數與欄位，不檢查區域變數 |
-| 程式碼長度 | 上限 100,000 字元；超過 8,000 字元時只做 Roslyn 分析與官方引用 | 長檔案不會有 AI 改善建議 |
+| 程式碼長度 | 上限 100,000 字元；超過 24,000 字元時只做 Roslyn 分析與官方引用 | 很長的檔案不會有 AI 改善建議（實際專案約 3% 的檔案） |
 | 審查範圍 | 可用 `changedLines` 只審查異動行，但仍需提交整個檔案 | 要審查整個 Pull Request 時，需要對每個異動的檔案各呼叫一次（`scripts/review-changes.sh`） |
 
 ## Roadmap 與未來改善方向

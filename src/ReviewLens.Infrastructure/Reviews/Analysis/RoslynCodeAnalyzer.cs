@@ -152,6 +152,11 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
                 diagnostic.Properties.GetValueOrDefault(ReviewLensRules.SuggestionProperty)));
         }
 
+        // 測試類別中不回報 CA2007：ConfigureAwait 主要針對類別庫，測試由測試框架執行，
+        // xUnit 也建議測試方法不要呼叫 ConfigureAwait(false)（xUnit1030）。
+        var testLines = TestClassLines(tree.GetRoot(cancellationToken));
+        diagnostics.RemoveAll(d => d.Id == "CA2007" && testLines.Any(range => range.Start <= d.StartLine && d.EndLine <= range.End));
+
         // 注入類漏洞的那一行不建議改用字串插值（RL2007）：插值一樣會把外部輸入直接放進 SQL、路徑或命令，應改用參數化或驗證輸入。
         diagnostics.RemoveAll(d => d.Id == ReviewLensRules.StringInterpolation.Id &&
             diagnostics.Any(i => InjectionRules.Contains(i.Id) && i.StartLine <= d.EndLine && d.StartLine <= i.EndLine));
@@ -189,6 +194,13 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
                 _ => Array.Empty<CodeDeclaration>(),
             })
             .ToList();
+
+    /// <summary>含有測試方法（見 <see cref="TestMethods"/>）的類別所在的行範圍。</summary>
+    private static List<(int Start, int End)> TestClassLines(SyntaxNode root) =>
+        [.. root.DescendantNodes().OfType<ClassDeclarationSyntax>()
+            .Where(c => c.Members.OfType<MethodDeclarationSyntax>().Any(TestMethods.IsTestMethod))
+            .Select(c => c.GetLocation().GetLineSpan())
+            .Select(span => (span.StartLinePosition.Line + 1, span.EndLinePosition.Line + 1))];
 
     /// <summary>名稱由基底型別或框架決定的方法：override、明確介面實作，以及程式進入點 static Main。</summary>
     private static bool IsInheritedName(MethodDeclarationSyntax method) =>

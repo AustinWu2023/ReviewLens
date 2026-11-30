@@ -453,6 +453,7 @@ public sealed class ReviewAdviceValidatorTests
     [Theory]
     [InlineData("請考慮在等待的任務上呼叫 ConfigureAwait。", true)]
     [InlineData("變數 'client' 的型別無法從右側明確看出，應使用明確型別宣告。", true)]
+    [InlineData("變數 'token' 的型別不明確，無法從右側直接看出。", true)]
     [InlineData("註解應放在單獨的一行，而不是在程式碼行的末尾。", true)]
     [InlineData("Use the language keyword 'string' instead of String.", true)]
     [InlineData("不要用 .Result 阻塞等待，改用 await（必要時加上 ConfigureAwait(false)）。", false)]

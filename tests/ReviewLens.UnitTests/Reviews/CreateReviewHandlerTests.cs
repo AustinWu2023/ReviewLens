@@ -171,6 +171,18 @@ public sealed class CreateReviewHandlerTests
     }
 
     [Fact]
+    public async Task CodeLengthLimit_ComesFromTheAdvisor()
+    {
+        var advisor = new FakeAdvisor(_ => new ReviewAdvice([], []), maxCodeLength: 100);
+        var command = Command with { Code = new string('x', 101) };
+
+        var review = await Handler([Diagnostic("CA2000", 5)], new FakeRetriever(), advisor).HandleAsync(command, CancellationToken.None);
+
+        Assert.Contains("程式碼超過 100 字元", review.Summary);
+        Assert.Null(advisor.LastRequest);
+    }
+
+    [Fact]
     public async Task ChangedLines_KeepOnlyDiagnosticsOnChangedLines_AndOnlySendThoseToLlm()
     {
         var retriever = new FakeRetriever();
@@ -276,13 +288,16 @@ public sealed class CreateReviewHandlerTests
             Task.FromResult(new CodeAnalysisResult(diagnostics, 0, []));
     }
 
-    private sealed class FakeAdvisor(Func<ReviewAdviceRequest, ReviewAdvice> respond, bool allowFindings = false) : IReviewAdvisor
+    private sealed class FakeAdvisor(
+        Func<ReviewAdviceRequest, ReviewAdvice> respond, bool allowFindings = false, int maxCodeLength = CreateReviewHandler.MaxCodeLengthForAdvice) : IReviewAdvisor
     {
         public ReviewAdviceRequest? LastRequest { get; private set; }
 
         public string ModelName => "qwen-test";
 
         public bool AllowsAdditionalFindings => allowFindings;
+
+        public int MaxCodeLength => maxCodeLength;
 
         public Task<ReviewAdvice> AdviseAsync(ReviewAdviceRequest request, CancellationToken cancellationToken)
         {
