@@ -553,7 +553,7 @@ public static partial class ReviewAdviceValidator
     /// </summary>
     private static readonly HashSet<string> ConventionalParameterNames = new(StringComparer.Ordinal)
     {
-        "value", "item", "key", "index", "count", "left", "right", "sender", "e", "input", "id",
+        "value", "item", "key", "index", "i", "count", "left", "right", "sender", "e", "input", "id",
         "message", "innerException", "buffer", "path", "from", "to", "text",
     };
 

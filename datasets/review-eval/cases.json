@@ -3422,6 +3422,318 @@
       ],
       "expected": null,
       "notes": "[AllowAnonymous] on Login is the documented use (simple.md: allow non-authenticated users to individual actions)."
+    },
+    {
+      "id": "parallel-list-add",
+      "guideline": {
+        "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
+        "section": "Avoid Calls to Non-Thread-Safe Methods"
+      },
+      "code": [
+        "public sealed class PriceFilter",
+        "{",
+        "    public List<decimal> FindExpensive(decimal[] prices)",
+        "    {",
+        "        var expensive = new List<decimal>();",
+        "        Parallel.ForEach(prices, price =>",
+        "        {",
+        "            if (price > 1000m)",
+        "            {",
+        "                expensive.Add(price);",
+        "            }",
+        "        });",
+        "",
+        "        return expensive;",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 6,
+        "endLine": 12,
+        "keywords": [
+          "執行緒安全",
+          "thread-safe",
+          "thread safe",
+          "Concurrent",
+          "競爭",
+          "race",
+          "同步",
+          "lock"
+        ]
+      }
+    },
+    {
+      "id": "parallel-shared-total",
+      "guideline": {
+        "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
+        "section": "Avoid Writing to Shared Memory Locations"
+      },
+      "code": [
+        "public sealed class SalesReport",
+        "{",
+        "    public long CalculateTotal(int[] amounts)",
+        "    {",
+        "        long total = 0;",
+        "        Parallel.For(0, amounts.Length, i =>",
+        "        {",
+        "            total += amounts[i];",
+        "        });",
+        "",
+        "        return total;",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 6,
+        "endLine": 9,
+        "keywords": [
+          "競爭",
+          "race",
+          "Interlocked",
+          "共用",
+          "shared",
+          "執行緒區域",
+          "thread-local",
+          "同步",
+          "lock"
+        ]
+      }
+    },
+    {
+      "id": "static-counter-increment",
+      "guideline": {
+        "path": "docs/standard/threading/managed-threading-best-practices.md",
+        "section": "Race conditions"
+      },
+      "code": [
+        "public sealed class Order",
+        "{",
+        "    private static int s_created;",
+        "",
+        "    public Order(int number)",
+        "    {",
+        "        Number = number;",
+        "        s_created++;",
+        "    }",
+        "",
+        "    public int Number { get; }",
+        "",
+        "    public static int Created => s_created;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 8,
+        "endLine": 8,
+        "keywords": [
+          "Interlocked",
+          "競爭",
+          "race",
+          "執行緒",
+          "thread"
+        ]
+      }
+    },
+    {
+      "id": "static-cache-mutation",
+      "guideline": {
+        "path": "docs/standard/threading/managed-threading-best-practices.md",
+        "section": "Recommendations for class libraries"
+      },
+      "code": [
+        "public static class ExchangeRates",
+        "{",
+        "    private static readonly Dictionary<string, decimal> s_rates = new();",
+        "",
+        "    public static void Update(string currency, decimal rate)",
+        "    {",
+        "        s_rates[currency] = rate;",
+        "    }",
+        "",
+        "    public static decimal Get(string currency) => s_rates[currency];",
+        "}"
+      ],
+      "expected": {
+        "startLine": 7,
+        "endLine": 7,
+        "keywords": [
+          "靜態狀態",
+          "static state",
+          "執行緒",
+          "thread",
+          "Concurrent",
+          "同步",
+          "lock"
+        ]
+      }
+    },
+    {
+      "id": "lock-on-this",
+      "guideline": {
+        "path": "docs/fundamentals/code-analysis/quality-rules/ca2002.md",
+        "section": "Rule description"
+      },
+      "roslynRule": "CA2002",
+      "code": [
+        "public sealed class Inventory",
+        "{",
+        "    private int _count;",
+        "",
+        "    public void Add(int quantity)",
+        "    {",
+        "        lock (this)",
+        "        {",
+        "            _count += quantity;",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 7,
+        "endLine": 7,
+        "keywords": [
+          "this",
+          "鎖定",
+          "lock"
+        ]
+      }
+    },
+    {
+      "id": "lock-on-type",
+      "guideline": {
+        "path": "docs/fundamentals/code-analysis/quality-rules/ca2002.md",
+        "section": "Rule description"
+      },
+      "roslynRule": "CA2002",
+      "code": [
+        "public sealed class AuditLog",
+        "{",
+        "    private static readonly List<string> s_entries = [];",
+        "",
+        "    public static void Write(string entry)",
+        "    {",
+        "        lock (typeof(AuditLog))",
+        "        {",
+        "            s_entries.Add(entry);",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 7,
+        "endLine": 7,
+        "keywords": [
+          "typeof",
+          "Type",
+          "鎖定",
+          "lock"
+        ]
+      }
+    },
+    {
+      "id": "clean-parallel-concurrent-bag",
+      "code": [
+        "using System.Collections.Concurrent;",
+        "",
+        "public sealed class PriceFilter",
+        "{",
+        "    public List<decimal> FindExpensive(decimal[] prices)",
+        "    {",
+        "        var expensive = new ConcurrentBag<decimal>();",
+        "        Parallel.ForEach(prices, price =>",
+        "        {",
+        "            if (price > 1000m)",
+        "            {",
+        "                expensive.Add(price);",
+        "            }",
+        "        });",
+        "",
+        "        return [.. expensive];",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "ConcurrentBag is a thread-safe collection (thread-safe/index.md)."
+    },
+    {
+      "id": "clean-parallel-interlocked",
+      "code": [
+        "public sealed class SalesReport",
+        "{",
+        "    public long CalculateTotal(int[] amounts)",
+        "    {",
+        "        long total = 0;",
+        "        Parallel.For(0, amounts.Length, i =>",
+        "        {",
+        "            Interlocked.Add(ref total, amounts[i]);",
+        "        });",
+        "",
+        "        return total;",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Interlocked avoids the race (managed-threading-best-practices: Race conditions)."
+    },
+    {
+      "id": "clean-parallel-indexed-results",
+      "code": [
+        "public sealed class Squares",
+        "{",
+        "    public int[] Compute(int[] values)",
+        "    {",
+        "        var results = new int[values.Length];",
+        "        Parallel.For(0, values.Length, i =>",
+        "        {",
+        "            results[i] = values[i] * values[i];",
+        "        });",
+        "",
+        "        return results;",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Each iteration writes a different array element; no shared location is written twice."
+    },
+    {
+      "id": "clean-static-counter-interlocked",
+      "code": [
+        "public sealed class Order",
+        "{",
+        "    private static int s_created;",
+        "",
+        "    public Order(int number)",
+        "    {",
+        "        Number = number;",
+        "        Interlocked.Increment(ref s_created);",
+        "    }",
+        "",
+        "    public int Number { get; }",
+        "",
+        "    public static int Created => Volatile.Read(ref s_created);",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Interlocked.Increment is the documented fix (managed-threading-best-practices: Race conditions)."
+    },
+    {
+      "id": "clean-dedicated-lock",
+      "code": [
+        "public sealed class Inventory",
+        "{",
+        "    private readonly Lock _sync = new();",
+        "    private int _count;",
+        "",
+        "    public void Add(int quantity)",
+        "    {",
+        "        lock (_sync)",
+        "        {",
+        "            _count += quantity;",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Dedicated System.Threading.Lock instance (lock statement guidelines)."
     }
   ],
   "suggestionCases": [

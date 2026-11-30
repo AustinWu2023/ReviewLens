@@ -7,6 +7,8 @@ public sealed class TaiwanTermsTests
     [Theory]
     [InlineData("將 'Delay' 改為使用 PascalCase 沒有前綴或下劃線", "將 'Delay' 改為使用 PascalCase 沒有前綴或底線")]
     [InlineData("調用異步方法時要 await", "呼叫非同步方法時要 await")]
+    [InlineData("此程式碼對靜態欄位進行非同步的遞增操作", "此程式碼對靜態欄位進行未同步的遞增操作")]
+    [InlineData("改用非同步的寫入方法", "改用非同步的寫入方法")]
     [InlineData("源代碼中的變量", "原始碼中的變數")]
     [InlineData("事件處理程序可以使用 async void", "事件處理常式可以使用 async void")]
     [InlineData("不要使用字串拼接，確保只包含合法的文件名稱字符", "不要使用字串串接，確保只包含合法的檔案名稱字元")]

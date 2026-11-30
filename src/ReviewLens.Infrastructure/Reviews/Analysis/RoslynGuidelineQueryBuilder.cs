@@ -18,6 +18,11 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
     public const string ParameterizedCommands = "Use parameterized commands to guard against SQL injection attacks";
     public const string EagerLoading = "Load related entities eagerly when possible so that EF can fetch all the required data in one roundtrip";
     public const string LazyLoading = "Beware of lazy loading: it is prone to producing unneeded extra roundtrips (the N+1 problem)";
+    public const string SharedMemoryInParallel = "Avoid writing to shared memory locations: static variables or class fields accessed by multiple threads in a parallel loop cause race conditions";
+    public const string NonThreadSafeCallsInParallel = "Avoid calls to non-thread-safe methods: writing to non-thread-safe instance methods from a parallel loop can lead to data corruption";
+    public const string ConcurrentCollections = "System.Collections.Generic collections such as List and Dictionary are not thread safe; use the concurrent collection classes in System.Collections.Concurrent";
+    public const string RaceConditionIncrement = "Race condition: incrementing a static field with ++ from multiple threads; avoid it by using Interlocked.Increment";
+    public const string StaticMethodsAlterStaticState = "Avoid providing static methods that alter static state; static state is shared across requests";
     public const string AuthorizeAttribute = "Apply the [Authorize] attribute to a controller or action to limit access to authenticated users; [AllowAnonymous] bypasses authorization";
     public const string SpecificExceptions = "Use specific exception types to provide meaningful error messages";
     public const string CatchOnlyHandled = "Only catch exceptions that can be properly handled; avoid catching general exceptions";
@@ -105,6 +110,13 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
         // [AllowAnonymous] 讓 [Authorize] 失效的組合已由 RL4001 確定性回報，不再請模型重述。
         AddIf(types.Any(IsController) && (!HasAttribute(nodes, "Authorize") || HasAttribute(nodes, "AllowAnonymous")) &&
               !nodes.OfType<ClassDeclarationSyntax>().Any(c => AuthorizationAnalyzer.IgnoredAuthorizeAttributes(c).Any()), AuthorizeAttribute);
+        var sharedWrites = ThreadSafety.SharedWritesInParallelLoops(root);
+        AddIf(sharedWrites.Count > 0, SharedMemoryInParallel);
+        AddIf(sharedWrites.Count > 0, NonThreadSafeCallsInParallel);
+        AddIf(sharedWrites.Any(w => w is InvocationExpressionSyntax), ConcurrentCollections);
+        var staticMutations = ThreadSafety.StaticFieldMutations(root);
+        AddIf(staticMutations.Any(m => m.IsIncrement), RaceConditionIncrement);
+        AddIf(staticMutations.Any(m => m.InStaticMethod), StaticMethodsAlterStaticState);
         AddIf(nodes.Any(n => n is ThrowStatementSyntax or ThrowExpressionSyntax), SpecificExceptions);
         AddIf(nodes.Any(n => n is CatchClauseSyntax), CatchOnlyHandled);
         AddIf(nodes.OfType<MemberAccessExpressionSyntax>().Any(m => m.Name.Identifier.ValueText is "Result" or "Wait" or "GetResult"), BlockingTasks);
@@ -190,20 +202,31 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
 
     private static readonly string[] Priority =
     [
-        ParameterizedCommands, AuthorizeAttribute, EagerLoading, LazyLoading, SpecificExceptions, CatchOnlyHandled, BlockingTasks, AsyncSuffix, DerivedClassNames, NewVersionNames, LanguageSpecificNames,
+        ParameterizedCommands, AuthorizeAttribute, EagerLoading, LazyLoading,
+        SharedMemoryInParallel, NonThreadSafeCallsInParallel, ConcurrentCollections, RaceConditionIncrement, StaticMethodsAlterStaticState, SpecificExceptions, CatchOnlyHandled, BlockingTasks, AsyncSuffix, DerivedClassNames, NewVersionNames, LanguageSpecificNames,
         HungarianNotation, BooleanProperties, CollectionProperties, PropertiesMatchingGetMethods, EventBeforeAfter, EventNames,
         FlagsEnumNames, EnumNames, EnumFlagsSuffix, EnumSuffix, EnumValuePrefix, GenericTypeParameters, ClassPrefix, TypeNames, InterfaceNames,
         MethodNames, PropertyNames, ParameterNames, VariableNames, Abbreviations, Readability, AsyncGuidelines,
     ];
 
     /// <summary>
-    /// 規範檢查的重點：片段是 EF Core 的 eager／lazy loading 規範時，指出程式碼中「每個項目各讀一次資料」的迴圈與行號，
-    /// 讓模型知道這段規範是因為哪幾行被選中；其他片段回傳 null。只陳述程式碼的結構，是否違反仍由模型依片段判斷。
+    /// 規範檢查的重點：片段是 EF Core 的 eager／lazy loading 規範時，指出程式碼中「每個項目各讀一次資料」的迴圈與行號；
+    /// 片段是執行緒的規範時，指出寫入共用狀態的行號。讓模型知道這段規範是因為哪幾行被選中；其他片段回傳 null。
+    /// 只陳述程式碼的結構，是否違反仍由模型依片段判斷。
     /// </summary>
     public static string? DescribeFocus(string code, string? heading)
     {
-        if (heading is null || !(heading.Contains("eagerly", StringComparison.OrdinalIgnoreCase) ||
-                                 heading.Contains("lazy loading", StringComparison.OrdinalIgnoreCase)))
+        if (heading is null)
+        {
+            return null;
+        }
+
+        if (ThreadingFocus(code, heading) is { } threading)
+        {
+            return threading;
+        }
+
+        if (!(heading.Contains("eagerly", StringComparison.OrdinalIgnoreCase) || heading.Contains("lazy loading", StringComparison.OrdinalIgnoreCase)))
         {
             return null;
         }
@@ -228,6 +251,37 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
             ? null
             : $"This excerpt was selected because the code reads data for each item inside a loop: {string.Join("; ", loops)}. " +
               "Check those statements against this excerpt, including how the related data is loaded before the loop.";
+    }
+
+    /// <summary>平行迴圈的規範章節（平行程式設計的潛在問題、執行緒安全的集合）與共用狀態的規範章節（管理執行緒的最佳做法）。</summary>
+    private static readonly string[] ParallelHeadings = ["shared memory", "non-thread-safe", "System.Collections.Generic"];
+
+    private static readonly string[] StaticStateHeadings = ["race condition", "class libraries"];
+
+    private static string? ThreadingFocus(string code, string heading)
+    {
+        var parallel = ParallelHeadings.Any(h => heading.Contains(h, StringComparison.OrdinalIgnoreCase));
+        var staticState = StaticStateHeadings.Any(h => heading.Contains(h, StringComparison.OrdinalIgnoreCase));
+        if (!parallel && !staticState)
+        {
+            return null;
+        }
+
+        var tree = CSharpSyntaxTree.ParseText(code, ParseOptions);
+        var root = tree.GetRoot();
+        var writes = parallel
+            ? ThreadSafety.SharedWritesInParallelLoops(root)
+            : [.. ThreadSafety.StaticFieldMutations(root).Select(m => m.Node)];
+        var lines = writes
+            .Select(w => $"line {tree.GetLineSpan(w.Span).StartLinePosition.Line + 1} (`{w}`)")
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        return lines.Count == 0
+            ? null
+            : (parallel
+                ? "This excerpt was selected because the code writes to state shared by the iterations of a parallel loop: "
+                : "This excerpt was selected because the code changes a static field outside a lock: ") +
+              $"{string.Join("; ", lines)}. Check those statements against this excerpt.";
     }
 
     /// <summary>EF Core 查詢的訊號：using Microsoft.EntityFrameworkCore、DbContext／DbSet 型別，或 Include、ToListAsync 等 EF Core 特有的方法。</summary>

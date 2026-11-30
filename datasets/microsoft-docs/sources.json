@@ -288,6 +288,41 @@
       "learnUrl": "https://learn.microsoft.com/aspnet/core/fundamentals/middleware/write",
       "category": "DependencyInjection",
       "ruleId": null
+    },
+    {
+      "repository": "dotnet/docs",
+      "path": "docs/standard/threading/managed-threading-best-practices.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/standard/threading/managed-threading-best-practices",
+      "category": "Threading",
+      "ruleId": null
+    },
+    {
+      "repository": "dotnet/docs",
+      "path": "docs/csharp/language-reference/statements/lock.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/csharp/language-reference/statements/lock",
+      "category": "Threading",
+      "ruleId": null
+    },
+    {
+      "repository": "dotnet/docs",
+      "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism",
+      "category": "Threading",
+      "ruleId": null
+    },
+    {
+      "repository": "dotnet/docs",
+      "path": "docs/standard/collections/thread-safe/index.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/standard/collections/thread-safe/",
+      "category": "Threading",
+      "ruleId": null
+    },
+    {
+      "repository": "dotnet/docs",
+      "path": "docs/fundamentals/code-analysis/quality-rules/ca2002.md",
+      "learnUrl": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2002",
+      "category": "Threading",
+      "ruleId": "CA2002"
     }
   ]
 }

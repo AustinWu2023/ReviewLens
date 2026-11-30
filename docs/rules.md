@@ -7,7 +7,7 @@ ReviewLens 的 Finding 都來自 Roslyn 可以確認的診斷（`source: RoslynC
 | 來源 | 規則 | 說明 |
 | --- | --- | --- |
 | C# 編譯器 | `CSxxxx` | 語法錯誤與編譯器警告 |
-| 官方分析器 | `CAxxxx` | Microsoft.CodeAnalysis.NetAnalyzers 的 Warning 以上規則，另外啟用知識庫有文件的 CA1001、CA1031、CA1816、CA1849、CA2000、CA2100、CA3001、CA3003、CA3006（Warning）與 CA2007（Info，主要適用於類別庫），見[注入類漏洞](#注入類漏洞) |
+| 官方分析器 | `CAxxxx` | Microsoft.CodeAnalysis.NetAnalyzers 的 Warning 以上規則，另外啟用知識庫有文件的 CA1001、CA1031、CA1816、CA1849、CA2000、CA2002、CA2100、CA3001、CA3003、CA3006（Warning）與 CA2007（Info，主要適用於類別庫），見[注入類漏洞](#注入類漏洞) |
 | ReviewLens 規則 | `RLxxxx` | 官方分析器沒有涵蓋、但知識庫有對應官方文件的規範，見下方各表 |
 
 編譯器診斷的例外：
@@ -95,6 +95,16 @@ ReviewLens 的 Finding 都來自 Roslyn 可以確認的診斷（`source: RoslynC
 - 這些診斷的那一行，`RL2007` 不會建議改用字串插值：插值一樣會把外部輸入直接放進 SQL、路徑或命令，應改用參數化命令或驗證輸入。組合 SQL 指令的串接（例如 `"SELECT * FROM Users WHERE Name = '" + name + "'"`）即使沒有觸發 CA2100，也不會建議改用插值。
 - Roslyn 抓不到的寫法（例如 EF Core 的 `FromSqlRaw`、Dapper 的 `Query`）由選用的 AI 規範檢查處理，依據是 [Secure Data Access](https://learn.microsoft.com/dotnet/framework/data/adonet/secure-data-access) 的「Parameterized Commands and SQL Injection」，見[官方文件片段的找法](llm-review.md#官方文件片段的找法)。
 - 權限相關的官方規則（例如 CA5391 防偽 token、CA5395 HttpVerb）在單檔分析下不會觸發。`[AllowAnonymous]` 讓 `[Authorize]` 失效由 [`RL4001`](#授權rl4001) 回報；Controller 沒有 `[Authorize]` 等其他授權寫法由選用的 AI 規範檢查處理，依據 ASP.NET Core 官方的 MVC 授權文件。
+
+## 執行緒
+
+| 規則 | 檢查內容 | 備註 |
+| --- | --- | --- |
+| `CA2002` | 鎖定識別不明確的物件：`lock (this)`、`lock (typeof(...))`、`lock ("...")` 等 | 其他程式碼可能鎖定同一個物件而造成死結；鎖定專用的私有物件（例如 `System.Threading.Lock`）不回報 |
+| `SYSLIB0006` | 呼叫 `Thread.Abort` | 編譯器的過時 API 警告；管理執行緒的最佳做法也要求不要用 `Thread.Abort` 結束其他執行緒 |
+
+- 一般的競爭問題沒有官方的 Roslyn 規則，由選用的 AI 規範檢查處理：平行迴圈（`Parallel.For`／`ForEach`、PLINQ `ForAll`）的委派寫入外部的變數或集合，依據[平行程式設計的潛在問題](https://learn.microsoft.com/dotnet/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism)與[執行緒安全的集合](https://learn.microsoft.com/dotnet/standard/collections/thread-safe/)；在 `lock` 外修改 static 欄位，依據[管理執行緒的最佳做法](https://learn.microsoft.com/dotnet/standard/threading/managed-threading-best-practices)。見[官方文件片段的找法](llm-review.md#官方文件片段的找法)。
+- 單檔分析看不到程式實際怎麼被多執行緒呼叫，只能指出這些常見的寫法；跨檔案的共用狀態、死結的鎖定順序等不在範圍內。
 
 ## 官方文件引用
 

@@ -355,6 +355,7 @@ public sealed class ReviewAdviceValidatorTests
     [InlineData("text", "參數名稱 'text' 過於通用，未能清楚表達參數的具體含義或上下文。")]
     [InlineData("path", "參數名稱 'path' 過於通用，未能清楚表達其含義。")]
     [InlineData("buffer", "參數名稱 'buffer' 僅描述了資料結構，未反映其語義含義。")]
+    [InlineData("i", "參數名稱 'i' 未能反映其含義，僅是通用的迭代變數名稱。")]
     public void GenericNameClaims_OnBclConventionalParameters_AreRejected(string name, string message)
     {
         CodeDeclaration[] declarations = [new(name, DeclarationKind.Parameter, 1, TypeName: "string")];
