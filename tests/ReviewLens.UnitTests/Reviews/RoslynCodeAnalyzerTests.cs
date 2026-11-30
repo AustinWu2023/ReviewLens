@@ -529,6 +529,35 @@ public sealed class RoslynCodeAnalyzerTests
     }
 
     [Fact]
+    public async Task Declarations_MarkTestMethodsAndTheEntryPoint()
+    {
+        var result = await AnalyzeAsync("""
+            public static class Program
+            {
+                public static void Main(string[] args) { }
+            }
+
+            public sealed class OrderTests
+            {
+                [OneTimeSetUp]
+                public Task PrepareAsync() => Task.CompletedTask;
+
+                [Test]
+                public async Task ShouldCreateOrder() => await Task.Delay(1);
+
+                public void Helper() { }
+            }
+            """);
+
+        var declarations = result.Declarations;
+        Assert.True(declarations.Single(d => d.Name == "Main").IsOverride);
+        Assert.True(declarations.Single(d => d.Name == "args").IsOverride);
+        Assert.True(declarations.Single(d => d.Name == "PrepareAsync").IsTestMethod);
+        Assert.True(declarations.Single(d => d.Name == "ShouldCreateOrder").IsTestMethod);
+        Assert.False(declarations.Single(d => d.Name == "Helper").IsTestMethod);
+    }
+
+    [Fact]
     public async Task LocksOnWeakIdentityObjects_AreReportedByCA2002()
     {
         var result = await AnalyzeAsync("""

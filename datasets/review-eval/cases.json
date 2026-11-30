@@ -4021,6 +4021,62 @@
       ],
       "expected": null,
       "notes": "Program.cs with top-level statements."
+    },
+    {
+      "id": "clean-nunit-async-test",
+      "code": [
+        "using NUnit.Framework;",
+        "",
+        "public sealed class InvoiceTests",
+        "{",
+        "    [Test]",
+        "    public async Task ShouldCalculateTotal()",
+        "    {",
+        "        var total = await InvoiceCalculator.TotalAsync([10m, 20m]).ConfigureAwait(false);",
+        "",
+        "        Assert.That(total, Is.EqualTo(30m));",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Test methods are invoked by the test framework; the Async suffix guideline doesn't apply."
+    },
+    {
+      "id": "clean-verb-prefixed-view-model",
+      "code": [
+        "public sealed class ResetPasswordViewModel",
+        "{",
+        "    public string Email { get; set; } = string.Empty;",
+        "",
+        "    public string Code { get; set; } = string.Empty;",
+        "}"
+      ],
+      "expected": null,
+      "notes": "ResetPasswordViewModel is a noun phrase headed by ViewModel."
+    },
+    {
+      "id": "clean-catch-log-rethrow",
+      "code": [
+        "using Microsoft.Extensions.Logging;",
+        "",
+        "public sealed class DatabaseInitializer(ILogger<DatabaseInitializer> logger)",
+        "{",
+        "    public void Initialize(Action migrate)",
+        "    {",
+        "        try",
+        "        {",
+        "            migrate();",
+        "        }",
+        "        catch (Exception ex)",
+        "        {",
+        "            logger.LogError(ex, \"An error occurred while initializing the database.\");",
+        "            throw;",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Catching Exception to log and rethrow doesn't swallow it (CA1031 excludes rethrow)."
     }
   ],
   "suggestionCases": [

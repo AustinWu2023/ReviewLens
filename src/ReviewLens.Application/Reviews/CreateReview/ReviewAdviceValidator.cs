@@ -111,7 +111,7 @@ public static partial class ReviewAdviceValidator
             }
 
             if (ContradictsDeclaration(item, message, declarations) || MisstatesDeclarationKind(message, item, declarations) || OnlyFlagsAcceptedAcronyms(item, message) ||
-                AsksForMoreSpecificThanStandardException(item, message, codeLines))
+                AsksForMoreSpecificThanStandardException(item, message, codeLines) || ClaimsGeneralCatchThatRethrows(item, message, codeLines))
             {
                 compliantNames++;
                 continue;
@@ -250,6 +250,14 @@ public static partial class ReviewAdviceValidator
         // 點名的識別碼：除了說法本身，也看規範檢查回報的 identifier（模型有時只寫「方法名稱應為動詞」而沒有寫出名稱）。
         var named = $"{text} {item.Identifier}";
         var onLines = declarations.Where(d => d.Line >= item.StartLine && d.Line <= item.EndLine).ToList();
+
+        // 程式進入點：頂層陳述式的 Main 與 args 不出現在程式碼中，static Main 的名稱由執行環境決定。
+        if (ContainsAny(text, NamingTerms) && (StandaloneWord(named, "args") || StandaloneWord(named, "Main")) &&
+            !declarations.Any(d => d.Name is "args" or "Main" && !d.IsOverride))
+        {
+            return true;
+        }
+
         if (onLines.Count == 0)
         {
             return false;
@@ -287,7 +295,17 @@ public static partial class ReviewAdviceValidator
         var nameable = onLines.Where(d => d.Kind is DeclarationKind.Method or DeclarationKind.Parameter).ToList();
         var namedDeclarations = nameable.Where(d => StandaloneWord(named, d.Name)).ToList();
         var claimedDeclarations = namedDeclarations.Count > 0 ? namedDeclarations : nameable;
-        if (ContainsAny(text, NamingTerms) && claimedDeclarations.Count > 0 && claimedDeclarations.All(d => d.IsLambdaParameter || d.IsOverride))
+        if (ContainsAny(text, NamingTerms) && claimedDeclarations.Count > 0 && claimedDeclarations.All(d => d.IsLambdaParameter || d.IsOverride || d.IsTestMethod))
+        {
+            return true;
+        }
+
+        // 型別名稱的最後一個字是名詞（例如 EnableAuthenticatorViewModel、DeleteCatalogItemResponse），整個名稱就是名詞片語。
+        var types = onLines.Where(d => d.Kind == DeclarationKind.Type).ToList();
+        var namedTypes = types.Where(d => StandaloneWord(named, d.Name)).ToList();
+        var claimedTypes = namedTypes.Count > 0 ? namedTypes : types;
+        if ((ContainsAny(text, VerbTerms) || ContainsAny(text, "名詞", "noun")) && ContainsAny(text, "類別", "型別", "類型", "class", "type") &&
+            claimedTypes.Count > 0 && claimedTypes.All(d => NounHeads.Contains(LastWord(d.Name))))
         {
             return true;
         }
@@ -299,7 +317,8 @@ public static partial class ReviewAdviceValidator
             .Where(b => b.Suffix is not null)
             .ToList();
         if (ContainsAny(text, SuffixTerms) && baseSuffixes.Count > 0 &&
-            baseSuffixes.All(b => b.Name.Length > b.Suffix!.Length && b.Name.EndsWith(b.Suffix, StringComparison.Ordinal)))
+            baseSuffixes.All(b => b.Name.Length > b.Suffix!.Length &&
+                (b.Name.EndsWith(b.Suffix, StringComparison.Ordinal) || b.Name.EndsWith(b.Suffix + "s", StringComparison.Ordinal))))
         {
             return true;
         }
@@ -492,6 +511,60 @@ public static partial class ReviewAdviceValidator
     /// 而且那個單字不是 Not／No／Never（IsNotVisible 是規範要避免的否定說法）。
     /// </summary>
     private static readonly string[] BaseTypeTerms = ["基底", "繼承", "base"];
+
+    /// <summary>型別名稱常見的名詞結尾（角色或資料的種類）：以這些字結尾的名稱是名詞片語，即使前面是動詞（DeleteItemResponse、SetQuantitiesTests）。</summary>
+    private static readonly HashSet<string> NounHeads = new(StringComparer.Ordinal)
+    {
+        "Response", "Request", "Model", "Dto", "Command", "Query", "Handler", "Tests", "Test", "Result", "Options", "Settings", "Event",
+        "Service", "Controller", "Page", "Configuration", "Validator", "Specification", "Builder", "Factory", "Provider", "Repository",
+        "Context", "Endpoint", "Filter", "Middleware", "Mapper", "Extensions", "Helper", "Fixture", "Message", "Notification", "Info", "Data",
+    };
+
+    /// <summary>
+    /// 說不應攔截一般例外，但這幾行的 catch 區塊會重新丟出（throw;）：記錄後重新丟出的寫法沒有吞掉例外，CA1031 也不回報。
+    /// </summary>
+    internal static bool ClaimsGeneralCatchThatRethrows(AdvisedFinding item, string message, IReadOnlyList<string> codeLines)
+    {
+        if (!ContainsAny($"{message} {item.Suggestion}", "捕獲", "攔截", "捕捉", "catch") ||
+            !ContainsAny($"{message} {item.Suggestion}", "一般", "通用", "general", "System.Exception"))
+        {
+            return false;
+        }
+
+        var catchLines = Enumerable.Range(Math.Max(item.StartLine, 1) - 1, Math.Max(Math.Min(item.EndLine, codeLines.Count) - item.StartLine + 1, 0))
+            .Where(i => CatchClause().IsMatch(codeLines[i]))
+            .ToList();
+        return catchLines.Count > 0 && catchLines.All(i => CatchBlockRethrows(codeLines, i));
+    }
+
+    /// <summary>從 catch 那一行開始，依大括號取出區塊的內容，區塊中有 throw;。</summary>
+    private static bool CatchBlockRethrows(IReadOnlyList<string> codeLines, int catchLine)
+    {
+        var text = string.Join('\n', codeLines.Skip(catchLine))[CatchClause().Match(codeLines[catchLine]).Index..];
+        var start = text.IndexOf('{');
+        if (start < 0)
+        {
+            return false;
+        }
+
+        var depth = 0;
+        for (var i = start; i < text.Length; i++)
+        {
+            depth += text[i] switch { '{' => 1, '}' => -1, _ => 0 };
+            if (depth == 0)
+            {
+                return Rethrow().IsMatch(text[start..i]);
+            }
+        }
+
+        return false;
+    }
+
+    [GeneratedRegex(@"\bcatch\b")]
+    private static partial Regex CatchClause();
+
+    [GeneratedRegex(@"\bthrow\s*;")]
+    private static partial Regex Rethrow();
 
     private static readonly string[] NamingTerms = ["名稱", "命名", "name"];
 

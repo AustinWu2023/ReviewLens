@@ -434,17 +434,10 @@ public sealed class NamingAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    /// <summary>xUnit、NUnit、MSTest 的測試方法（[Fact]、[Theory]、[Test]、[TestCase]、[TestMethod]、[DataTestMethod]）。</summary>
+    /// <summary>由測試框架呼叫的方法（見 <see cref="TestMethods"/>）。</summary>
     private static bool IsTestMethod(ISymbol symbol) =>
-        symbol is IMethodSymbol method && method.GetAttributes().Any(a => a.AttributeClass?.Name is { } name && TestAttributes.Contains(name)) ||
-        symbol.DeclaringSyntaxReferences.Select(r => r.GetSyntax()).OfType<Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax>()
-            .SelectMany(m => m.AttributeLists).SelectMany(l => l.Attributes)
-            .Any(a => TestAttributes.Contains(a.Name.ToString().Split('.')[^1]) || TestAttributes.Contains(a.Name.ToString().Split('.')[^1] + "Attribute"));
-
-    private static readonly HashSet<string> TestAttributes = new(StringComparer.Ordinal)
-    {
-        "FactAttribute", "TheoryAttribute", "TestAttribute", "TestCaseAttribute", "TestCaseSourceAttribute", "TestMethodAttribute", "DataTestMethodAttribute",
-    };
+        symbol.DeclaringSyntaxReferences.Select(r => r.GetSyntax())
+            .OfType<Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax>().Any(TestMethods.IsTestMethod);
 
     private static bool IsExplicitImplementation(ISymbol symbol) => symbol switch
     {
