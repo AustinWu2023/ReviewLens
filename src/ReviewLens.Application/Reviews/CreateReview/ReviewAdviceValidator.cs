@@ -207,12 +207,16 @@ public static partial class ReviewAdviceValidator
     /// 或名稱已經有基底型別應有的尾碼，卻說沒有以基底型別的名稱結尾。</item>
     /// <item>事件名稱已使用現在式或過去式（例如 Completed、Closing），卻說不是動詞或時態不對。</item>
     /// <item>布林屬性以肯定說法命名（例如 CanSeek、IsVisible、HasItems），卻說它是動詞、不符合「屬性用名詞或形容詞」。</item>
-    /// <item>說介面名稱應該用形容詞片語（例如 IConverter 是名詞）：設計指南同樣允許名詞與名詞片語，只說名稱不是形容詞不構成違規。說名稱是動詞的不處理。</item>
+    /// <item>說介面名稱應該用形容詞片語（例如 IConverter 是名詞）：設計指南同樣允許名詞與名詞片語，只說名稱不是形容詞不構成違規。
+    /// 說名稱是動詞的不處理；「動詞轉名詞」這類說法仍是在說名詞。</item>
     /// <item>說參數名稱太通用，但提到的參數都是 .NET 慣用名稱（例如 value、item、key）。</item>
     /// <item>說參數依型別而不是意義命名，但參數名稱不像它的型別（例如 string message、byte[] buffer）。</item>
     /// <item>把非布林的屬性說成布林屬性（例如 DateTime? ExpiresAt）；名稱像布林（例如 IsActive）的不處理。</item>
     /// <item>說 Controller 或 action 應加上 [Authorize]，但它已經要求授權（Controller 或 action 有 [Authorize]、且沒有 [AllowAnonymous]）；
     /// 提到角色或授權原則（Roles、Policy）的說法不處理。</item>
+    /// <item>說名稱的語序不好讀，建議的名稱只是把同一個宣告名稱的單字換順序，但原本名稱的最後一個字不像形容詞
+    /// （例如 ShipmentStatus → StatusShipment）。設計指南的例子是形容詞放在名詞前（HorizontalAlignment 而非 AlignmentHorizontal），
+    /// 原本以形容詞結尾的名稱（AlignmentHorizontal）不處理。</item>
     /// </list>
     /// 只在確定時捨棄：無法判斷單複數的名稱（例如 Status、Data）不處理，交給 AI 的判斷。
     /// </summary>
@@ -301,8 +305,15 @@ public static partial class ReviewAdviceValidator
         }
 
         // 設計指南：介面用形容詞片語，「或偶爾用名詞或名詞片語」；名詞形式的介面名稱（例如 IConverter）沒有違反規範。
-        if (ContainsAny(text, AdjectiveTerms) && !ContainsAny(text, VerbTerms) &&
+        if (ContainsAny(text, AdjectiveTerms) && !ContainsAny(WithoutNominalizedVerbs(text), VerbTerms) &&
             onLines.Any(d => d.Kind == DeclarationKind.Interface && StandaloneWord(named, d.Name)))
+        {
+            return true;
+        }
+
+        // 設計指南：易讀性優先，形容詞放在名詞前（HorizontalAlignment）；名詞接名詞（ShipmentStatus）換順序不會更好讀。
+        if (ContainsAny(text, WordOrderTerms) &&
+            onLines.Any(d => SuggestsReorderedName(text, d.Name) && !IsAdjectiveLike(LastWord(d.Name))))
         {
             return true;
         }
@@ -496,6 +507,40 @@ public static partial class ReviewAdviceValidator
     private static readonly string[] AdjectiveTerms = ["形容詞", "adjective"];
 
     private static readonly string[] VerbTerms = ["動詞", "verb"];
+
+    /// <summary>說名稱是由動詞變成的名詞（例如「IConverter 是名詞（動詞轉名詞）」），仍是在說名詞，不是說名稱是動詞。</summary>
+    private static readonly string[] NominalizedVerbTerms =
+        ["動詞轉名詞", "動詞轉成的名詞", "動詞衍生的名詞", "由動詞衍生", "動名詞", "verbal noun", "deverbal", "noun derived from a verb"];
+
+    private static string WithoutNominalizedVerbs(string text) =>
+        NominalizedVerbTerms.Aggregate(text, (current, term) => current.Replace(term, string.Empty, StringComparison.OrdinalIgnoreCase));
+
+    private static readonly string[] WordOrderTerms = ["語序", "詞序", "順序", "可讀", "易讀", "修飾詞", "word order", "readab"];
+
+    /// <summary>說法裡有另一個名稱，是把宣告名稱的單字（至少兩個）換順序而成（ShipmentStatus → StatusShipment）。</summary>
+    private static bool SuggestsReorderedName(string text, string name)
+    {
+        var words = PascalWords(name);
+        if (words.Count < 2)
+        {
+            return false;
+        }
+
+        var sorted = words.Order(StringComparer.Ordinal).ToList();
+        return AsciiToken().Matches(text).Select(m => m.Value).Any(token =>
+            token != name && token.Length == name.Length && PascalWords(token).Order(StringComparer.Ordinal).SequenceEqual(sorted));
+    }
+
+    private static List<string> PascalWords(string name) => PascalWord().Matches(name).Select(m => m.Value).ToList();
+
+    [GeneratedRegex("[A-Z][a-z0-9]*")]
+    private static partial Regex PascalWord();
+
+    private static readonly string[] AdjectiveSuffixes = ["al", "ive", "ous", "able", "ible", "ic", "ful", "less", "ary"];
+
+    /// <summary>單字看起來是形容詞（Horizontal、Active、Readable）；Status、Shipment 這類名詞不算。</summary>
+    private static bool IsAdjectiveLike(string word) =>
+        AdjectiveSuffixes.Any(s => word.Length > s.Length + 2 && word.EndsWith(s, StringComparison.OrdinalIgnoreCase));
 
     private static readonly string[] VerbTenseTerms = ["動詞", "時態", "過去", "分詞", "verb", "tense", "participle"];
 
