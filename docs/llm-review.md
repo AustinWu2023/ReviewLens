@@ -38,6 +38,7 @@
    - 用到 EF Core，且在迴圈中逐筆載入資料（巢狀 `foreach` 走訪迴圈變數的導覽屬性，或在迴圈內執行查詢）→ 「Load related entities eagerly when possible」「Beware of lazy loading」（N+1 查詢）
    - 平行迴圈（`Parallel.For`／`ForEach`／`ForEachAsync`／`Invoke`、PLINQ `ForAll`）的委派寫入外部的變數、欄位或集合 → 「Avoid writing to shared memory locations」「Avoid calls to non-thread-safe methods」，呼叫 `Add` 等集合方法時再加上「use the concurrent collection classes」（以 `lock` 保護、`Interlocked`、`Concurrent` 集合、依索引寫入陣列不算）
    - 在 `lock` 外修改 static 欄位 → `++`、`+=` 時「Race condition: … use Interlocked.Increment」，在 static 方法中修改時「Avoid providing static methods that alter static state」（static 建構函式、`[ThreadStatic]` 欄位不算）
+   - 類別持有快取（`IDistributedCache`、`HybridCache`、`IMemoryCache`、Redis 的 `IDatabase`），方法寫入資料（`SaveChanges`、`ExecuteUpdate`、`ExecuteNonQuery`、Dapper 的 `Execute` 等），卻沒有移除或更新快取 → 「When the underlying data for a cache entry changes before it expires, remove the entry explicitly」（呼叫同一個類別中會移除快取的方法也算）
    - Controller 沒有 `[Authorize]`，或有 `[AllowAnonymous]` → 「Apply the [Authorize] attribute to a controller or action」
    - 以串接或插值組合的 SQL 指令 → 「Use parameterized commands to guard against SQL injection attacks」（依 SQL 的結構判斷，例如 `SELECT 欄位 FROM`、`UPDATE … SET`；EF Core 會把插值轉成參數的 `FromSql` 等方法不算）
 2. 知識庫以規範條目切塊，所以每個查詢都對應一條規範。例如列舉分成「單數名稱」「不加 Enum 尾碼」「列舉值不加前置詞」「`[Flags]` 用複數」各一個查詢。
@@ -60,7 +61,7 @@
 - 每次檢查都附上 Roslyn 解析出的宣告清單（行號、種類、名稱與型別），要求模型逐一判斷規範適用的每個名稱，避免只看第一個名稱就停下。
 - 規範講的是程式寫法而不是名稱時（例如 SQL 命令或檔案路徑怎麼組），要檢查對應的敘述、運算式與 attribute，即使用的 API 和規範範例不同（例如規範以 ADO.NET 為例，程式碼用 EF Core 的 `FromSqlRaw`）。
 - 官方文件是在說明安全性或效能的做法、而不是寫成 DO／DO NOT 規則時（例如 EF Core 的延遲載入、ASP.NET Core 的 `[Authorize]`），把這個做法當成規則來檢查。
-- 片段是 EF Core 的 eager／lazy loading 規範時，另外附上 Roslyn 找到的「每個項目各讀一次資料」的迴圈行號（`Focus`）；片段是執行緒的規範時，附上寫入共用狀態的行號（平行迴圈中的寫入，或在 `lock` 外修改 static 欄位）。說明這段規範是因為哪幾行被選中；只陳述程式碼結構，是否違反仍由模型依片段判斷。
+- 片段是 EF Core 的 eager／lazy loading 規範時，另外附上 Roslyn 找到的「每個項目各讀一次資料」的迴圈行號（`Focus`）；片段是執行緒的規範時，附上寫入共用狀態的行號（平行迴圈中的寫入，或在 `lock` 外修改 static 欄位）；片段是快取的「Remove cache entries by key」時，附上寫入資料、但沒有移除快取的行號。說明這段規範是因為哪幾行被選中；只陳述程式碼結構，是否違反仍由模型依片段判斷。
 - 判斷名稱時，模型要先把名稱拆成單字並標註詞性（例如 `SendInvoice` → 動詞＋名詞＝動詞片語），再依拆字結果判斷；規範允許多種形式時（例如「名詞、名詞片語或形容詞」），符合任一種就算符合。
 - 單一片段的檢查失敗時，只略過那一段。
 

@@ -23,6 +23,7 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
     public const string ConcurrentCollections = "System.Collections.Generic collections such as List and Dictionary are not thread safe; use the concurrent collection classes in System.Collections.Concurrent";
     public const string RaceConditionIncrement = "Race condition: incrementing a static field with ++ from multiple threads; avoid it by using Interlocked.Increment";
     public const string StaticMethodsAlterStaticState = "Avoid providing static methods that alter static state; static state is shared across requests";
+    public const string RemoveStaleCacheEntries = "When the underlying data for a cache entry changes before it expires, remove the entry explicitly by calling RemoveAsync with the key to the entry";
     public const string AuthorizeAttribute = "Apply the [Authorize] attribute to a controller or action to limit access to authenticated users; [AllowAnonymous] bypasses authorization";
     public const string SpecificExceptions = "Use specific exception types to provide meaningful error messages";
     public const string CatchOnlyHandled = "Only catch exceptions that can be properly handled; avoid catching general exceptions";
@@ -110,6 +111,7 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
         // [AllowAnonymous] 讓 [Authorize] 失效的組合已由 RL4001 確定性回報，不再請模型重述。
         AddIf(types.Any(IsController) && (!HasAttribute(nodes, "Authorize") || HasAttribute(nodes, "AllowAnonymous")) &&
               !nodes.OfType<ClassDeclarationSyntax>().Any(c => AuthorizationAnalyzer.IgnoredAuthorizeAttributes(c).Any()), AuthorizeAttribute);
+        AddIf(CacheInvalidation.WritesWithoutInvalidation(root).Count > 0, RemoveStaleCacheEntries);
         var sharedWrites = ThreadSafety.SharedWritesInParallelLoops(root);
         AddIf(sharedWrites.Count > 0, SharedMemoryInParallel);
         AddIf(sharedWrites.Count > 0, NonThreadSafeCallsInParallel);
@@ -202,7 +204,7 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
 
     private static readonly string[] Priority =
     [
-        ParameterizedCommands, AuthorizeAttribute, EagerLoading, LazyLoading,
+        ParameterizedCommands, AuthorizeAttribute, EagerLoading, LazyLoading, RemoveStaleCacheEntries,
         SharedMemoryInParallel, NonThreadSafeCallsInParallel, ConcurrentCollections, RaceConditionIncrement, StaticMethodsAlterStaticState, SpecificExceptions, CatchOnlyHandled, BlockingTasks, AsyncSuffix, DerivedClassNames, NewVersionNames, LanguageSpecificNames,
         HungarianNotation, BooleanProperties, CollectionProperties, PropertiesMatchingGetMethods, EventBeforeAfter, EventNames,
         FlagsEnumNames, EnumNames, EnumFlagsSuffix, EnumSuffix, EnumValuePrefix, GenericTypeParameters, ClassPrefix, TypeNames, InterfaceNames,
@@ -224,6 +226,11 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
         if (ThreadingFocus(code, heading) is { } threading)
         {
             return threading;
+        }
+
+        if (CacheFocus(code, heading) is { } cache)
+        {
+            return cache;
         }
 
         if (!(heading.Contains("eagerly", StringComparison.OrdinalIgnoreCase) || heading.Contains("lazy loading", StringComparison.OrdinalIgnoreCase)))
@@ -257,6 +264,25 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
     private static readonly string[] ParallelHeadings = ["shared memory", "non-thread-safe", "System.Collections.Generic"];
 
     private static readonly string[] StaticStateHeadings = ["race condition", "class libraries"];
+
+    /// <summary>HybridCache 的「Remove cache entries by key」：指出寫入資料、但沒有移除或更新快取的行號。</summary>
+    private static string? CacheFocus(string code, string heading)
+    {
+        if (!heading.Contains("Remove cache entries", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var tree = CSharpSyntaxTree.ParseText(code, ParseOptions);
+        var lines = CacheInvalidation.WritesWithoutInvalidation(tree.GetRoot())
+            .Select(w => $"line {tree.GetLineSpan(w.Span).StartLinePosition.Line + 1} (`{w}`)")
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        return lines.Count == 0
+            ? null
+            : $"This excerpt was selected because the code writes data in a class that caches data, and the method doesn't remove or update a cache entry: {string.Join("; ", lines)}. " +
+              "Check those statements against this excerpt.";
+    }
 
     private static string? ThreadingFocus(string code, string heading)
     {

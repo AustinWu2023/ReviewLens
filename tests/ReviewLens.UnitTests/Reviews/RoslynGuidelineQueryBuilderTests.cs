@@ -250,6 +250,89 @@ public sealed class RoslynGuidelineQueryBuilderTests
         Assert.Equal(staticMethod, queries.Contains(Q.StaticMethodsAlterStaticState));
     }
 
+    [Theory]
+    [InlineData("""
+        public sealed class ProductService(StoreContext db, IDistributedCache cache)
+        {
+            public async Task RenameAsync(int id, string name)
+            {
+                var product = await db.Products.FindAsync(id);
+                product!.Name = name;
+                await db.SaveChangesAsync();
+            }
+        }
+        """, true)]
+    [InlineData("""
+        public sealed class ProductService(StoreContext db, HybridCache cache)
+        {
+            public async Task RenameAsync(int id, string name)
+            {
+                await db.Products.Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.Name, name));
+                await cache.RemoveAsync($"product:{id}");
+            }
+        }
+        """, false)]
+    [InlineData("""
+        public sealed class ProductService(StoreContext db, IDistributedCache cache)
+        {
+            public async Task RenameAsync(int id, string name)
+            {
+                db.Products.Remove(new Product { Id = id });
+                await db.SaveChangesAsync();
+                await InvalidateAsync(id);
+            }
+
+            private Task InvalidateAsync(int id) => cache.RemoveAsync($"product:{id}");
+        }
+        """, false)]
+    [InlineData("""
+        public sealed class ProductService(DbConnection connection, IConnectionMultiplexer redis)
+        {
+            public async Task RenameAsync(int id, string name)
+            {
+                await connection.ExecuteAsync("UPDATE Products SET Name = @name WHERE Id = @id", new { id, name });
+                var cache = redis.GetDatabase();
+                await cache.KeyDeleteAsync($"product:{id}");
+            }
+        }
+        """, false)]
+    [InlineData("""
+        public sealed class ProductService(StoreContext db)
+        {
+            public Task RenameAsync() => db.SaveChangesAsync();
+        }
+        """, false)]
+    [InlineData("""
+        public sealed class ProductService(StoreContext db, IMemoryCache cache)
+        {
+            public Task<Product?> FindAsync(int id) => cache.GetOrCreateAsync(id, _ => db.Products.FindAsync(id).AsTask());
+        }
+        """, false)]
+    public void DataWritesWithoutCacheInvalidation_MapToRemoveCacheEntriesQuery(string code, bool expected) =>
+        Assert.Equal(expected, Builder.BuildQueries(code).Contains(Q.RemoveStaleCacheEntries));
+
+    [Fact]
+    public void DescribeFocus_PointsCacheGuidelinesAtTheDataWrite()
+    {
+        const string code = """
+            public sealed class ProductService(StoreContext db, IDistributedCache cache)
+            {
+                public async Task RenameAsync(int id, string name)
+                {
+                    var product = await db.Products.FindAsync(id);
+                    product!.Name = name;
+                    await db.SaveChangesAsync();
+                }
+            }
+            """;
+
+        var focus = Q.DescribeFocus(code, "Remove cache entries by key");
+
+        Assert.NotNull(focus);
+        Assert.Contains("line 7 (`db.SaveChangesAsync()`)", focus);
+        Assert.Null(Q.DescribeFocus(code, "Names of Methods"));
+    }
+
     [Fact]
     public void DescribeFocus_PointsThreadingGuidelinesAtTheSharedWrites()
     {

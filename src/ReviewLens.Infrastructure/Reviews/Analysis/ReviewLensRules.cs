@@ -175,6 +175,14 @@ public static class ReviewLensRules
         "[Authorize] on '{0}' is ignored because [AllowAnonymous] is applied to {1}",
         "Security");
 
+    // RL5001：快取。
+
+    /// <summary>ASP.NET Core 記憶體快取：只設定滑動期限的項目，只要一直被存取就永遠不會過期，應同時設定絕對期限。</summary>
+    public static readonly DiagnosticDescriptor SlidingExpirationOnly = Rule(
+        "RL5001", "Combine a sliding expiration with an absolute expiration",
+        "Only a sliding expiration is set for {0}; a cached item set with only a sliding expiration is at risk of never expiring",
+        "Caching");
+
     /// <summary>各規則對應的官方文件（必須在 sources.json 白名單內）。</summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> GuidelinePaths = new Dictionary<string, IReadOnlyList<string>>
     {
@@ -204,12 +212,13 @@ public static class ReviewLensRules
         ["RL3004"] = [DependencyInjectionGuidelines],
         ["RL3005"] = [DbContextLifetime, DependencyInjectionGuidelines],
         ["RL4001"] = ["aspnetcore/mvc/security/authorization/simple.md"],
+        ["RL5001"] = ["aspnetcore/performance/caching/memory.md"],
     };
 
     public static ImmutableArray<DiagnosticAnalyzer> Analyzers { get; } =
         [
             new AsyncVoidAnalyzer(), new NamingAnalyzer(), new HungarianNotationAnalyzer(), new LanguageGuidelinesAnalyzer(), new StyleGuidelinesAnalyzer(),
-            new DependencyInjectionAnalyzer(), new AuthorizationAnalyzer(),
+            new DependencyInjectionAnalyzer(), new AuthorizationAnalyzer(), new CachingAnalyzer(),
         ];
 
     private const string CodingConventions = "docs/csharp/fundamentals/coding-style/coding-conventions.md";
