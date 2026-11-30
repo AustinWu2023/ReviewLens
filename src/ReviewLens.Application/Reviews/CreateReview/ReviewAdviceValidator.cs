@@ -186,7 +186,8 @@ public static partial class ReviewAdviceValidator
 
     private static readonly string[] BlockingTerms = ["阻塞", ".Result", ".Wait", "同步等待", "block"];
 
-    private static readonly string[] ExplicitTypeTerms = ["明確型別", "明確的型別", "明確類型", "explicit type", "隱含型別", "implicitly typed", "implicit typing"];
+    private static readonly string[] ExplicitTypeTerms =
+        ["明確型別", "明確的型別", "明確類型", "型別不明確", "無法從右側", "explicit type", "隱含型別", "implicitly typed", "implicit typing", "from the right side"];
 
     private static readonly string[] SeparateLineTerms = ["單獨", "獨立", "末尾", "行尾", "separate line", "end of a line", "end of the line"];
 

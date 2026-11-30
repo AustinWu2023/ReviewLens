@@ -14,6 +14,9 @@ public interface IReviewAdvisor
     /// <summary>是否允許模型提出 Roslyn 以外的額外問題；不允許時，回應中的額外問題一律捨棄。</summary>
     bool AllowsAdditionalFindings { get; }
 
+    /// <summary>送給模型的程式碼長度上限（字元），取決於模型的 context 長度；超過時只做 Roslyn 分析與官方引用。</summary>
+    int MaxCodeLength => CreateReview.CreateReviewHandler.MaxCodeLengthForAdvice;
+
     /// <exception cref="ReviewAdviceFormatException">模型回應不是預期的 JSON 格式。</exception>
     Task<ReviewAdvice> AdviseAsync(ReviewAdviceRequest request, CancellationToken cancellationToken);
 }

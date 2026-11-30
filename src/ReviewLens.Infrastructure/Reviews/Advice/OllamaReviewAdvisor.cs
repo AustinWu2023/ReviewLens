@@ -191,6 +191,8 @@ public sealed partial class OllamaReviewAdvisor(IChatClient chatClient, OllamaOp
 
     public bool AllowsAdditionalFindings => options.AllowAdditionalFindings;
 
+    public int MaxCodeLength => options.MaxCodeLength;
+
     private bool UsesSeparateGuidelineCheck => options.AllowAdditionalFindings && options.SeparateGuidelineCheck;
 
     public async Task<ReviewAdvice> AdviseAsync(ReviewAdviceRequest request, CancellationToken cancellationToken)

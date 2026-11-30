@@ -26,8 +26,8 @@ public sealed class CreateReviewHandler(
     TimeProvider timeProvider,
     IReviewAdvisor? advisor = null)
 {
-    /// <summary>超過這個長度不送給 LLM（context 長度有限，預設 8,192 token）。</summary>
-    public const int MaxCodeLengthForAdvice = 8000;
+    /// <summary>預設的程式碼長度上限：超過這個長度不送給 LLM（context 長度有限）。實際上限由 <see cref="IReviewAdvisor.MaxCodeLength"/> 決定。</summary>
+    public const int MaxCodeLengthForAdvice = 24000;
 
     /// <summary>給 LLM 的官方片段上限（含診斷引用）。</summary>
     public const int MaxEvidence = 6;
@@ -82,9 +82,9 @@ public sealed class CreateReviewHandler(
             return (roslynFindings, note, null);
         }
 
-        if (command.Code.Length > MaxCodeLengthForAdvice)
+        if (command.Code.Length > advisor.MaxCodeLength)
         {
-            return (roslynFindings, $"程式碼超過 {MaxCodeLengthForAdvice:N0} 字元，未請 AI 提供建議。", null);
+            return (roslynFindings, $"程式碼超過 {advisor.MaxCodeLength:N0} 字元，未請 AI 提供建議。", null);
         }
 
         var evidence = await CollectEvidenceAsync(command.Code, references, cancellationToken);

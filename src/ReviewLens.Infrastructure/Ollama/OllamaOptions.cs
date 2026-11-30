@@ -20,8 +20,18 @@ public sealed class OllamaOptions
     /// </summary>
     public string ChatModel { get; init; } = "qwen3.6:35b-a3b";
 
-    /// <summary>產生 review 時的 context 長度（token）。Ollama 預設只有 2048，放不下程式碼與官方片段。</summary>
-    public int ChatContextLength { get; init; } = 8192;
+    /// <summary>
+    /// 產生 review 時的 context 長度（token）。Ollama 預設只有 2048，放不下程式碼與官方片段。
+    /// 實際專案中約四分之一的檔案超過 8,000 字元，因此預設 16,384，搭配 <see cref="MaxCodeLength"/> 24,000 字元。
+    /// </summary>
+    public int ChatContextLength { get; init; } = 16384;
+
+    /// <summary>
+    /// 送給模型的程式碼長度上限（字元）。context 要放得下程式碼、最多 6 個官方片段、指示與輸出；
+    /// 實測 C# 約 4 個字元一個 token（20,000 字元約 4,600 token），24,000 字元加上片段、指示與輸出約 12,000 token。
+    /// 調整 <see cref="ChatContextLength"/> 時一併調整。
+    /// </summary>
+    public int MaxCodeLength { get; init; } = 24000;
 
     /// <summary>產生 review 時最多輸出的 token 數。</summary>
     public int MaxOutputTokens { get; init; } = 1500;

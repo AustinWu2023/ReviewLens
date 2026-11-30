@@ -15,6 +15,7 @@ ReviewLens 的 Finding 都來自 Roslyn 可以確認的診斷（`source: RoslynC
 - 單檔分析時，因缺少其他檔案而必然出現的錯誤（例如 CS0246 找不到型別）會略過，並在 `summary` 註明略過幾項。
 - 型別無法解析的連帶錯誤也會略過：錯誤所在的陳述式或成員用到了無法解析的型別（例如繼承其他檔案的 `BaseEntity` 後存取 `Id`、EF Core 設定的 `HasConversion` 因型別不明而無法選擇多載）。只看錯誤所在的陳述式或成員，同一個類別中與其他檔案無關的錯誤仍會回報。
 - 有頂層陳述式的檔案（`Program.cs`）以可執行檔編譯，不會出現 CS8805。
+- 含有測試方法（`[Fact]`、`[Test]`、`[TestMethod]` 等）的類別不回報 `CA2007`：ConfigureAwait 主要針對類別庫，xUnit 也建議測試不要呼叫 `ConfigureAwait(false)`（xUnit1030）。
 - Source Generator 產生實作的 partial 成員（例如 `[GeneratedRegex]`、`[LibraryImport]`、`[LoggerMessage]` 的 CS8795）也會略過。
 - 新版 C# 編譯器已不再回報 CS1998（async 方法沒有 await），因此這類情況不會出現在結果中。
 
