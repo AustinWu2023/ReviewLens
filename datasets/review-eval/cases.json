@@ -492,14 +492,14 @@
         "    public Limiter(int limit)",
         "    {",
         "        _limit = limit;",
-        "        s_created++;",
+        "        Interlocked.Increment(ref s_created);",
         "    }",
         "",
         "    public bool Allows(int count) => count <= _limit;",
         "}"
       ],
       "expected": null,
-      "notes": "Private field conventions _camelCase and s_camelCase."
+      "notes": "Private field conventions _camelCase and s_camelCase. The static counter uses Interlocked.Increment so the case stays clean under the threading guidelines (s_created++ is the violation case static-counter-increment)."
     },
     {
       "id": "clean-text-joiner",

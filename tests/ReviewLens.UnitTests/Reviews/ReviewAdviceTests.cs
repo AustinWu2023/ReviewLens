@@ -357,6 +357,8 @@ public sealed class ReviewAdviceValidatorTests
     [InlineData("buffer", "參數名稱 'buffer' 僅描述了資料結構，未反映其語義含義。")]
     [InlineData("i", "參數名稱 'i' 未能反映其含義，僅是通用的迭代變數名稱。")]
     [InlineData("name", "參數名稱 'name' 過於通用，未能反映其具體含義。")]
+    [InlineData("options", "參數名稱 'options' 過於通用，未能反映其具體含義。")]
+    [InlineData("min", "參數名稱 'min' 過於簡略，未能清晰表達其具體含義。")]
     public void GenericNameClaims_OnBclConventionalParameters_AreRejected(string name, string message)
     {
         CodeDeclaration[] declarations = [new(name, DeclarationKind.Parameter, 1, TypeName: "string")];
@@ -366,6 +368,28 @@ public sealed class ReviewAdviceValidatorTests
             new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
 
         Assert.Empty(result.Findings);
+        Assert.Equal(1, result.Rejections.CompliantNames);
+    }
+
+    [Fact]
+    public void GenericNameClaims_OnParameterNamedAfterProperty_AreRejected()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("number", DeclarationKind.Parameter, 1, TypeName: "int"),
+            new("quantity", DeclarationKind.Parameter, 2, TypeName: "int"),
+            new("Number", DeclarationKind.Property, 3, TypeName: "int"),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "參數名稱 'number' 過於通用，未能清楚表達其含義（例如訂單編號）。"),
+            Finding(2, [], message: "參數名稱 'quantity' 過於通用，未能清楚表達其含義。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([2], result.Findings.Select(f => f.Lines.Start).ToList());
         Assert.Equal(1, result.Rejections.CompliantNames);
     }
 
