@@ -109,7 +109,11 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
 
         // 單檔分析看不到專案的 Nullable 設定：只開啟註記，讓 string? 不會產生 CS8632 誤報，
         // 但不回報 null 警告（例如 CS8602），以免對沒有開啟 Nullable 的專案誤報。
-        var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        // 有頂層陳述式（Program.cs）時以可執行檔編譯，否則必然出現 CS8805。
+        var outputKind = tree.GetRoot(cancellationToken).ChildNodes().OfType<GlobalStatementSyntax>().Any()
+            ? OutputKind.ConsoleApplication
+            : OutputKind.DynamicallyLinkedLibrary;
+        var options = new CSharpCompilationOptions(outputKind)
             .WithNullableContextOptions(NullableContextOptions.Annotations)
             .WithSpecificDiagnosticOptions(EnabledRules);
 
@@ -119,6 +123,7 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
 
         var diagnostics = new List<CodeDiagnostic>();
         var skipped = 0;
+        var model = compilation.GetSemanticModel(tree);
 
         foreach (var diagnostic in all.Where(d => d.Location.IsInSource && d.Location.SourceTree == tree))
         {
@@ -127,7 +132,8 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
                 continue;
             }
 
-            if (MissingReferenceDiagnostics.Contains(diagnostic.Id) || IsGeneratedPartialMember(diagnostic))
+            if (MissingReferenceDiagnostics.Contains(diagnostic.Id) || IsGeneratedPartialMember(diagnostic) ||
+                IsCausedByUnresolvedType(diagnostic, model, cancellationToken))
             {
                 skipped++;
                 continue;
@@ -168,7 +174,7 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
                 DelegateDeclarationSyntax d => [new CodeDeclaration(d.Identifier.ValueText, DeclarationKind.Type, LineOf(d.Identifier))],
                 MethodDeclarationSyntax m => [new CodeDeclaration(
                     m.Identifier.ValueText, DeclarationKind.Method, LineOf(m.Identifier), IsControllerAction: IsControllerAction(m),
-                    RequiresAuthorization: IsControllerAction(m) && AuthorizationAnalyzer.RequiresAuthorization(m))],
+                    RequiresAuthorization: IsControllerAction(m) && AuthorizationAnalyzer.RequiresAuthorization(m), IsOverride: IsInheritedName(m))],
                 LocalFunctionStatementSyntax f => [new CodeDeclaration(f.Identifier.ValueText, DeclarationKind.Method, LineOf(f.Identifier))],
                 EventFieldDeclarationSyntax ef => ef.Declaration.Variables
                     .Select(v => new CodeDeclaration(v.Identifier.ValueText, DeclarationKind.Event, LineOf(v.Identifier))).ToArray(),
@@ -176,10 +182,16 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
                 PropertyDeclarationSyntax pr => [new CodeDeclaration(
                     pr.Identifier.ValueText, DeclarationKind.Property, LineOf(pr.Identifier), TypeName: TypeNameOf(pr.Type))],
                 ParameterSyntax p when !p.Identifier.IsMissing => [new CodeDeclaration(
-                    p.Identifier.ValueText, DeclarationKind.Parameter, LineOf(p.Identifier), TypeName: TypeNameOf(p.Type))],
+                    p.Identifier.ValueText, DeclarationKind.Parameter, LineOf(p.Identifier), TypeName: TypeNameOf(p.Type),
+                    IsOverride: p.Parent?.Parent is MethodDeclarationSyntax owner && IsInheritedName(owner),
+                    IsLambdaParameter: p.Parent is SimpleLambdaExpressionSyntax || p.Parent?.Parent is AnonymousFunctionExpressionSyntax)],
                 _ => Array.Empty<CodeDeclaration>(),
             })
             .ToList();
+
+    /// <summary>名稱由基底型別決定的方法：override 或明確介面實作。</summary>
+    private static bool IsInheritedName(MethodDeclarationSyntax method) =>
+        method.Modifiers.Any(SyntaxKind.OverrideKeyword) || method.ExplicitInterfaceSpecifier is not null;
 
     /// <summary>Controller 的 action：所在類別是 Controller，方法為 public、非 static，且沒有 [NonAction]。</summary>
     private static bool IsControllerAction(MethodDeclarationSyntax method) =>
@@ -210,6 +222,44 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
     };
 
     private static int LineOf(SyntaxToken token) => token.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
+
+    /// <summary>
+    /// 編譯器錯誤是型別無法解析的連帶結果：錯誤位置的運算式、宣告或其所在型別，用到了無法解析的型別
+    /// （例如繼承自其他檔案的 BaseEntity 後存取 Id、EF Core 的 HasConversion 因為型別不明而無法選擇多載）。
+    /// 單檔分析看不到其他檔案，這些錯誤在完整專案中不會出現，略過並計數。
+    /// </summary>
+    private static bool IsCausedByUnresolvedType(Diagnostic diagnostic, SemanticModel model, CancellationToken cancellationToken)
+    {
+        if (diagnostic.Severity != DiagnosticSeverity.Error || !diagnostic.Id.StartsWith("CS", StringComparison.Ordinal) ||
+            diagnostic.Location.SourceTree is not { } tree)
+        {
+            return false;
+        }
+
+        var node = tree.GetRoot(cancellationToken).FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
+        // 只看錯誤所在的陳述式或成員（不擴大到整個型別，否則繼承未知基底的類別中所有錯誤都會被略過）。
+        var scope = node.AncestorsAndSelf().FirstOrDefault(n =>
+            n is StatementSyntax or ArgumentSyntax or ConstructorInitializerSyntax or (MemberDeclarationSyntax and not BaseTypeDeclarationSyntax)) ?? node;
+        return scope.DescendantNodesAndSelf().OfType<ExpressionSyntax>().Any(expression =>
+            IsUnresolved(model.GetTypeInfo(expression, cancellationToken).Type) ||
+            IsUnresolved(model.GetSymbolInfo(expression, cancellationToken).Symbol?.ContainingType) ||
+            model.GetSymbolInfo(expression, cancellationToken).CandidateSymbols.Any(c => IsUnresolved(c.ContainingType)));
+    }
+
+    /// <summary>型別本身、型別參數、陣列元素或基底型別鏈中，有無法解析的型別。</summary>
+    private static bool IsUnresolved(ITypeSymbol? type, int depth = 0)
+    {
+        if (type is null || depth > 8)
+        {
+            return false;
+        }
+
+        return type.TypeKind == TypeKind.Error ||
+               type is IArrayTypeSymbol array && IsUnresolved(array.ElementType, depth + 1) ||
+               type is INamedTypeSymbol named && (named.TypeArguments.Any(t => IsUnresolved(t, depth + 1)) ||
+                                                 named.Interfaces.Any(i => i.TypeKind == TypeKind.Error)) ||
+               IsUnresolved(type.BaseType, depth + 1);
+    }
 
     /// <summary>缺少實作的 partial 方法／屬性帶有 Source Generator 的屬性（例如 [GeneratedRegex]）。</summary>
     private static bool IsGeneratedPartialMember(Diagnostic diagnostic)

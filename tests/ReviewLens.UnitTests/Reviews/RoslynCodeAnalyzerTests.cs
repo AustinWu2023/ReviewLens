@@ -453,6 +453,82 @@ public sealed class RoslynCodeAnalyzerTests
     }
 
     [Fact]
+    public async Task TopLevelStatements_AreCompiledAsAnExecutable_WithoutNamingTheSynthesizedMain()
+    {
+        var result = await AnalyzeAsync("""
+            var builder = WebApplication.CreateBuilder(args);
+            var app = builder.Build();
+            app.Run();
+            """);
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.Id is "CS8805" or "RL1003");
+    }
+
+    [Fact]
+    public async Task CompilerErrorsCausedByTypesInOtherFiles_AreSkipped_ButOtherErrorsAreReported()
+    {
+        var result = await AnalyzeAsync("""
+            public sealed class Device : BaseEntity
+            {
+                public Guid Key => Id;
+
+                public bool SameAs(Device? other) => other != null && other.Id == Id;
+
+                public void Configure(EntityTypeBuilder<Device> builder) =>
+                    builder.Property(x => x.Key).HasConversion(v => v.ToString(), v => Guid.Parse(v));
+
+                public int Broken() => "text";
+            }
+            """);
+
+        // 只剩與其他檔案無關的錯誤（string 不能轉成 int）；BaseEntity、EntityTypeBuilder 連帶的錯誤都略過並計數。
+        Assert.Equal(["CS0029:10"], result.Diagnostics.Where(d => d.Id.StartsWith("CS", StringComparison.Ordinal)).Select(d => $"{d.Id}:{d.StartLine}").ToList());
+        Assert.True(result.SkippedDiagnostics > 0);
+    }
+
+    [Fact]
+    public async Task TestMethodsWithUnderscores_AreNotReportedByRL1003()
+    {
+        var result = await AnalyzeAsync("""
+            public sealed class WorkOrderTests
+            {
+                [Fact]
+                public void Create_should_set_initial_state() { }
+
+                [Theory]
+                public void Complete_should_throw_when_cancelled(int value) { }
+
+                public void Helper_method() { }
+            }
+            """);
+
+        Assert.Equal([9], result.Diagnostics.Where(d => d.Id == "RL1003").Select(d => d.StartLine).ToList());
+    }
+
+    [Fact]
+    public async Task Declarations_MarkLambdaParametersAndInheritedNames()
+    {
+        var result = await AnalyzeAsync("""
+            public sealed class AppDbContext : DbContext
+            {
+                protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+                    modelBuilder.Entity<Device>(b => b.Property(x => x.Name));
+
+                private void Apply(ModelBuilder builder) { }
+            }
+            """);
+
+        var declarations = result.Declarations;
+
+        Assert.True(declarations.Single(d => d.Name == "OnModelCreating").IsOverride);
+        Assert.True(declarations.Single(d => d.Name == "modelBuilder").IsOverride);
+        Assert.True(declarations.Single(d => d.Name == "b").IsLambdaParameter);
+        Assert.True(declarations.Single(d => d.Name == "x").IsLambdaParameter);
+        Assert.False(declarations.Single(d => d.Name == "Apply").IsOverride);
+        Assert.False(declarations.Single(d => d.Name == "builder").IsLambdaParameter);
+    }
+
+    [Fact]
     public async Task LocksOnWeakIdentityObjects_AreReportedByCA2002()
     {
         var result = await AnalyzeAsync("""

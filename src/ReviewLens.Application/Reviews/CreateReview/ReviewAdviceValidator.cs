@@ -62,7 +62,8 @@ public static partial class ReviewAdviceValidator
         IReadOnlyList<CodeDeclaration>? declarations = null)
     {
         declarations ??= [];
-        var lineCount = request.Code.ReplaceLineEndings("\n").Split('\n').Length;
+        var codeLines = request.Code.ReplaceLineEndings("\n").Split('\n');
+        var lineCount = codeLines.Length;
         var evidence = request.Evidence.ToDictionary(e => e.Label, StringComparer.OrdinalIgnoreCase);
         var diagnostics = request.Diagnostics.ToDictionary(d => d.Label, StringComparer.OrdinalIgnoreCase);
 
@@ -109,7 +110,8 @@ public static partial class ReviewAdviceValidator
                 continue;
             }
 
-            if (ContradictsDeclaration(item, message, declarations) || MisstatesDeclarationKind(message, item, declarations) || OnlyFlagsAcceptedAcronyms(item, message))
+            if (ContradictsDeclaration(item, message, declarations) || MisstatesDeclarationKind(message, item, declarations) || OnlyFlagsAcceptedAcronyms(item, message) ||
+                AsksForMoreSpecificThanStandardException(item, message, codeLines))
             {
                 compliantNames++;
                 continue;
@@ -214,6 +216,8 @@ public static partial class ReviewAdviceValidator
     /// <item>把非布林的屬性說成布林屬性（例如 DateTime? ExpiresAt）；名稱像布林（例如 IsActive）的不處理。</item>
     /// <item>說 Controller 或 action 應加上 [Authorize]，但它已經要求授權（Controller 或 action 有 [Authorize]、且沒有 [AllowAnonymous]）；
     /// 提到角色或授權原則（Roles、Policy）的說法不處理。</item>
+    /// <item>說方法或參數的名稱不好，但名稱不是作者自己取的：lambda 參數，或 override／明確介面實作的方法與其參數。</item>
+    /// <item>說衍生類別應以基底名稱結尾，但只實作介面，或基底是以 Base 開頭的分層超型別（例如 BaseEntity）。</item>
     /// <item>說名稱的語序不好讀，建議的名稱只是把同一個宣告名稱的單字換順序，但原本名稱的最後一個字不像形容詞
     /// （例如 ShipmentStatus → StatusShipment）。設計指南的例子是形容詞放在名詞前（HorizontalAlignment 而非 AlignmentHorizontal），
     /// 原本以形容詞結尾的名稱（AlignmentHorizontal）不處理。</item>
@@ -246,6 +250,25 @@ public static partial class ReviewAdviceValidator
         if (ContainsAny(text, SuffixTerms) && RequiredSuffixes.Any(s =>
             StandaloneWord(text, s.Suffix) &&
             onLines.Any(d => d.Kind == s.Kind && d.Name.Length > s.Suffix.Length && d.Name.EndsWith(s.Suffix, StringComparison.Ordinal))))
+        {
+            return true;
+        }
+
+        // 設計指南「以基底類別名稱結尾」針對的是衍生自基底類別的角色（Stream、Reader）；只實作介面，
+        // 或基底是以 Base 開頭、整個分層共用的超型別（例如 Device : BaseEntity）時，不採用「應以基底名稱結尾」。
+        var bases = onLines.Where(d => d.Kind == DeclarationKind.Type && d.TypeName is not null).ToList();
+        if (ContainsAny(text, SuffixTerms) && ContainsAny(text, BaseTypeTerms) && bases.Count > 0 &&
+            bases.All(b => IsInterfaceName(b.TypeName!) || IsLayerSupertype(b.TypeName!)))
+        {
+            return true;
+        }
+
+        // 名稱不是作者自己取的：lambda 參數（例如 EF Core 設定的 x => x.Name），以及 override／明確介面實作的方法與其參數
+        // （例如 OnModelCreating(ModelBuilder modelBuilder)）。點名時只看點名的宣告，沒點名時看這幾行的方法與參數。
+        var nameable = onLines.Where(d => d.Kind is DeclarationKind.Method or DeclarationKind.Parameter).ToList();
+        var namedDeclarations = nameable.Where(d => StandaloneWord(named, d.Name)).ToList();
+        var claimedDeclarations = namedDeclarations.Count > 0 ? namedDeclarations : nameable;
+        if (ContainsAny(text, NamingTerms) && claimedDeclarations.Count > 0 && claimedDeclarations.All(d => d.IsLambdaParameter || d.IsOverride))
         {
             return true;
         }
@@ -449,6 +472,41 @@ public static partial class ReviewAdviceValidator
     /// 布林屬性的肯定說法：以 Is、Can、Has 等開頭，後面接另一個單字（IsVisible、CanSeek；Island、Hash 不算），
     /// 而且那個單字不是 Not／No／Never（IsNotVisible 是規範要避免的否定說法）。
     /// </summary>
+    private static readonly string[] BaseTypeTerms = ["基底", "繼承", "base"];
+
+    private static readonly string[] NamingTerms = ["名稱", "命名", "name"];
+
+    private static bool IsInterfaceName(string name) => name.Length > 1 && name[0] == 'I' && char.IsUpper(name[1]);
+
+    /// <summary>以 Base 開頭的超型別（BaseEntity、BaseModel），整個分層的類別都衍生自它，名稱不代表角色。</summary>
+    private static bool IsLayerSupertype(string name) =>
+        name.Length > "Base".Length && name.StartsWith("Base", StringComparison.Ordinal) && char.IsUpper(name["Base".Length]);
+
+    /// <summary>
+    /// C# 程式碼慣例「Use specific exception types」針對的是丟出 Exception、SystemException、ApplicationException 等一般例外；
+    /// 這幾行丟出的已經是特定的例外（例如狀態不對時的 InvalidOperationException、參數錯誤的 ArgumentException），卻說應改用更具體的例外時不採用。
+    /// </summary>
+    internal static bool AsksForMoreSpecificThanStandardException(AdvisedFinding item, string message, IReadOnlyList<string> codeLines)
+    {
+        var text = $"{message} {item.Suggestion}";
+        if (!ContainsAny(text, "例外", "exception") || !ContainsAny(text, "具體", "特定", "specific"))
+        {
+            return false;
+        }
+
+        var start = Math.Max(item.StartLine, 1) - 1;
+        var end = Math.Min(item.EndLine, codeLines.Count);
+        var thrown = Enumerable.Range(start, Math.Max(end - start, 0))
+            .SelectMany(i => ThrownException().Matches(codeLines[i]).Select(m => m.Groups[1].Value.Split('.')[^1]))
+            .ToList();
+        return thrown.Count > 0 && thrown.All(t => !GeneralExceptions.Contains(t));
+    }
+
+    private static readonly HashSet<string> GeneralExceptions = new(StringComparer.Ordinal) { "Exception", "SystemException", "ApplicationException" };
+
+    [GeneratedRegex(@"throw\s+new\s+([A-Za-z_][A-Za-z0-9_.]*Exception)\b")]
+    private static partial Regex ThrownException();
+
     internal static bool IsAffirmativePhrase(string name) =>
         AffirmativePrefixes.Any(p => name.Length > p.Length && name.StartsWith(p, StringComparison.Ordinal) && char.IsUpper(name[p.Length]) &&
             !NegatingWords.Contains(FirstWord(name[p.Length..])));
@@ -628,7 +686,7 @@ public sealed record ValidatedAdvice(
 /// <param name="Duplicates">與 Roslyn 診斷重複的建議。</param>
 /// <param name="NamingCasing">命名大小寫的問題（已由 Roslyn 命名規則確認識別碼沒有問題）。</param>
 /// <param name="InvalidQuotes">引用的規範原文不在官方片段中。</param>
-/// <param name="CompliantNames">對名稱或宣告的說法與宣告矛盾（例如名稱已經符合規範、action 已經要求授權）。</param>
+/// <param name="CompliantNames">對名稱、宣告或程式碼的說法與實際矛盾（例如名稱已經符合規範、action 已經要求授權、丟出的已是特定的例外）。</param>
 public sealed record AdviceRejections(
     int InvalidLines, int InvalidEvidence, int IrrelevantEvidence, int Duplicates, int NamingCasing = 0, int InvalidQuotes = 0, int CompliantNames = 0)
 {
