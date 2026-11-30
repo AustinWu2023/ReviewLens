@@ -453,6 +453,59 @@ public sealed class RoslynCodeAnalyzerTests
     }
 
     [Fact]
+    public async Task LocksOnWeakIdentityObjects_AreReportedByCA2002()
+    {
+        var result = await AnalyzeAsync("""
+            public sealed class Counter
+            {
+                private readonly object _sync = new();
+                private int _count;
+
+                public void IncrementThis()
+                {
+                    lock (this)
+                    {
+                        _count++;
+                    }
+                }
+
+                public void IncrementType()
+                {
+                    lock (typeof(Counter))
+                    {
+                        _count++;
+                    }
+                }
+
+                public void IncrementString()
+                {
+                    lock ("counter")
+                    {
+                        _count++;
+                    }
+                }
+
+                public void Increment()
+                {
+                    lock (_sync)
+                    {
+                        _count++;
+                    }
+                }
+
+                public void Abort(Thread thread) => thread.Abort();
+            }
+            """);
+
+        // lock (this)、lock (typeof(...))、lock ("...") 由 CA2002 回報；鎖定專用的私有物件不回報。
+        // Thread.Abort 已過時，由編譯器回報 SYSLIB0006（管理執行緒的最佳做法：不要用 Thread.Abort 結束其他執行緒）。
+        Assert.Equal(
+            ["CA2002:8", "CA2002:16", "CA2002:24", "SYSLIB0006:38"],
+            result.Diagnostics.Select(d => $"{d.Id}:{d.StartLine}").ToList());
+        Assert.All(result.Diagnostics.Where(d => d.Id == "CA2002"), d => Assert.Equal(FindingSeverity.Warning, d.Severity));
+    }
+
+    [Fact]
     public async Task NullableAnnotations_DoNotProduceWarnings()
     {
         // 新專案範本預設開啟 Nullable；單檔分析看不到專案設定，不能因為使用 string? 就回報 CS8632。

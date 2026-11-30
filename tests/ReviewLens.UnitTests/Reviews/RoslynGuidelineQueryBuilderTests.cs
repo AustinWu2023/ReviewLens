@@ -213,6 +213,79 @@ public sealed class RoslynGuidelineQueryBuilderTests
     public void LanguageSpecificWords_MatchWholeWords(string name, bool expected) =>
         Assert.Equal(expected, Builder.BuildQueries($"class A {{ public int {name}() => 0; }}").Contains(Q.LanguageSpecificNames));
 
+    [Theory]
+    [InlineData("class R { void M(int[] xs) { var found = new List<int>(); Parallel.ForEach(xs, x => { if (x > 0) found.Add(x); }); } }", true, true)]
+    [InlineData("class R { void M() { long total = 0; Parallel.For(0, 100, i => { total += i; }); } }", true, false)]
+    [InlineData("class R { int _hits; void M(int[] xs) => xs.AsParallel().ForAll(x => _hits++); }", true, false)]
+    [InlineData("using System.Collections.Concurrent; class R { void M(int[] xs) { var found = new ConcurrentBag<int>(); Parallel.ForEach(xs, x => found.Add(x)); } }", false, false)]
+    [InlineData("class R { void M() { long total = 0; Parallel.For(0, 100, i => Interlocked.Add(ref total, i)); } }", false, false)]
+    [InlineData("class R { readonly object _sync = new(); void M() { long total = 0; Parallel.For(0, 100, i => { lock (_sync) { total += i; } }); } }", false, false)]
+    [InlineData("class R { void M(int[] xs) { var results = new int[xs.Length]; Parallel.For(0, xs.Length, i => { var square = xs[i] * xs[i]; results[i] = square; }); } }", false, false)]
+    [InlineData("class R { void M(string[] words) { var counts = new Dictionary<string, int>(); Parallel.ForEach(words, word => { counts[word] = word.Length; }); } }", true, false)]
+    [InlineData("class R { void M(List<int> xs) { var found = new List<int>(); foreach (var x in xs) { found.Add(x); } } }", false, false)]
+    public void ParallelLoopsWritingSharedState_MapToParallelPitfallQueries(string code, bool shared, bool collection)
+    {
+        var queries = Builder.BuildQueries(code);
+
+        Assert.Equal(shared, queries.Contains(Q.SharedMemoryInParallel));
+        Assert.Equal(shared, queries.Contains(Q.NonThreadSafeCallsInParallel));
+        Assert.Equal(collection, queries.Contains(Q.ConcurrentCollections));
+    }
+
+    [Theory]
+    [InlineData("class Order { private static int s_count; public Order() { s_count++; } }", true, false)]
+    [InlineData("class Cache { private static readonly List<string> s_items = []; public static void Remember(string item) => s_items.Add(item); }", false, true)]
+    [InlineData("class Stats { private static int s_total; public static void Record(int value) { s_total += value; } }", true, true)]
+    [InlineData("class Order { private static readonly object s_sync = new(); private static int s_count; public Order() { lock (s_sync) { s_count++; } } }", false, false)]
+    [InlineData("class Order { private static int s_count; public Order() { Interlocked.Increment(ref s_count); } }", false, false)]
+    [InlineData("static class Rates { private static readonly Dictionary<string, decimal> s_rates = new(); public static void Update(string c, decimal r) { s_rates[c] = r; } }", false, true)]
+    [InlineData("class Order { private static int s_count; static Order() { s_count = 1; } }", false, false)]
+    [InlineData("class Order { [ThreadStatic] private static int t_count; public void Track() { t_count++; } }", false, false)]
+    [InlineData("class Order { private int _count; public void Track() { _count++; } }", false, false)]
+    public void StaticFieldsChangedOutsideALock_MapToThreadingQueries(string code, bool increment, bool staticMethod)
+    {
+        var queries = Builder.BuildQueries(code);
+
+        Assert.Equal(increment, queries.Contains(Q.RaceConditionIncrement));
+        Assert.Equal(staticMethod, queries.Contains(Q.StaticMethodsAlterStaticState));
+    }
+
+    [Fact]
+    public void DescribeFocus_PointsThreadingGuidelinesAtTheSharedWrites()
+    {
+        const string code = """
+            public sealed class Report
+            {
+                private static int s_runs;
+
+                public List<int> Positives(int[] values)
+                {
+                    s_runs++;
+                    var found = new List<int>();
+                    Parallel.ForEach(values, value =>
+                    {
+                        if (value > 0)
+                        {
+                            found.Add(value);
+                        }
+                    });
+                    return found;
+                }
+            }
+            """;
+
+        var parallel = Q.DescribeFocus(code, "Avoid Writing to Shared Memory Locations");
+        var race = Q.DescribeFocus(code, "Race conditions");
+
+        Assert.NotNull(parallel);
+        Assert.Contains("line 13 (`found.Add(value)`)", parallel);
+        Assert.DoesNotContain("s_runs", parallel);
+        Assert.NotNull(race);
+        Assert.Contains("line 7 (`s_runs++`)", race);
+        Assert.Null(Q.DescribeFocus(code, "Names of Methods"));
+        Assert.Null(Q.DescribeFocus("class A { void M(int[] xs) { foreach (var x in xs) { } } }", "Race conditions"));
+    }
+
     [Fact]
     public void DescribeFocus_PointsLoadingGuidelinesAtTheOuterPerItemLoop()
     {

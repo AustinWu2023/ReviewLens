@@ -56,12 +56,12 @@
 | 審查情境 | 狀態 | 依據 |
 | --- | --- | --- |
 | C# 語法與命名、程式碼慣例 | ✅ 已驗證（部分規範） | 編譯器診斷與 `RL1001`～`RL1008`、`RL2001`～`RL2011`；評估 20 個 Roslyn 案例都在預期行號回報（[規則](docs/rules.md)） |
-| Microsoft Analyzer 規則 | ✅ 已驗證（部分規則） | NetAnalyzers 的 Warning 以上規則，另啟用 10 條有官方文件的 CA 規則；Demo 驗證 CA2007、CA1031 |
+| Microsoft Analyzer 規則 | ✅ 已驗證（部分規則） | NetAnalyzers 的 Warning 以上規則，另啟用 11 條有官方文件的 CA 規則；Demo 驗證 CA2007、CA1031 |
 | Async/Await 不當使用 | ✅ 已驗證 | `RL0001`（async void）、`CA2007`（ConfigureAwait）、`CA1849`（同步等待）；AI 規範檢查另外找到阻塞等待與缺少 `Async` 尾碼（評估 5 個案例兩輪都找到） |
 | 命名的語意問題（縮寫、詞性等） | 🟡 選用，預設關閉 | 開啟 AI 規範檢查（`Ollama:AllowAdditionalFindings`）後，評估找到率 93.9%、誤報率 0.9%（[評估](docs/review-evaluation.md)） |
 | EF Core N+1 查詢 | 🟡 選用，預設關閉 | 開啟 AI 規範檢查後，迴圈內查詢與存取導覽屬性評估兩輪 6 / 6 指出，`Include` 沒有誤報；單檔看不到延遲載入設定，只能指出「可能」的 N+1（[做法](docs/llm-review.md#官方文件片段的找法)） |
 | DbContext 生命週期、DI Scope 使用錯誤 | ✅ 已驗證（部分寫法） | `RL3001`～`RL3005`，以單元測試驗證；只認得 `DbContext`，其他服務的註冊在別的檔案看不到（[規則](docs/rules.md#dbcontext-生命週期與相依性注入rl3001rl3005)） |
-| 多執行緒競爭問題 | ❌ 目前不支援 | 沒有對應規則與文件 |
+| 多執行緒競爭問題 | 🟡 部分情境 | `CA2002` 回報鎖定 `this`、`Type`、字串；平行迴圈寫入共用變數或集合、在 `lock` 外修改 static 欄位由 AI 規範檢查找出。單檔看不到程式實際怎麼被多執行緒呼叫（[規則](docs/rules.md#執行緒)） |
 | SQL Injection、檔案路徑與命令注入 | ✅ 已驗證（部分寫法） | `CA2100`、`CA3001`／`CA3003`／`CA3006`，以單元與整合測試驗證；`FromSqlRaw`、Dapper 由 AI 規範檢查找出（評估兩輪 6 / 6）（[規則](docs/rules.md#注入類漏洞)） |
 | 權限漏洞 | 🟡 部分情境 | `RL4001`：`[AllowAnonymous]` 讓 `[Authorize]` 失效；Controller 完全沒有 `[Authorize]` 不會指出，因為單檔看不到全域授權政策（[規則](docs/rules.md#授權rl4001)） |
 | 跨檔案業務邏輯、Clean Architecture 相依方向 | ❌ 目前不支援 | 一次只分析一個檔案，見[限制](#限制) |
@@ -190,7 +190,7 @@ Swagger UI：**http://localhost:5080/swagger**
 知識庫只接受白名單（[`datasets/microsoft-docs/sources.json`](datasets/microsoft-docs/sources.json)）內的官方 GitHub 文件：`dotnet/docs`、`dotnet/EntityFramework.Docs`、`dotnet/AspNetCore.Docs`，每個 repo 各自固定在一個 commit。用 git sparse-checkout 只下載這些檔案，再透過 API 匯入：
 
 ```bash
-scripts/fetch-docs.sh                          # 下載 3 個 repo 共 38 份文件，固定在 sources.json 記錄的 commit
+scripts/fetch-docs.sh                          # 下載 3 個 repo 共 43 份文件，固定在 sources.json 記錄的 commit
 scripts/import-docs.sh http://localhost:5080   # 匯入知識庫，可重複執行
 ```
 
@@ -537,11 +537,11 @@ flowchart TB
 dotnet test
 ```
 
-目前共 515 個測試：
+目前共 547 個測試：
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 442 | Domain 不變條件、Value Object、Mapper；文件白名單、DocFX 語法清除與切塊；檢索查詢與 RRF 合併；Roslyn 分析與 RL 規則的正反例（含 Review 評估案例）；SQL 字串的判斷與注入類規則；N+1 與授權的規範查詢；DbContext 生命週期與 DI 規則；多個 repo 的白名單；LLM 的 Prompt、JSON Schema 與回應驗證；台灣用語轉換 |
+| `ReviewLens.UnitTests` | 474 | Domain 不變條件、Value Object、Mapper；文件白名單、DocFX 語法清除與切塊；檢索查詢與 RRF 合併；Roslyn 分析與 RL 規則的正反例（含 Review 評估案例）；SQL 字串的判斷與注入類規則；N+1、授權與執行緒的規範查詢；DbContext 生命週期與 DI 規則；多個 repo 的白名單；LLM 的 Prompt、JSON Schema 與回應驗證；台灣用語轉換 |
 | `ReviewLens.IntegrationTests` | 73 | 所有 API 與驗證錯誤、只審查異動行、除錯資訊、健康檢查、Swagger、架構規則、資料庫儲存與三種檢索模式、連不上 Ollama 時的 Review、Controller 參數流入 SQL 與檔案路徑、匯入其他官方 repo 的文件 |
 
 有些測試需要外部服務，偵測不到時會自動略過：
@@ -553,7 +553,7 @@ dotnet test
 
 ### Smoke Test
 
-確認實際部署的組合（真正的 PostgreSQL + Release 版本的 API）能正常運作，包含匯入 38 份官方文件並查詢：
+確認實際部署的組合（真正的 PostgreSQL + Release 版本的 API）能正常運作，包含匯入 43 份官方文件並查詢：
 
 ```bash
 docker compose up -d --wait
@@ -604,7 +604,7 @@ flowchart LR
 | 階段 | 內容 | 狀態 |
 | --- | --- | --- |
 | Phase 1 | 專案骨架、FastEndpoints、Swagger、PostgreSQL + pgvector、CI、Ollama 安裝 | ✅ 完成 |
-| Phase 2 | 官方文件索引：白名單、Markdown 切塊、Embedding、EF Core Migration、去重 | ✅ 完成（3 個官方 repo、38 份文件） |
+| Phase 2 | 官方文件索引：白名單、Markdown 切塊、Embedding、EF Core Migration、去重 | ✅ 完成（3 個官方 repo、43 份文件） |
 | Phase 3 | RAG 檢索：Query Embedding、pgvector Top-K、Metadata 篩選、檢索評估 | ✅ 完成（Vector Top-5 100%） |
 | Phase 4 | Roslyn 分析 + Ollama 產生 Review、JSON 驗證、引用檢查 | ✅ 完成（AI 額外問題預設關閉） |
 | Phase 5 | 測試補強、效能量測、文件與示範資料 | 🟡 進行中（測試、Demo、效能量測、全新環境重建驗證已完成） |
@@ -625,8 +625,8 @@ flowchart LR
 ## 知識來源與授權
 
 - 知識庫內容只取自 Microsoft 官方 GitHub repo 的 Markdown 原始檔，每個 repo 固定在特定 commit；不爬取 learn.microsoft.com 網頁，Learn 網址只作為引用連結。
-- 目前白名單共 38 份（[`sources.json`](datasets/microsoft-docs/sources.json)）：
-  - [`dotnet/docs`](https://github.com/dotnet/docs)（31 份）：C# 程式碼慣例、C# 識別碼命名慣例、.NET 命名設計指南、程式碼分析與程式碼樣式規則、非同步程式設計、ADO.NET 安全資料存取、相依性注入的服務生命週期與指引、在 BackgroundService 使用 scoped 服務，以及 CA2007、CA1849、CA2000、CA1001、CA1031、CA1816、CA2100、CA3001、CA3003、CA3006、IDE1006 等規則頁。
+- 目前白名單共 43 份（[`sources.json`](datasets/microsoft-docs/sources.json)）：
+  - [`dotnet/docs`](https://github.com/dotnet/docs)（36 份）：C# 程式碼慣例、C# 識別碼命名慣例、.NET 命名設計指南、程式碼分析與程式碼樣式規則、非同步程式設計、管理執行緒的最佳做法、`lock` 陳述式、平行程式設計的潛在問題、執行緒安全的集合、ADO.NET 安全資料存取、相依性注入的服務生命週期與指引、在 BackgroundService 使用 scoped 服務，以及 CA2007、CA1849、CA2000、CA1001、CA1031、CA1816、CA2002、CA2100、CA3001、CA3003、CA3006、IDE1006 等規則頁。
   - [`dotnet/EntityFramework.Docs`](https://github.com/dotnet/EntityFramework.Docs)（4 份）：Efficient Querying、Lazy Loading、Eager Loading、DbContext Lifetime, Configuration, and Initialization。
   - [`dotnet/AspNetCore.Docs`](https://github.com/dotnet/AspNetCore.Docs)（3 份）：MVC 的簡單授權、授權簡介、撰寫自訂 middleware。
 - `:::code` 引用的範例程式碼檔案不在白名單內，匯入時會略過；直接寫在 Markdown 的程式碼區塊會保留。

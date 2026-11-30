@@ -27,6 +27,9 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
         ["CA1849"] = ReportDiagnostic.Warn,
         ["CA2000"] = ReportDiagnostic.Warn,
 
+        // 執行緒：不要鎖定識別不明確的物件（this、字串、Type 等），其他程式碼可能鎖定同一個物件而造成死結。
+        ["CA2002"] = ReportDiagnostic.Warn,
+
         // ConfigureAwait 主要針對類別庫；應用程式碼通常不需要，所以只列為 Info。
         ["CA2007"] = ReportDiagnostic.Info,
 

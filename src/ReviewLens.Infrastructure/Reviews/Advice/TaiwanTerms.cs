@@ -11,6 +11,9 @@ public static class TaiwanTerms
     private static readonly (string From, string To)[] Terms =
     [
         ("源代碼", "原始碼"),
+        // 中國大陸用「非同步」表示「沒有同步」，台灣的「非同步」是 async；遞增／遞減不會是非同步作業，只換這兩種說法。
+        ("非同步的遞增", "未同步的遞增"),
+        ("非同步的遞減", "未同步的遞減"),
         ("代碼", "程式碼"),
         ("異步", "非同步"),
         ("异步", "非同步"),
