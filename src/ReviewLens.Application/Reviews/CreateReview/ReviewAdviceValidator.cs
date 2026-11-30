@@ -231,7 +231,7 @@ public static partial class ReviewAdviceValidator
     /// <item>布林屬性以肯定說法命名（例如 CanSeek、IsVisible、HasItems），卻說它是動詞、不符合「屬性用名詞或形容詞」。</item>
     /// <item>說介面名稱應該用形容詞片語（例如 IConverter 是名詞）：設計指南同樣允許名詞與名詞片語，只說名稱不是形容詞不構成違規。
     /// 說名稱是動詞的不處理；「動詞轉名詞」這類說法仍是在說名詞。</item>
-    /// <item>說參數名稱太通用，但提到的參數都是 .NET 慣用名稱（例如 value、item、key）。</item>
+    /// <item>說參數名稱太通用，但提到的參數都是 .NET 慣用名稱（例如 value、item、key、options），或與檔案中的屬性同名（例如 Number = number）。</item>
     /// <item>說參數依型別而不是意義命名，但參數名稱不像它的型別（例如 string message、byte[] buffer）。</item>
     /// <item>把非布林的屬性說成布林屬性（例如 DateTime? ExpiresAt）；名稱像布林（例如 IsActive）的不處理。</item>
     /// <item>說 Controller 或 action 應加上 [Authorize]，但它已經要求授權（Controller 或 action 有 [Authorize]、且沒有 [AllowAnonymous]）；
@@ -381,8 +381,9 @@ public static partial class ReviewAdviceValidator
         }
 
         var parameters = onLines.Where(d => d.Kind == DeclarationKind.Parameter && StandaloneWord(named, d.Name)).ToList();
+        // 設計指南 Constructor Design：建構子參數只用來設定屬性時，參數與屬性使用相同的名稱（例如 Number = number）。
         if (ContainsAny(text, GenericNameTerms) && parameters.Count > 0 &&
-            parameters.All(d => ConventionalParameterNames.Contains(d.Name)))
+            parameters.All(d => ConventionalParameterNames.Contains(d.Name) || NamesProperty(d.Name, declarations)))
         {
             return true;
         }
@@ -700,13 +701,18 @@ public static partial class ReviewAdviceValidator
     /// <summary>
     /// .NET 官方 API 慣用、本身就有明確意義的參數名稱：Math.Clamp(value, min, max)、運算子的 left／right、事件處理常式的 sender／e、
     /// ASP.NET Core 官方文件中 Controller 動作的 Details(int? id)、Exception(string message, Exception innerException)、
-    /// Stream.Read(byte[] buffer, ...)、File.ReadAllText(string path)、MailMessage(string from, string to)、MessageBox.Show(string text)。
+    /// Stream.Read(byte[] buffer, ...)、File.ReadAllText(string path)、MailMessage(string from, string to)、MessageBox.Show(string text)、
+    /// DbContext(DbContextOptions options)、JsonSerializer.Serialize(value, options)。
     /// </summary>
     private static readonly HashSet<string> ConventionalParameterNames = new(StringComparer.Ordinal)
     {
         "value", "item", "key", "index", "i", "count", "left", "right", "sender", "e", "input", "id",
-        "message", "innerException", "buffer", "path", "from", "to", "text", "name",
+        "message", "innerException", "buffer", "path", "from", "to", "text", "name", "min", "max", "options",
     };
+
+    /// <summary>檔案中有同名（不分大小寫）的屬性：參數用來設定這個屬性，名稱跟著屬性。</summary>
+    private static bool NamesProperty(string parameterName, IReadOnlyList<CodeDeclaration> declarations) =>
+        declarations.Any(d => d.Kind == DeclarationKind.Property && string.Equals(d.Name, parameterName, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// 事件名稱已使用現在式或過去式表示前後（設計指南 Names of Events：Closing／Closed）：最後一個單字以 -ing 或 -ed 結尾，
