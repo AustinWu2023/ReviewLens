@@ -462,7 +462,7 @@ public sealed class ReviewAdviceValidatorTests
                 with { Suggestion = "考慮將介面命名改為形容詞片語（例如 'IConvertible'）。" },
             Finding(2, [], message: "介面 'IProcessOrders' 是動詞片語，應使用形容詞片語或名詞。"),
             Finding(3, [], message: "'Converter' 應使用形容詞片語。"),
-            Finding(4, [], message: "介面 'IConverter' 使用了縮寫。"),
+            Finding(4, [], message: "介面 'IConverter' 缺少 XML 文件註解。"),
             Finding(5, [], message: "介面名稱 'IConverter' 是名詞（動詞轉名詞），不符合建議的形容詞片語命名規範，且可能表示該類型應為抽象類別而非介面。")
                 with { Suggestion = "考慮將介面名稱改為形容詞片語（例如 'IConvertible'）。" },
         ];
@@ -561,6 +561,38 @@ public sealed class ReviewAdviceValidatorTests
 
         Assert.Equal([7], result.Findings.Select(f => f.Lines.Start).ToList());
         Assert.Equal(1, result.Rejections.CompliantNames);
+    }
+
+    [Fact]
+    public void GeneralCatchClaims_OnCatchBlocksThatWrapTheException_AreRejected()
+    {
+        var request = Request with
+        {
+            Code = """
+                try { Load(); }
+                catch (Exception exception)
+                {
+                    throw new ImportFailedException(
+                        $"無法匯入 {path}。", exception);
+                }
+                try { Save(); }
+                catch (Exception exception)
+                {
+                    throw new InvalidOperationException("儲存失敗。");
+                }
+                """,
+        };
+        AdvisedFinding[] findings =
+        [
+            Finding(2, [], message: "捕獲了未過濾的通用例外 (System.Exception)，這違反了僅捕獲可適當處理例外的規範。"),
+            Finding(8, [], message: "避免捕獲一般例外狀況（System.Exception）。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+
+        // 包裝並傳入原本的例外：沒有吞掉例外，捨棄。丟出新例外卻沒有傳入原本的例外：原本的例外資訊遺失，保留。
+        Assert.Equal([8], result.Findings.Select(f => f.Lines.Start).ToList());
     }
 
     [Fact]
@@ -707,6 +739,69 @@ public sealed class ReviewAdviceValidatorTests
         Assert.Equal(rejected, ReviewAdviceValidator.OnlyFlagsAcceptedAcronyms(item, message));
     }
 
+    [Theory]
+    // 提不出完整拼法：點名的是完整單字（Token、Unit）或公認的縮寫（Cors、Base64），捨棄。
+    [InlineData("識別字名稱中使用了縮寫 'Token'。", "將 'Token' 替換為完整的單字，例如 'AuthenticationToken' 或 'SecurityToken'。", true)]
+    [InlineData("識別字名稱中使用了縮寫 'Cors'。", "請將 'Cors' 替換為完整的 'CrossOriginResourceSharing'。", true)]
+    [InlineData("屬性名稱包含縮寫 'Base64'。", "請將 'ImageBase64' 改為 'ImageData' 或 'ImageContent'。", true)]
+    [InlineData("識別字名稱中使用了縮寫 'Unit'。", "將 'Unit' 替換為完整的單字，例如 'UnitTest' 或 'Testing'。", true)]
+    // 有完整拼法：縮寫的字母依序出現在更長的單字中，保留。
+    [InlineData("識別字名稱中使用了縮寫 'Ttl'。", "請將 'CalcTtl' 改為 'CalculateTotal'。", false)]
+    [InlineData("參數名稱 'amt' 使用了縮寫。", "請將 'amt' 改為完整的單字 'amount'。", false)]
+    [InlineData("型別名稱 'GuestAuthController' 使用了縮寫 'Auth'。", "將 'Auth' 替換為完整的 'Authentication'。", false)]
+    [InlineData("識別符名稱 'GetCustAddr' 使用了縮寫。", "請將 'GetCustAddr' 改為 'GetCustomerAddress'。", false)]
+    // 沒有建議或沒有點名縮寫：無從判斷，保留。
+    [InlineData("識別字名稱中使用了縮寫 'Token'。", null, false)]
+    [InlineData("識別符名稱使用了縮寫。", "請使用完整的單字。", false)]
+    public void AbbreviationClaims_WithoutAnExpansion_AreRejected(string message, string? suggestion, bool rejected)
+    {
+        var item = Finding(1, [], message: message) with { Suggestion = suggestion };
+
+        Assert.Equal(rejected, ReviewAdviceValidator.ClaimsAbbreviationWithoutExpansion(item, message));
+    }
+
+    [Fact]
+    public void GenericNameClaims_OnParametersNamedAfterTheirType_AreRejected()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("request", DeclarationKind.Parameter, 1, TypeName: "CreateUserRequest"),
+            new("data", DeclarationKind.Parameter, 2, TypeName: "string"),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "參數名稱 'request' 過於通用，未反映其具體含義。"),
+            Finding(2, [], message: "參數名稱 'data' 過於通用，未反映其具體含義。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([2], result.Findings.Select(f => f.Lines.Start).ToList());
+    }
+
+    [Fact]
+    public void TypeNamedFieldClaims_AreRejectedForMeaningfulTypes_ButKeptForBuiltInTypes()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("_redisCacheClient", DeclarationKind.Field, 1, TypeName: "IRedisCacheClient"),
+            new("s_timeProvider", DeclarationKind.Field, 2, TypeName: "TimeProvider"),
+            new("_str", DeclarationKind.Field, 3, TypeName: "string"),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "欄位名稱應基於其含義而非類型。當前名稱包含型別後綴 \"Client\"。"),
+            Finding(2, [], message: "欄位名稱應反映意義，而不是型別。"),
+            Finding(3, [], message: "欄位名稱 '_str' 以型別命名，未反映其含義。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([3], result.Findings.Select(f => f.Lines.Start).ToList());
+    }
+
     [Fact]
     public void NamedByTypeClaims_OnParametersNotResemblingTheirType_AreRejected()
     {
@@ -807,7 +902,7 @@ public sealed class ReviewAdviceValidatorTests
             Finding(1, [], message: "方法名稱應為動詞或動詞片語，但 'User' 是名詞。"),
             Finding(2, [], message: "方法名稱應為動詞或動詞片語，但 'At' 是介系詞。"),
             Finding(3, [], message: "方法名稱應為動詞或動詞片語，但 'Generic' 是形容詞。"),
-            Finding(4, [], message: "識別字名稱中使用了縮寫 'Config'。"),
+            Finding(4, [], message: "識別字名稱中使用了縮寫 'Config'。") with { Suggestion = "將 'Config' 改為完整的 'Configuration'。" },
         ];
 
         var result = ReviewAdviceValidator.Validate(
