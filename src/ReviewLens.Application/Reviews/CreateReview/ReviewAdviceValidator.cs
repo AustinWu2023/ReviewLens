@@ -78,6 +78,7 @@ public static partial class ReviewAdviceValidator
         }
 
         var findings = new List<ReviewFinding>();
+        var rejectionDetails = new List<ReviewAdviceRejection>();
         int invalidLines = 0, invalidEvidence = 0, irrelevantEvidence = 0, duplicates = 0, namingCasing = 0, invalidQuotes = 0, compliantNames = 0;
 
         foreach (var (item, index) in advice.Findings.Take(MaxFindings).Select((f, i) => (f, i)))
@@ -85,12 +86,14 @@ public static partial class ReviewAdviceValidator
             var message = Clean(item.Message, MaxMessageLength);
             if (message is null)
             {
+                rejectionDetails.Add(ToRejection(item, index, "InvalidMessage"));
                 continue;
             }
 
             if (item.StartLine < 1 || item.EndLine < item.StartLine || item.EndLine > lineCount)
             {
                 invalidLines++;
+                rejectionDetails.Add(ToRejection(item, index, "InvalidLines"));
                 continue;
             }
 
@@ -102,12 +105,14 @@ public static partial class ReviewAdviceValidator
             if (DuplicatesRoslyn(item, message, roslynFindings, citedDocuments) || RestatesRoslynConvention(message))
             {
                 duplicates++;
+                rejectionDetails.Add(ToRejection(item, index, "DuplicateRoslyn"));
                 continue;
             }
 
             if (IsAboutNamingCasing(item, message))
             {
                 namingCasing++;
+                rejectionDetails.Add(ToRejection(item, index, "NamingCasingAlreadyValidated"));
                 continue;
             }
 
@@ -116,6 +121,7 @@ public static partial class ReviewAdviceValidator
                 AsksForMoreSpecificThanStandardException(item, message, codeLines) || ClaimsGeneralCatchThatRethrows(item, message, codeLines))
             {
                 compliantNames++;
+                rejectionDetails.Add(ToRejection(item, index, "ContradictsDeclaration"));
                 continue;
             }
 
@@ -125,6 +131,7 @@ public static partial class ReviewAdviceValidator
             if (item.Quote is not null && !existing.Any(e => QuoteAppearsIn(item.Quote, e.Hit.Content)))
             {
                 invalidQuotes++;
+                rejectionDetails.Add(ToRejection(item, index, "InvalidQuote"));
                 continue;
             }
 
@@ -150,8 +157,18 @@ public static partial class ReviewAdviceValidator
 
         return new ValidatedAdvice(suggestions,
             findings,
-            new AdviceRejections(invalidLines, invalidEvidence, irrelevantEvidence, duplicates, namingCasing, invalidQuotes, compliantNames));
+            new AdviceRejections(invalidLines, invalidEvidence, irrelevantEvidence, duplicates, namingCasing, invalidQuotes, compliantNames),
+            rejectionDetails);
     }
+
+    private static ReviewAdviceRejection ToRejection(AdvisedFinding item, int index, string reason) => new(
+        index,
+        reason,
+        item.StartLine,
+        item.EndLine,
+        Clean(item.Identifier, 200),
+        Clean(item.Category, MaxCategoryLength),
+        item.EvidenceLabels.Select(l => l.Trim()).Where(l => l.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
 
     /// <summary>AI 建議最高 Warning；無法辨識的嚴重程度視為 Info。</summary>
     public static DomainSeverity ToSeverity(string severity) => severity.Trim().ToLowerInvariant() switch
@@ -909,7 +926,8 @@ public static partial class ReviewAdviceValidator
 public sealed record ValidatedAdvice(
     IReadOnlyDictionary<string, string> SuggestionsByDiagnosticLabel,
     IReadOnlyList<ReviewFinding> Findings,
-    AdviceRejections Rejections);
+    AdviceRejections Rejections,
+    IReadOnlyList<ReviewAdviceRejection> RejectionDetails);
 
 /// <param name="InvalidLines">行號超出範圍的建議。</param>
 /// <param name="InvalidEvidence">引用了不存在的文件代號。</param>
