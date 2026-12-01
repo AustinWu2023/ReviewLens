@@ -10,6 +10,13 @@ BASE_URL="${1:-http://localhost:5080}"
 MODE="${2:-Vector}"
 TOP_K="${3:-5}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+JUDGE_ARGS=()
+
+# 設定兩者時才啟用本機結構化 LLM judge；預設只跑確定性排序指標。
+if [[ -n "${JUDGE_URL:-}" || -n "${JUDGE_MODEL:-}" ]]; then
+  [[ -n "${JUDGE_URL:-}" && -n "${JUDGE_MODEL:-}" ]] || { echo "JUDGE_URL 與 JUDGE_MODEL 必須一起設定" >&2; exit 1; }
+  JUDGE_ARGS=(--judge-url "$JUDGE_URL" --judge-model "$JUDGE_MODEL")
+fi
 
 dotnet run --project "$ROOT/tools/ReviewLens.Evaluation" -- \
-  --api "$BASE_URL" --mode "$MODE" --top-k "$TOP_K"
+  --api "$BASE_URL" --mode "$MODE" --top-k "$TOP_K" "${JUDGE_ARGS[@]}"

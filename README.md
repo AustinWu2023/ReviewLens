@@ -406,11 +406,16 @@ dotnet run --project tools/ReviewLens.Evaluation -- \
 
 # 等同上面的 CLI，適合在比較多個模式時使用
 scripts/evaluate-retrieval-ranking.sh http://localhost:5080 Vector 5
+
+# 選用：以本機 Ollama 作為結構化 judge（不影響確定性指標）
+JUDGE_URL=http://localhost:11434 JUDGE_MODEL=qwen3.6:35b-a3b \
+  scripts/evaluate-retrieval-ranking.sh http://localhost:5080 Vector 5
 ```
 
 - [`questions.json`](datasets/retrieval-eval/questions.json) 是查詢；[`qrels.json`](datasets/retrieval-eval/qrels.json) 是人工相關性標註（`3` 為直接答案、`1` 為補充資料）。尚未標註的題目暫時沿用 `questions.json` 的 `expected` 文件作為相關資料，應逐步補成檔案／章節層級標註。
 - 結果預設寫入被 Git 忽略的 `artifacts/evaluation/`；用 `--output <路徑>` 可指定檔案，便於比較不同 embedding、chunking 或檢索模式。
-- 這是確定性 benchmark；未來若要引入 `Microsoft.Extensions.AI.Evaluation.Quality` 的 `RetrievalEvaluator`，應只作為選用的 LLM judge，並另外保存 judge 模型與版本，不作為 CI 合併門檻。
+- 設定 `--judge-url` 與 `--judge-model`（或 `JUDGE_URL`／`JUDGE_MODEL`）後，工具會用本機 Ollama 跑 ReviewLens 的結構化 JSON judge。它強制關閉思考模式、上限 120 token，輸出 1～5 分與繁中理由；baseline（`qwen3.6:35b-a3b`、Vector、Top-5）為 **4.31 / 5.00**（26 / 26 題可解析）。
+- 本機 judge 用於同一模型下的趨勢比較，不作為 CI 合併門檻。未來使用 GPT-4o 等遠端模型時，另以 `Microsoft.Extensions.AI.Evaluation.Quality` 的 `RetrievalEvaluator` 作為校準路徑，兩者結果不可直接混合。
 
 ### Review 評估
 
