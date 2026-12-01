@@ -14,9 +14,11 @@
 | 指標 | 結果 | 說明 |
 | --- | --- | --- |
 | 官方文件檢索 | Top-5 命中率 **100%** | 26 題，見[檢索評估](docs/retrieval-evaluation.md) |
-| AI 規範檢查：找到率 | **93.0%** | 71 段需要語意判斷的違規程式碼，見 [Review 評估](docs/review-evaluation.md) |
-| AI 規範檢查：誤報率 | **1.1%**（目標 ≤ 5%） | 91 段乾淨程式碼；最近三次完整評估都低於目標，AI 額外問題仍預設關閉 |
-| Review 平均耗時 | **1.4 秒** | 預設設定；開啟 AI 額外問題約 11 秒 |
+| AI 規範檢查：找到率 | **93.0%** | 71 段需要語意判斷的違規程式碼；Holdout 找到率 **79.7%**，見 [Review 評估](docs/review-evaluation.md) |
+| AI 規範檢查：誤報率 | **1.1%**（目標 ≤ 5%） | 91 段乾淨程式碼；AI 額外問題仍預設關閉 |
+| Roslyn 確定性分析 | **23 / 23** | 都在預期行號回報；不依賴 LLM |
+| Review 建議正確率 | **90.8%** | Roslyn 診斷的改善建議包含預期內容 |
+| Review 效能 | **1.39 秒平均／2.37 秒 P95** | 預設設定；開啟 AI 額外問題約 11 秒 |
 
 ---
 
@@ -398,6 +400,8 @@ curl -G http://localhost:5080/api/knowledge/search --data-urlencode "query=Confi
 
 評估時文件只有 23 份，bge-m3 本身就能處理 `CA2007` 這類識別字，混合檢索沒有帶來改善，因此預設使用 Vector。
 
+檢索指標衡量官方文件是否被找出與排序；Review 指標衡量模型是否依據這些文件指出正確的程式碼問題，兩者不合併計算。本機 LLM judge 的 4.31 / 5.00 只用來比較同一模型下的檢索趨勢，不代表 Review 正確率。
+
 除了文件是否命中，也可以執行獨立的 `ReviewLens.Evaluation` 工具，輸出排序品質指標：`NDCG@K`（相關片段是否排在前面）、`Fidelity@K`（已找回的人工標註相關資料比例）與 `Holes@K`（尚未找回的相關資料數）。工具只呼叫既有的知識庫搜尋 API，不會加入 API 的 production dependency，也不需要 Azure 或 LLM judge：
 
 ```bash
@@ -416,6 +420,7 @@ JUDGE_URL=http://localhost:11434 JUDGE_MODEL=qwen3.6:35b-a3b \
 - 結果預設寫入被 Git 忽略的 `artifacts/evaluation/`；用 `--output <路徑>` 可指定檔案，便於比較不同 embedding、chunking 或檢索模式。
 - 設定 `--judge-url` 與 `--judge-model`（或 `JUDGE_URL`／`JUDGE_MODEL`）後，工具會用本機 Ollama 跑 ReviewLens 的結構化 JSON judge。它強制關閉思考模式、上限 120 token，輸出 1～5 分與繁中理由；baseline（`qwen3.6:35b-a3b`、Vector、Top-5）為 **4.31 / 5.00**（26 / 26 題可解析）。
 - 本機 judge 用於同一模型下的趨勢比較，不作為 CI 合併門檻。未來使用 GPT-4o 等遠端模型時，另以 `Microsoft.Extensions.AI.Evaluation.Quality` 的 `RetrievalEvaluator` 作為校準路徑，兩者結果不可直接混合。
+- 所有評估案例都是自行撰寫的合成程式碼；Holdout 找到率 79.7% 顯示對新案例仍需人工確認，不能把「沒有 finding」解讀成程式碼沒有問題。
 
 ### Review 評估
 
