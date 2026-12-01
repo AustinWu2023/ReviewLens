@@ -487,6 +487,69 @@ public sealed class RoslynCodeAnalyzerTests
     }
 
     [Fact]
+    public async Task OverloadErrorsCausedByAnotherArgumentOfAnUnresolvedType_AreSkipped()
+    {
+        var result = await AnalyzeAsync("""
+            using System.Security.Claims;
+
+            public sealed class PrincipalFactory
+            {
+                public ClaimsPrincipal Create(TestHost host)
+                {
+                    var claim = new Claim(ClaimNames.Subject, "subject");
+                    var address = new Uri(host.BaseAddress, "ws");
+                    return new ClaimsPrincipal(new ClaimsIdentity([claim], address.ToString()));
+                }
+
+                public Uri Broken() => new Uri("http://localhost", 42);
+            }
+            """);
+
+        // ClaimNames、TestHost 定義在其他檔案：編譯器改選其他多載，第二個引數因此「無法轉換」；
+        // 這是連帶錯誤，略過。與其他檔案無關的錯誤（int 不能轉成 bool／UriKind）照常回報。
+        Assert.Equal(["CS1503:12"], result.Diagnostics.Where(d => d.Id.StartsWith("CS", StringComparison.Ordinal)).Select(d => $"{d.Id}:{d.StartLine}").ToList());
+    }
+
+    [Fact]
+    public async Task UnassignedLocalErrors_CausedByAnUnresolvedTypeInTheCondition_AreSkipped()
+    {
+        var result = await AnalyzeAsync("""
+            public sealed class ShipmentPlanner
+            {
+                private OrderDraft? _draft;
+
+                public void Load(OrderDraft draft) => _draft = draft;
+
+                public void SetWeight(double weight)
+                {
+                    if (_draft.Options.TryGetValue("Shipping", out object? value) &&
+                        value is Dictionary<string, object?> shipping)
+                    {
+                        shipping["Weight"] = weight;
+                    }
+                }
+            }
+            """);
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.Id.StartsWith("CS", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task InaccessibleFrameworkTypes_WithTheSameNameAsATypeInAnotherFile_AreSkipped()
+    {
+        var result = await AnalyzeAsync("""
+            public sealed class TokenClassifier
+            {
+                public string RefreshLabel { get; } = nameof(TokenType.Refresh);
+
+                public bool IsRefresh(string label) => label == RefreshLabel;
+            }
+            """);
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.Id.StartsWith("CS", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task ConfigureAwait_IsNotReportedInTestClasses()
     {
         var result = await AnalyzeAsync("""
@@ -567,6 +630,18 @@ public sealed class RoslynCodeAnalyzerTests
                 public async Task ShouldCreateOrder() => await Task.Delay(1);
 
                 public void Helper() { }
+
+                private static Order Pending() => new();
+
+                private sealed class Fixture
+                {
+                    internal Order Shipped() => new();
+                }
+            }
+
+            public sealed class OrderService
+            {
+                private static Order Draft() => new();
             }
             """);
 
@@ -576,6 +651,13 @@ public sealed class RoslynCodeAnalyzerTests
         Assert.True(declarations.Single(d => d.Name == "PrepareAsync").IsTestMethod);
         Assert.True(declarations.Single(d => d.Name == "ShouldCreateOrder").IsTestMethod);
         Assert.False(declarations.Single(d => d.Name == "Helper").IsTestMethod);
+
+        // 測試類別（含巢狀類別）中非 public 的方法是測試輔助方法；public 方法、生產類別的方法不是。
+        Assert.True(declarations.Single(d => d.Name == "Pending").IsTestHelper);
+        Assert.True(declarations.Single(d => d.Name == "Shipped").IsTestHelper);
+        Assert.False(declarations.Single(d => d.Name == "Helper").IsTestHelper);
+        Assert.False(declarations.Single(d => d.Name == "ShouldCreateOrder").IsTestHelper);
+        Assert.False(declarations.Single(d => d.Name == "Draft").IsTestHelper);
     }
 
     [Fact]

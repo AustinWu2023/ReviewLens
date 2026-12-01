@@ -44,9 +44,11 @@ public enum DeclarationKind
 /// <param name="IsOverride">方法與其參數：名稱由基底型別或框架決定（override、明確介面實作、程式進入點 Main），不是作者自己取的。</param>
 /// <param name="IsTestMethod">方法：由測試框架呼叫的測試、初始化或清除方法（例如 [Fact]、[Test]、[OneTimeSetUp]）。</param>
 /// <param name="IsLambdaParameter">參數：是否為 lambda 或匿名方法的參數（例如 EF Core 設定的 x =&gt; x.Name）。</param>
+/// <param name="IsTestHelper">方法：測試類別中非 public 的輔助方法（例如建立測試資料的 User(...)、At("08:00")），不是測試方法本身。</param>
 public sealed record CodeDeclaration(
     string Name, DeclarationKind Kind, int Line, bool IsFlagsEnum = false, string? TypeName = null, bool IsControllerAction = false,
-    bool RequiresAuthorization = false, bool IsOverride = false, bool IsLambdaParameter = false, bool IsTestMethod = false);
+    bool RequiresAuthorization = false, bool IsOverride = false, bool IsLambdaParameter = false, bool IsTestMethod = false,
+    bool IsTestHelper = false);
 
 /// <summary>單一診斷。</summary>
 /// <param name="Id">診斷編號，例如 CS1998、CA2000、RL0001。</param>
