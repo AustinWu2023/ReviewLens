@@ -1,0 +1,31 @@
+{
+  "description": "人工相關性標註。relevance：3 = 直接回答查詢，1 = 補充資料；heading 為 null 時適用該文件的任一片段。第一版沿用既有預期文件，後續應逐題標註到章節／chunk。",
+  "questions": [
+    { "id": "async-void", "judgments": [{ "sourcePath": "docs/csharp/asynchronous-programming/async-scenarios.md", "heading": null, "relevance": 3 }, { "sourcePath": "docs/csharp/asynchronous-programming/async-return-types.md", "heading": null, "relevance": 1 }] },
+    { "id": "configure-await", "judgments": [{ "sourcePath": "docs/fundamentals/code-analysis/quality-rules/ca2007.md", "heading": null, "relevance": 3 }, { "sourcePath": "docs/csharp/asynchronous-programming/async-scenarios.md", "heading": null, "relevance": 1 }] },
+    { "id": "ca2007-id", "judgments": [{ "sourcePath": "docs/fundamentals/code-analysis/quality-rules/ca2007.md", "heading": null, "relevance": 3 }] },
+    { "id": "ca2007-title", "judgments": [{ "sourcePath": "docs/fundamentals/code-analysis/quality-rules/ca2007.md", "heading": null, "relevance": 3 }] },
+    { "id": "blocking-in-async", "judgments": [{ "sourcePath": "docs/fundamentals/code-analysis/quality-rules/ca1849.md", "heading": null, "relevance": 3 }, { "sourcePath": "docs/csharp/asynchronous-programming/async-scenarios.md", "heading": null, "relevance": 1 }] },
+    { "id": "wait-result", "judgments": [{ "sourcePath": "docs/csharp/asynchronous-programming/async-scenarios.md", "heading": null, "relevance": 3 }, { "sourcePath": "docs/fundamentals/code-analysis/quality-rules/ca1849.md", "heading": null, "relevance": 1 }] },
+    { "id": "async-suffix", "judgments": [{ "sourcePath": "docs/csharp/asynchronous-programming/async-scenarios.md", "heading": null, "relevance": 3 }] },
+    { "id": "valuetask", "judgments": [{ "sourcePath": "docs/csharp/asynchronous-programming/async-return-types.md", "heading": null, "relevance": 3 }, { "sourcePath": "docs/csharp/asynchronous-programming/async-scenarios.md", "heading": null, "relevance": 1 }] },
+    { "id": "dispose-scope", "judgments": [{ "sourcePath": "docs/fundamentals/code-analysis/quality-rules/ca2000.md", "heading": null, "relevance": 3 }] },
+    { "id": "disposable-field", "judgments": [{ "sourcePath": "docs/fundamentals/code-analysis/quality-rules/ca1001.md", "heading": null, "relevance": 3 }] },
+    { "id": "suppress-finalize", "judgments": [{ "sourcePath": "docs/fundamentals/code-analysis/quality-rules/ca1816.md", "heading": null, "relevance": 3 }] },
+    { "id": "interface-prefix", "judgments": [{ "sourcePath": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md", "heading": null, "relevance": 3 }] },
+    { "id": "class-noun", "judgments": [{ "sourcePath": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md", "heading": null, "relevance": 3 }] },
+    { "id": "method-verb", "judgments": [{ "sourcePath": "docs/standard/design-guidelines/names-of-type-members.md", "heading": null, "relevance": 3 }] },
+    { "id": "bool-property", "judgments": [{ "sourcePath": "docs/standard/design-guidelines/names-of-type-members.md", "heading": null, "relevance": 3 }] },
+    { "id": "pascal-camel", "judgments": [{ "sourcePath": "docs/csharp/fundamentals/coding-style/identifier-names.md", "heading": null, "relevance": 3 }, { "sourcePath": "docs/standard/design-guidelines/capitalization-conventions.md", "heading": null, "relevance": 1 }] },
+    { "id": "acronym", "judgments": [{ "sourcePath": "docs/standard/design-guidelines/capitalization-conventions.md", "heading": null, "relevance": 3 }, { "sourcePath": "docs/standard/design-guidelines/general-naming-conventions.md", "heading": null, "relevance": 1 }] },
+    { "id": "namespace", "judgments": [{ "sourcePath": "docs/standard/design-guidelines/names-of-namespaces.md", "heading": null, "relevance": 3 }] },
+    { "id": "assembly", "judgments": [{ "sourcePath": "docs/standard/design-guidelines/names-of-assemblies-and-dlls.md", "heading": null, "relevance": 3 }] },
+    { "id": "hungarian", "judgments": [{ "sourcePath": "docs/standard/design-guidelines/general-naming-conventions.md", "heading": null, "relevance": 3 }] },
+    { "id": "private-field", "judgments": [{ "sourcePath": "docs/csharp/fundamentals/coding-style/identifier-names.md", "heading": null, "relevance": 3 }, { "sourcePath": "docs/csharp/fundamentals/coding-style/coding-conventions.md", "heading": null, "relevance": 1 }, { "sourcePath": "docs/fundamentals/code-analysis/style-rules/naming-rules.md", "heading": null, "relevance": 1 }] },
+    { "id": "editorconfig-naming", "judgments": [{ "sourcePath": "docs/fundamentals/code-analysis/style-rules/naming-rules.md", "heading": null, "relevance": 3 }] },
+    { "id": "rule-severity", "judgments": [{ "sourcePath": "docs/fundamentals/code-analysis/configuration-options.md", "heading": null, "relevance": 3 }, { "sourcePath": "docs/fundamentals/code-analysis/overview.md", "heading": null, "relevance": 1 }] },
+    { "id": "var-usage", "judgments": [{ "sourcePath": "docs/csharp/fundamentals/coding-style/coding-conventions.md", "heading": null, "relevance": 3 }] },
+    { "id": "linq-style", "judgments": [{ "sourcePath": "docs/csharp/fundamentals/coding-style/coding-conventions.md", "heading": null, "relevance": 3 }] },
+    { "id": "enable-analyzers", "judgments": [{ "sourcePath": "docs/fundamentals/code-analysis/overview.md", "heading": null, "relevance": 3 }] }
+  ]
+}

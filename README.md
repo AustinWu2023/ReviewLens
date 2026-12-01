@@ -398,6 +398,20 @@ curl -G http://localhost:5080/api/knowledge/search --data-urlencode "query=Confi
 
 評估時文件只有 23 份，bge-m3 本身就能處理 `CA2007` 這類識別字，混合檢索沒有帶來改善，因此預設使用 Vector。
 
+除了文件是否命中，也可以執行獨立的 `ReviewLens.Evaluation` 工具，輸出排序品質指標：`NDCG@K`（相關片段是否排在前面）、`Fidelity@K`（已找回的人工標註相關資料比例）與 `Holes@K`（尚未找回的相關資料數）。工具只呼叫既有的知識庫搜尋 API，不會加入 API 的 production dependency，也不需要 Azure 或 LLM judge：
+
+```bash
+dotnet run --project tools/ReviewLens.Evaluation -- \
+  --api http://localhost:5080 --mode Vector --top-k 5
+
+# 等同上面的 CLI，適合在比較多個模式時使用
+scripts/evaluate-retrieval-ranking.sh http://localhost:5080 Vector 5
+```
+
+- [`questions.json`](datasets/retrieval-eval/questions.json) 是查詢；[`qrels.json`](datasets/retrieval-eval/qrels.json) 是人工相關性標註（`3` 為直接答案、`1` 為補充資料）。尚未標註的題目暫時沿用 `questions.json` 的 `expected` 文件作為相關資料，應逐步補成檔案／章節層級標註。
+- 結果預設寫入被 Git 忽略的 `artifacts/evaluation/`；用 `--output <路徑>` 可指定檔案，便於比較不同 embedding、chunking 或檢索模式。
+- 這是確定性 benchmark；未來若要引入 `Microsoft.Extensions.AI.Evaluation.Quality` 的 `RetrievalEvaluator`，應只作為選用的 LLM judge，並另外保存 judge 模型與版本，不作為 CI 合併門檻。
+
 ### Review 評估
 
 用 [`datasets/review-eval/cases.json`](datasets/review-eval/cases.json) 衡量 AI 規範檢查（開啟額外問題）的表現，詳見 [`docs/review-evaluation.md`](docs/review-evaluation.md)：
@@ -520,6 +534,7 @@ flowchart TB
 | [`datasets/microsoft-docs/sources.json`](datasets/microsoft-docs/sources.json) | 知識庫文件白名單（路徑、Learn 網址、分類、規則編號、固定的 commit） |
 | [`datasets/retrieval-eval/`](datasets/retrieval-eval/)、[`datasets/review-eval/`](datasets/review-eval/) | 檢索評估題目、Review 評估案例 |
 | [`datasets/review-demo/`](datasets/review-demo/) | 公開 Code Review Demo 與預期結果 |
+| [`tools/ReviewLens.Evaluation/`](tools/ReviewLens.Evaluation/) | 離線檢索排序評估 CLI；計算 NDCG、Fidelity 與 Holes，不會隨 API 部署 |
 | [`docs/`](docs) | [Roslyn 規則](docs/rules.md)、[LLM 改善建議與規範檢查](docs/llm-review.md)、[檢索評估](docs/retrieval-evaluation.md)、[Review 評估](docs/review-evaluation.md)、[效能量測](docs/performance.md) |
 
 `scripts/` 內的腳本：
@@ -529,7 +544,7 @@ flowchart TB
 | `fetch-docs.sh`、`import-docs.sh` | 下載白名單文件、匯入知識庫 |
 | `review-changes.sh` | 只審查 Git 異動的行 |
 | `run-review-demo.sh` | 執行公開 Demo 並比對預期結果 |
-| `evaluate-retrieval.sh`、`evaluate-review.sh` | 檢索評估、Review 評估 |
+| `evaluate-retrieval.sh`、`evaluate-retrieval-ranking.sh`、`evaluate-review.sh` | 文件命中、排序品質、Review 評估 |
 | `measure-performance.sh` | 效能量測 |
 | `smoke-test.sh` | Smoke Test |
 
