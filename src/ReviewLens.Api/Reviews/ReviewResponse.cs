@@ -28,7 +28,18 @@ public sealed record ReviewResponse(
 /// <summary>Review 的除錯資訊（不保存，只在建立時回傳）。</summary>
 /// <param name="AdviceRequested">是否有呼叫 LLM。</param>
 /// <param name="Evidence">送給 LLM 的官方片段，依代號順序。</param>
-public sealed record ReviewDebugResponse(bool AdviceRequested, IReadOnlyList<EvidenceResponse> Evidence);
+/// <param name="AdviceRejections">validator 捨棄 AI 建議的逐筆原因。</param>
+public sealed record ReviewDebugResponse(bool AdviceRequested, IReadOnlyList<EvidenceResponse> Evidence, IReadOnlyList<AdviceRejectionResponse> AdviceRejections);
+
+/// <summary>AI 建議被 validator 捨棄的診斷資訊。</summary>
+public sealed record AdviceRejectionResponse(
+    int FindingIndex,
+    string Reason,
+    int StartLine,
+    int EndLine,
+    string? Identifier,
+    string? Category,
+    IReadOnlyList<string> EvidenceLabels);
 
 /// <summary>送給 LLM 的單一官方片段。</summary>
 /// <param name="Label">代號，例如 E1。</param>

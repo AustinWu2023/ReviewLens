@@ -20,6 +20,9 @@ public static class ReviewResponseMapper
         trace.AdviceRequested,
         trace.Evidence
             .Select(e => new EvidenceResponse(e.Label, ToEvidenceSource(e.Source), e.ChunkId, e.Title, e.Heading, e.SourceUrl, e.Content))
+            .ToList(),
+        trace.AdviceRejections
+            .Select(r => new AdviceRejectionResponse(r.FindingIndex, r.Reason, r.StartLine, r.EndLine, r.Identifier, r.Category, r.EvidenceLabels))
             .ToList());
 
     public static EvidenceSource ToEvidenceSource(AppReviews.CreateReview.EvidenceSource source) => source switch

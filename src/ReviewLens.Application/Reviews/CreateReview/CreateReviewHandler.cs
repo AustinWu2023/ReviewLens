@@ -102,6 +102,7 @@ public sealed class CreateReviewHandler(
 
             var citationScores = await citationVerifier.ScoreAsync(advice, evidence, cancellationToken);
             validated = ReviewAdviceValidator.Validate(advice, request, roslynFindings, citationScores, analysis.Declarations);
+            trace?.RecordAdviceRejections(validated.RejectionDetails);
         }
         catch (ReviewAdviceFormatException)
         {

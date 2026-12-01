@@ -7,6 +7,7 @@ namespace ReviewLens.Application.Reviews.CreateReview;
 public sealed class ReviewTrace
 {
     private readonly List<EvidenceTrace> _evidence = [];
+    private readonly List<ReviewAdviceRejection> _adviceRejections = [];
 
     /// <summary>是否有呼叫 LLM（未設定 LLM、沒有需要建議的診斷、程式碼過長時為 false）。</summary>
     public bool AdviceRequested { get; private set; }
@@ -14,12 +15,28 @@ public sealed class ReviewTrace
     /// <summary>送給 LLM 的官方片段，依代號順序（E1、E2…）。</summary>
     public IReadOnlyList<EvidenceTrace> Evidence => _evidence;
 
+    /// <summary>AI 建議被 validator 捨棄的逐筆原因；只供除錯與評估使用。</summary>
+    public IReadOnlyList<ReviewAdviceRejection> AdviceRejections => _adviceRejections;
+
     internal void RecordEvidence(IEnumerable<EvidenceTrace> evidence)
     {
         AdviceRequested = true;
         _evidence.AddRange(evidence);
     }
+
+    internal void RecordAdviceRejections(IEnumerable<ReviewAdviceRejection> rejections) =>
+        _adviceRejections.AddRange(rejections);
 }
+
+/// <summary>單筆 AI 建議被捨棄的診斷資訊，不包含完整模型回應。</summary>
+public sealed record ReviewAdviceRejection(
+    int FindingIndex,
+    string Reason,
+    int StartLine,
+    int EndLine,
+    string? Identifier,
+    string? Category,
+    IReadOnlyList<string> EvidenceLabels);
 
 /// <summary>送給 LLM 的單一官方片段。</summary>
 /// <param name="Label">代號，例如 E1。</param>

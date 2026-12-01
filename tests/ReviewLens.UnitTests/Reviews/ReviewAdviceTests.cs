@@ -68,6 +68,20 @@ public sealed class ReviewAdviceValidatorTests
     }
 
     [Fact]
+    public void RejectionTelemetry_RecordsReasonAndSafeMetadata()
+    {
+        var result = Validate([new AdvisedFinding(0, 0, "Warning", "Design", "模型訊息", "建議", [" E1 "])], score: 0);
+
+        var rejection = Assert.Single(result.RejectionDetails);
+        Assert.Equal(0, rejection.FindingIndex);
+        Assert.Equal("InvalidLines", rejection.Reason);
+        Assert.Equal(0, rejection.StartLine);
+        Assert.Equal(0, rejection.EndLine);
+        Assert.Equal("Design", rejection.Category);
+        Assert.Equal(["E1"], rejection.EvidenceLabels);
+    }
+
+    [Fact]
     public void FindingsOverlappingRoslyn_OrRepeatingItsMessage_AreDuplicates()
     {
         var result = Validate(

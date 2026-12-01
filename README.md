@@ -330,9 +330,12 @@ scripts/review-changes.sh src/Orders/OrderService.cs origin/develop   # 與其�
 
 `POST /api/reviews?debug=true` 會在回應中多一個 `debug` 欄位，列出實際送給 LLM 的官方片段，用來檢查檢索品質。這些資訊不保存，`GET /api/reviews/{id}` 不會回傳。
 
+當 AI 有提出但被 `ReviewAdviceValidator` 捨棄的建議時，`debug` 也會包含 `adviceRejections`，逐筆記錄 `reason`、行號、類別、識別碼與引用代號。這可用來區分「模型提出了建議但驗證器拒絕」與「模型沒有提出建議」；它不會改變正式 finding，也不會出現在一般 response 中。
+
 ```json
 "debug": {
   "adviceRequested": true,
+  "adviceRejections": [],
   "evidence": [
     { "label": "E1", "source": "Diagnostic", "chunkId": "…", "title": "Asynchronous programming scenarios", "heading": "Return 'async void' only from event handlers", "url": "https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios", "content": "…" },
     { "label": "E2", "source": "Related", "chunkId": "…", "title": "C# coding conventions", "heading": "String data", "url": "…", "content": "…" }
