@@ -14,7 +14,7 @@
 | 指標 | 結果 | 說明 |
 | --- | --- | --- |
 | 官方文件檢索 | Top-5 命中率 **100%** | 26 題，見[檢索評估](docs/retrieval-evaluation.md) |
-| AI 規範檢查：找到率 | **94.2%** | 71 段需要語意判斷的違規程式碼，見 [Review 評估](docs/review-evaluation.md) |
+| AI 規範檢查：找到率 | **93.0%** | 71 段需要語意判斷的違規程式碼，見 [Review 評估](docs/review-evaluation.md) |
 | AI 規範檢查：誤報率 | **1.1%**（目標 ≤ 5%） | 91 段乾淨程式碼；最近三次完整評估都低於目標，AI 額外問題仍預設關閉 |
 | Review 平均耗時 | **1.4 秒** | 預設設定；開啟 AI 額外問題約 11 秒 |
 
@@ -58,7 +58,7 @@
 | C# 語法與命名、程式碼慣例 | ✅ 已驗證（部分規範） | 編譯器診斷與 `RL1001`～`RL1008`、`RL2001`～`RL2011`；評估 23 個 Roslyn 案例都在預期行號回報（[規則](docs/rules.md)） |
 | Microsoft Analyzer 規則 | ✅ 已驗證（部分規則） | NetAnalyzers 的 Warning 以上規則，另啟用 11 條有官方文件的 CA 規則；Demo 驗證 CA2007、CA1031 |
 | Async/Await 不當使用 | ✅ 已驗證 | `RL0001`（async void）、`CA2007`（ConfigureAwait）、`CA1849`（同步等待）；AI 規範檢查另外找到阻塞等待與缺少 `Async` 尾碼（評估 5 個案例兩輪都找到） |
-| 命名的語意問題（縮寫、詞性等） | 🟡 選用，預設關閉 | 開啟 AI 規範檢查（`Ollama:AllowAdditionalFindings`）後，評估找到率 94.2%、誤報率 1.1%（[評估](docs/review-evaluation.md)） |
+| 命名的語意問題（縮寫、詞性等） | 🟡 選用，預設關閉 | 開啟 AI 規範檢查（`Ollama:AllowAdditionalFindings`）後，評估找到率 93.0%、誤報率 1.1%（[評估](docs/review-evaluation.md)） |
 | EF Core N+1 查詢 | 🟡 選用，預設關閉 | 開啟 AI 規範檢查後，迴圈內查詢與存取導覽屬性評估兩輪 6 / 6 指出，`Include` 沒有誤報；單檔看不到延遲載入設定，只能指出「可能」的 N+1（[做法](docs/llm-review.md#官方文件片段的找法)） |
 | DbContext 生命週期、DI Scope 使用錯誤 | ✅ 已驗證（部分寫法） | `RL3001`～`RL3005`，以單元測試驗證；只認得 `DbContext`，其他服務的註冊在別的檔案看不到（[規則](docs/rules.md#dbcontext-生命週期與相依性注入rl3001rl3005)） |
 | 多執行緒競爭問題 | 🟡 部分情境 | `CA2002` 回報鎖定 `this`、`Type`、字串；平行迴圈寫入共用變數或集合、在 `lock` 外修改 static 欄位由 AI 規範檢查找出。單檔看不到程式實際怎麼被多執行緒呼叫（[規則](docs/rules.md#執行緒)） |
@@ -404,15 +404,16 @@ curl -G http://localhost:5080/api/knowledge/search --data-urlencode "query=Confi
 
 | 指標 | 結果 | 計畫目標 |
 | --- | --- | --- |
-| 找到率（Recall）：需要語意判斷的違規程式碼 | **94.2%** | ≥ 60% |
-| 驗證案例找到率（Holdout Recall）：調整完成後才撰寫的案例 | 88.9% | — |
+| 找到率（Recall）：需要語意判斷的違規程式碼 | **93.0%** | ≥ 60% |
+| 驗證案例找到率（Holdout Recall）：調整完成後才撰寫的案例 | 79.7% | — |
 | 乾淨程式碼誤報率（False Positive Rate） | **1.1%** | ≤ 5% |
 | 改善建議正確率（Suggestion Accuracy） | 90.8% | — |
 | 中文比例（Traditional Chinese Output Rate） | 100% | — |
 | Roslyn 確定性案例（Deterministic Rule Cases） | 23 / 23 在預期行號回報 | — |
 
 - 2026-12-01，`qwen3.6:35b-a3b`＋獨立規範檢查，每個案例 3 次、整輪兩輪；評估集包含 SQL Injection、EF Core N+1、授權、執行緒與快取的案例。
-- 加入執行緒與快取的案例後，誤報率維持在 1.1%（前兩次為 2.3%、0.9%），但多條驗證規則是看過評估的誤報後才加入的，數字可能偏樂觀；乾淨驗證案例的誤報率仍有 8.3%。
+- #65 的兩輪平均找到率為 93.0%、乾淨程式碼誤報率為 1.1%；驗證案例找到率降至 79.7%，正在逐案分析原因。因此 AI 額外問題維持預設關閉。
+- 多條驗證規則是看過評估的誤報後才加入的，整體數字可能偏樂觀；乾淨驗證案例的誤報率平均為 5.0%。
 - 只有最近三次完整評估低於目標，因此 AI 額外問題維持預設關閉。各次調整的過程與結果見[調整歷程](docs/review-evaluation.md#調整歷程)。
 
 ### 效能
