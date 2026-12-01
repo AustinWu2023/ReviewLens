@@ -180,7 +180,7 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
                 MethodDeclarationSyntax m => [new CodeDeclaration(
                     m.Identifier.ValueText, DeclarationKind.Method, LineOf(m.Identifier), IsControllerAction: IsControllerAction(m),
                     RequiresAuthorization: IsControllerAction(m) && AuthorizationAnalyzer.RequiresAuthorization(m), IsOverride: IsInheritedName(m),
-                    IsTestMethod: TestMethods.IsTestMethod(m))],
+                    IsTestMethod: TestMethods.IsTestMethod(m), IsTestHelper: IsTestHelper(m))],
                 LocalFunctionStatementSyntax f => [new CodeDeclaration(f.Identifier.ValueText, DeclarationKind.Method, LineOf(f.Identifier))],
                 EventFieldDeclarationSyntax ef => ef.Declaration.Variables
                     .Select(v => new CodeDeclaration(v.Identifier.ValueText, DeclarationKind.Event, LineOf(v.Identifier))).ToArray(),
@@ -201,6 +201,11 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
             .Where(c => c.Members.OfType<MethodDeclarationSyntax>().Any(TestMethods.IsTestMethod))
             .Select(c => c.GetLocation().GetLineSpan())
             .Select(span => (span.StartLinePosition.Line + 1, span.EndLinePosition.Line + 1))];
+
+    /// <summary>測試類別（含有測試方法的類別，或位於其中的巢狀類別）中非 public、本身不是測試方法的方法。</summary>
+    private static bool IsTestHelper(MethodDeclarationSyntax method) =>
+        !method.Modifiers.Any(SyntaxKind.PublicKeyword) && !TestMethods.IsTestMethod(method) &&
+        method.Ancestors().OfType<ClassDeclarationSyntax>().Any(c => c.Members.OfType<MethodDeclarationSyntax>().Any(TestMethods.IsTestMethod));
 
     /// <summary>名稱由基底型別或框架決定的方法：override、明確介面實作，以及程式進入點 static Main。</summary>
     private static bool IsInheritedName(MethodDeclarationSyntax method) =>
@@ -251,14 +256,48 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
         }
 
         var node = tree.GetRoot(cancellationToken).FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
+        if (diagnostic.Id == "CS0122" && IsInaccessibleFrameworkType(node, model, cancellationToken))
+        {
+            return true;
+        }
+
         // 只看錯誤所在的陳述式或成員（不擴大到整個型別，否則繼承未知基底的類別中所有錯誤都會被略過）。
         var scope = node.AncestorsAndSelf().FirstOrDefault(n =>
             n is StatementSyntax or ArgumentSyntax or ConstructorInitializerSyntax or (MemberDeclarationSyntax and not BaseTypeDeclarationSyntax)) ?? node;
-        return scope.DescendantNodesAndSelf().OfType<ExpressionSyntax>().Any(expression =>
+        List<SyntaxNode> scopes = [scope];
+
+        // 引數無法轉換：其他引數或被呼叫的對象型別不明時，編譯器會改選其他多載（例如 new Claim(未知.Subject, "x")
+        // 選到 Claim(BinaryReader, ClaimsIdentity?)），錯誤落在型別已知的引數上。改看整個呼叫。
+        if (ArgumentConversionErrors.Contains(diagnostic.Id) && scope is ArgumentSyntax { Parent: BaseArgumentListSyntax { Parent: { } call } })
+        {
+            scopes.Add(call);
+        }
+
+        // 使用未指派的區域變數：變數在條件中宣告（out var、模式比對），條件用到不明型別時，編譯器無法判斷是否已指派。
+        if (diagnostic.Id == "CS0165" && model.GetSymbolInfo(node, cancellationToken).Symbol is ILocalSymbol local)
+        {
+            scopes.AddRange(local.DeclaringSyntaxReferences
+                .Select(r => r.GetSyntax(cancellationToken))
+                .Select(declaration => declaration.AncestorsAndSelf().FirstOrDefault(n => n is StatementSyntax) ?? declaration));
+        }
+
+        return scopes.SelectMany(s => s.DescendantNodesAndSelf()).OfType<ExpressionSyntax>().Any(expression =>
             IsUnresolved(model.GetTypeInfo(expression, cancellationToken).Type) ||
             IsUnresolved(model.GetSymbolInfo(expression, cancellationToken).Symbol?.ContainingType) ||
             model.GetSymbolInfo(expression, cancellationToken).CandidateSymbols.Any(c => IsUnresolved(c.ContainingType)));
     }
+
+    /// <summary>引數型別與參數不符的錯誤（CS1503 無法轉換、CS1620 ref/out 不符）。</summary>
+    private static readonly IReadOnlySet<string> ArgumentConversionErrors = new HashSet<string>(StringComparer.Ordinal) { "CS1503", "CS1620" };
+
+    /// <summary>
+    /// 無法存取的是參考元件中的 internal 型別：專案在其他檔案（或套件）有同名的型別，單檔分析看不到，
+    /// 名稱因此解析到框架內部的型別（例如 TokenType）。完整專案中不會出現。
+    /// </summary>
+    private static bool IsInaccessibleFrameworkType(SyntaxNode node, SemanticModel model, CancellationToken cancellationToken) =>
+        node.DescendantNodesAndSelf().OfType<SimpleNameSyntax>().Any(name =>
+            model.GetSymbolInfo(name, cancellationToken) is { CandidateReason: CandidateReason.Inaccessible } info &&
+            info.CandidateSymbols.Any(c => c is INamedTypeSymbol && c.Locations.All(l => l.IsInMetadata)));
 
     /// <summary>型別本身、型別參數、陣列元素或基底型別鏈中，有無法解析的型別。</summary>
     private static bool IsUnresolved(ITypeSymbol? type, int depth = 0)

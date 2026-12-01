@@ -346,6 +346,16 @@ public static partial class ReviewAdviceValidator
             return true;
         }
 
+        // 測試類別中的非 public 輔助方法（例如建立測試資料的 User(...)、At("08:00")）只給同一個測試類別使用，
+        // 以名詞命名讓測試讀起來像描述情境；不採用「方法應為動詞」的說法（同 PR #60 對測試方法的處理）。
+        var methods = onLines.Where(d => d.Kind == DeclarationKind.Method).ToList();
+        var namedMethods = methods.Where(d => StandaloneWord(named, d.Name)).ToList();
+        var claimedMethods = namedMethods.Count > 0 ? namedMethods : methods;
+        if (ContainsAny(text, VerbTerms) && claimedMethods.Count > 0 && claimedMethods.All(d => d.IsTestHelper))
+        {
+            return true;
+        }
+
         // 說「布林屬性」，但點名的屬性（沒有點名時為這幾行的屬性）都不是 bool。
         var properties = onLines.Where(d => d.Kind == DeclarationKind.Property).ToList();
         var namedProperties = properties.Where(d => StandaloneWord(named, d.Name)).ToList();
@@ -388,11 +398,37 @@ public static partial class ReviewAdviceValidator
             return true;
         }
 
-        // 說參數「以型別命名」：提到名稱時只看提到的參數，沒提到時看這幾行的所有參數；都不像型別名稱才捨棄。
+        // 說參數「以型別命名」：提到名稱時只看提到的參數，沒提到時看這幾行的所有參數；
+        // 都不像型別名稱，或名稱就是有意義的型別名稱（例如 CancellationToken cancellationToken）才捨棄。
         var typed = parameters.Count > 0 ? parameters : onLines.Where(d => d.Kind == DeclarationKind.Parameter).ToList();
         return ContainsAny(text, ParameterTerms) && ContainsAny(text, MeaningTerms) && ContainsAny(text, TypeTerms) && typed.Count > 0 &&
-            typed.All(d => d.TypeName is { } typeName && !ResemblesTypeName(d.Name, typeName));
+            typed.All(d => d.TypeName is { } typeName && (!ResemblesTypeName(d.Name, typeName) || IsNamedAfterDomainType(d.Name, typeName)));
     }
+
+    /// <summary>
+    /// 參數名稱就是型別名稱的 camelCase（介面去掉開頭的 I），或型別名稱的最後一個單字（MesCatalogBuilder builder）：
+    /// 型別本身描述了參數的意義，.NET 官方 API 也這樣命名（CancellationToken cancellationToken、Type type、ILogger logger、
+    /// Exception exception）。C# 內建型別與通用容器（string str、object obj、List list）不算，名稱沒有說出意義。
+    /// </summary>
+    internal static bool IsNamedAfterDomainType(string name, string typeName)
+    {
+        if (TypeAliases.ContainsKey(typeName) || TypeAliases.ContainsValue(typeName) || GeneralPurposeTypes.Contains(typeName))
+        {
+            return false;
+        }
+
+        var type = typeName.Length > 2 && typeName[0] == 'I' && char.IsUpper(typeName[1]) ? typeName[1..] : typeName;
+        return string.Equals(name, type, StringComparison.OrdinalIgnoreCase) ||
+               (name.Length > 3 && string.Equals(name, LastWord(type), StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>不描述意義的通用型別：以它們命名參數（list、dictionary、task）等於沒說用途。</summary>
+    private static readonly HashSet<string> GeneralPurposeTypes = new(StringComparer.Ordinal)
+    {
+        "Object", "String", "Array", "List", "IList", "IEnumerable", "ICollection", "IReadOnlyList", "IReadOnlyCollection",
+        "Collection", "Dictionary", "IDictionary", "IReadOnlyDictionary", "HashSet", "ISet", "Task", "ValueTask",
+        "Func", "Action", "Span", "ReadOnlySpan", "Memory", "ReadOnlyMemory", "Tuple", "ValueTuple", "Nullable",
+    };
 
     /// <summary>說法開頭的「X名稱」對應的宣告種類；型別參數（型別參數名稱）與列舉值不在宣告資訊中，不列入。</summary>
     private static readonly (string Term, DeclarationKind[] Kinds)[] KindTerms =

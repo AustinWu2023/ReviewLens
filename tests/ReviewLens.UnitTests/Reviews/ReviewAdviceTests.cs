@@ -754,6 +754,70 @@ public sealed class ReviewAdviceValidatorTests
         Assert.Equal(expected, ReviewAdviceValidator.ResemblesTypeName(name, typeName));
 
     [Theory]
+    [InlineData("cancellationToken", "CancellationToken", true)]
+    [InlineData("logger", "ILogger", true)]
+    [InlineData("type", "Type", true)]
+    [InlineData("builder", "CatalogBuilder", true)]
+    [InlineData("str", "string", false)]
+    [InlineData("obj", "object", false)]
+    [InlineData("list", "List", false)]
+    [InlineData("task", "Task", false)]
+    [InlineData("cat", "CatalogBuilder", false)]
+    public void IsNamedAfterDomainType_AcceptsMeaningfulTypeNamesOnly(string name, string typeName, bool expected) =>
+        Assert.Equal(expected, ReviewAdviceValidator.IsNamedAfterDomainType(name, typeName));
+
+    [Fact]
+    public void TypeNamedParameterClaims_AreRejectedForMeaningfulTypes_ButKeptForBuiltInTypes()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("cancellationToken", DeclarationKind.Parameter, 1, TypeName: "CancellationToken"),
+            new("logger", DeclarationKind.Parameter, 2, TypeName: "ILogger"),
+            new("timeProvider", DeclarationKind.Parameter, 2, TypeName: "TimeProvider"),
+            new("str", DeclarationKind.Parameter, 3, TypeName: "string"),
+            new("list", DeclarationKind.Parameter, 4, TypeName: "List"),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "參數名稱應基於其含義而非類型。"),
+            Finding(2, [], message: "參數 'logger' 與 'timeProvider' 直接取自類型名稱，建議使用反映其意義的名稱。"),
+            Finding(3, [], message: "參數 'str' 以型別命名，應依含義命名。"),
+            Finding(4, [], message: "參數 'list' 以類型命名，未反映其含義。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([3, 4], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(2, result.Rejections.CompliantNames);
+    }
+
+    [Fact]
+    public void VerbClaimsOnTestHelperMethods_AreRejected_ButKeptForProductionMethods()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("User", DeclarationKind.Method, 1, IsTestHelper: true),
+            new("At", DeclarationKind.Method, 2, IsTestHelper: true),
+            new("Generic", DeclarationKind.Method, 3),
+            new("Configuration", DeclarationKind.Method, 4, IsTestHelper: true),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "方法名稱應為動詞或動詞片語，但 'User' 是名詞。"),
+            Finding(2, [], message: "方法名稱應為動詞或動詞片語，但 'At' 是介系詞。"),
+            Finding(3, [], message: "方法名稱應為動詞或動詞片語，但 'Generic' 是形容詞。"),
+            Finding(4, [], message: "識別字名稱中使用了縮寫 'Config'。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        // 只豁免「方法應為動詞」：生產程式碼的方法、以及測試輔助方法的其他命名問題照常保留。
+        Assert.Equal([3, 4], result.Findings.Select(f => f.Lines.Start).ToList());
+    }
+
+    [Theory]
     [InlineData("Completed", true)]
     [InlineData("Closing", true)]
     [InlineData("DroppedDown", false)]
