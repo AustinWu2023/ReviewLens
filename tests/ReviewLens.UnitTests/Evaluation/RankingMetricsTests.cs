@@ -43,4 +43,11 @@ public sealed class RankingMetricsTests
         Assert.Equal(1, result.Fidelity);
         Assert.Equal(1, result.Ndcg);
     }
+
+    [Fact]
+    public void Options_RequiresJudgeUrlAndModelTogether()
+    {
+        Assert.Throws<ArgumentException>(() => EvaluationOptions.Parse(["--judge-url", "http://localhost:11434"]));
+        Assert.Throws<ArgumentException>(() => EvaluationOptions.Parse(["--judge-model", "qwen3.6:35b-a3b"]));
+    }
 }
