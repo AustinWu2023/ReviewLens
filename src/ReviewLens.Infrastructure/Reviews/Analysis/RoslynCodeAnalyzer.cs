@@ -167,7 +167,7 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
             FindDeclarations(tree.GetRoot(cancellationToken)));
     }
 
-    /// <summary>型別、介面、列舉、方法、事件、屬性與參數的宣告（名稱與所在行），供驗證 AI 對名稱的說法。</summary>
+    /// <summary>型別、介面、列舉、方法、事件、屬性、欄位與參數的宣告（名稱與所在行），供驗證 AI 對名稱的說法。</summary>
     internal static IReadOnlyList<CodeDeclaration> FindDeclarations(SyntaxNode root) =>
         root.DescendantNodes()
             .SelectMany(node => node switch
@@ -182,6 +182,8 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
                     RequiresAuthorization: IsControllerAction(m) && AuthorizationAnalyzer.RequiresAuthorization(m), IsOverride: IsInheritedName(m),
                     IsTestMethod: TestMethods.IsTestMethod(m), IsTestHelper: IsTestHelper(m))],
                 LocalFunctionStatementSyntax f => [new CodeDeclaration(f.Identifier.ValueText, DeclarationKind.Method, LineOf(f.Identifier))],
+                FieldDeclarationSyntax fd => fd.Declaration.Variables
+                    .Select(v => new CodeDeclaration(v.Identifier.ValueText, DeclarationKind.Field, LineOf(v.Identifier), TypeName: TypeNameOf(fd.Declaration.Type))).ToArray(),
                 EventFieldDeclarationSyntax ef => ef.Declaration.Variables
                     .Select(v => new CodeDeclaration(v.Identifier.ValueText, DeclarationKind.Event, LineOf(v.Identifier))).ToArray(),
                 EventDeclarationSyntax ev => [new CodeDeclaration(ev.Identifier.ValueText, DeclarationKind.Event, LineOf(ev.Identifier))],

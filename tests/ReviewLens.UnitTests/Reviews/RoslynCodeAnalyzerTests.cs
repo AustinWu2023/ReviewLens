@@ -661,6 +661,21 @@ public sealed class RoslynCodeAnalyzerTests
     }
 
     [Fact]
+    public async Task Declarations_IncludeFieldsWithTheirTypes()
+    {
+        var result = await AnalyzeAsync("""
+            public sealed class CacheReader(ICacheClient cacheClient)
+            {
+                private readonly ICacheClient _cacheClient = cacheClient;
+                private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(5), s_retryDelay = TimeSpan.Zero;
+            }
+            """);
+
+        var fields = result.Declarations.Where(d => d.Kind == DeclarationKind.Field).Select(d => $"{d.Name}:{d.TypeName}:{d.Line}").ToList();
+        Assert.Equal(["_cacheClient:ICacheClient:3", "s_timeout:TimeSpan:4", "s_retryDelay:TimeSpan:4"], fields);
+    }
+
+    [Fact]
     public async Task LocksOnWeakIdentityObjects_AreReportedByCA2002()
     {
         var result = await AnalyzeAsync("""

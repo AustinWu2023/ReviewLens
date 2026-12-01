@@ -21,6 +21,7 @@ namespace ReviewLens.Application.Reviews.CreateReview;
 /// 由 Roslyn 的宣告資訊判定為錯誤說法而捨棄。</item>
 /// <item>說法把名稱的種類講錯（例如說「類別名稱」，但點名的 CountWords 其實是方法），由 Roslyn 的宣告資訊判定為錯誤說法而捨棄。</item>
 /// <item>說名稱使用了縮寫，但提到的縮寫都是廣為接受的（例如 Html、Xml、Id），視為錯誤說法而捨棄（設計指南只禁止不普遍的縮寫）。</item>
+/// <item>說名稱使用了縮寫，卻提不出完整拼法（例如說 'Token'、'Captcha' 是縮寫，建議中沒有依序包含這些字母的更長單字），視為錯誤說法而捨棄。</item>
 /// <item>附有規範原文（<see cref="AdvisedFinding.Quote"/>）的問題，原文必須出現在引用的官方片段中（容許 Markdown 連結與標點的差異），否則捨棄。</item>
 /// </list>
 /// </summary>
@@ -111,6 +112,7 @@ public static partial class ReviewAdviceValidator
             }
 
             if (ContradictsDeclaration(item, message, declarations) || MisstatesDeclarationKind(message, item, declarations) || OnlyFlagsAcceptedAcronyms(item, message) ||
+                ClaimsAbbreviationWithoutExpansion(item, message) ||
                 AsksForMoreSpecificThanStandardException(item, message, codeLines) || ClaimsGeneralCatchThatRethrows(item, message, codeLines))
             {
                 compliantNames++;
@@ -392,8 +394,19 @@ public static partial class ReviewAdviceValidator
 
         var parameters = onLines.Where(d => d.Kind == DeclarationKind.Parameter && StandaloneWord(named, d.Name)).ToList();
         // 設計指南 Constructor Design：建構子參數只用來設定屬性時，參數與屬性使用相同的名稱（例如 Number = number）。
+        // 名稱就是有意義的型別名稱（例如 CreateUserRequest request），型別已說明用途，也不算「太通用」。
         if (ContainsAny(text, GenericNameTerms) && parameters.Count > 0 &&
-            parameters.All(d => ConventionalParameterNames.Contains(d.Name) || NamesProperty(d.Name, declarations)))
+            parameters.All(d => ConventionalParameterNames.Contains(d.Name) || NamesProperty(d.Name, declarations) ||
+                (d.TypeName is { } parameterType && IsNamedAfterDomainType(d.Name, parameterType))))
+        {
+            return true;
+        }
+
+        // 說欄位「以型別命名」，但這幾行的欄位名稱（去掉 _、s_、m_ 前置詞）就是有意義的型別名稱，
+        // 例如 primary constructor 注入的 private readonly IRedisCacheClient _redisCacheClient。
+        var fields = onLines.Where(d => d.Kind == DeclarationKind.Field).ToList();
+        if (ContainsAny(text, FieldTerms) && ContainsAny(text, MeaningTerms) && ContainsAny(text, TypeTerms) && fields.Count > 0 &&
+            fields.All(d => d.TypeName is { } fieldType && IsNamedAfterDomainType(WithoutFieldPrefix(d.Name), fieldType)))
         {
             return true;
         }
@@ -421,6 +434,12 @@ public static partial class ReviewAdviceValidator
         return string.Equals(name, type, StringComparison.OrdinalIgnoreCase) ||
                (name.Length > 3 && string.Equals(name, LastWord(type), StringComparison.OrdinalIgnoreCase));
     }
+
+    private static readonly string[] FieldTerms = ["欄位", "field"];
+
+    /// <summary>去掉欄位的命名前置詞：_name、s_name、t_name、m_name → name。</summary>
+    private static string WithoutFieldPrefix(string name) =>
+        name.Length > 2 && name[1] == '_' && name[0] is 's' or 't' or 'm' ? name[2..] : name.TrimStart('_');
 
     /// <summary>不描述意義的通用型別：以它們命名參數（list、dictionary、task）等於沒說用途。</summary>
     private static readonly HashSet<string> GeneralPurposeTypes = new(StringComparer.Ordinal)
@@ -502,6 +521,70 @@ public static partial class ReviewAdviceValidator
         return singleWords.Count > 0 && singleWords.All(AcceptedAcronyms.Contains);
     }
 
+    /// <summary>
+    /// 說名稱使用了縮寫，卻提不出完整拼法：說法點名的縮寫（例如 'Token'、'Captcha'、'Cors'），在說法與建議中都找不到
+    /// 第一個字母相同、更長、且依序包含縮寫每個字母的單字（Ttl → Total、Pwd → Password、Auth → Authentication）。
+    /// 這表示點名的是完整的單字或公認的縮寫，不是縮寫。點名的是複合名稱時（例如 'GetCustAddr'），改比對建議中的完整名稱
+    /// （GetCustomerAddress）。沒有建議或沒有點名時不處理。
+    /// </summary>
+    internal static bool ClaimsAbbreviationWithoutExpansion(AdvisedFinding item, string message)
+    {
+        if (string.IsNullOrWhiteSpace(item.Suggestion) || !ContainsAny($"{message} {item.Suggestion}", AbbreviationTerms))
+        {
+            return false;
+        }
+
+        var position = AbbreviationTerms.Select(t => message.IndexOf(t, StringComparison.OrdinalIgnoreCase)).Where(i => i >= 0).DefaultIfEmpty(0).Min();
+        var claimed = QuotedTokens(message[position..]);
+        if (claimed.Count == 0)
+        {
+            claimed = QuotedTokens(message);
+        }
+
+        if (claimed.Count == 0)
+        {
+            return false;
+        }
+
+        var text = $"{message} {item.Suggestion}";
+        var names = AsciiToken().Matches(text).Select(m => m.Value).ToList();
+        var words = names.SelectMany(SplitWords).ToList();
+        return !claimed.Any(abbreviation => (IsCompound(abbreviation) ? names : words).Any(word => IsExpansionOf(abbreviation, word)));
+    }
+
+    /// <summary>單字比縮寫長、第一個字母相同，且依序包含縮寫的每個字母（不分大小寫）。</summary>
+    internal static bool IsExpansionOf(string abbreviation, string word)
+    {
+        if (word.Length <= abbreviation.Length || char.ToLowerInvariant(word[0]) != char.ToLowerInvariant(abbreviation[0]))
+        {
+            return false;
+        }
+
+        var next = 0;
+        foreach (var c in word)
+        {
+            if (next < abbreviation.Length && char.ToLowerInvariant(c) == char.ToLowerInvariant(abbreviation[next]))
+            {
+                next++;
+            }
+        }
+
+        return next == abbreviation.Length;
+    }
+
+    private static List<string> QuotedTokens(string text) =>
+        QuotedToken().Matches(text).Select(m => m.Groups[1].Value).ToList();
+
+    [GeneratedRegex("['\"「`]([A-Za-z][A-Za-z0-9]*)['\"」`]")]
+    private static partial Regex QuotedToken();
+
+    /// <summary>把名稱拆成單字（GetCustomerAddress → Get、Customer、Address；HTMLParser → HTML、Parser）。</summary>
+    private static IEnumerable<string> SplitWords(string name) =>
+        WordPart().Matches(name).Select(m => m.Value);
+
+    [GeneratedRegex("[A-Z]?[a-z]+|[A-Z]+(?![a-z])|[0-9]+")]
+    private static partial Regex WordPart();
+
     private static List<string> SingleWords(string? text) =>
         text is null ? [] : AsciiToken().Matches(text).Select(m => m.Value).Where(t => !IsCompound(t)).ToList();
 
@@ -559,7 +642,8 @@ public static partial class ReviewAdviceValidator
     };
 
     /// <summary>
-    /// 說不應攔截一般例外，但這幾行的 catch 區塊會重新丟出（throw;）：記錄後重新丟出的寫法沒有吞掉例外，CA1031 也不回報。
+    /// 說不應攔截一般例外，但這幾行的 catch 區塊會重新丟出（throw;），或包裝成其他例外丟出、並把原本的例外當作 inner exception
+    /// （throw new XxxException("...", exception);）：這兩種寫法都沒有吞掉例外（設計指南允許包裝較低層的例外），CA1031 也不回報。
     /// </summary>
     internal static bool ClaimsGeneralCatchThatRethrows(AdvisedFinding item, string message, IReadOnlyList<string> codeLines)
     {
@@ -575,7 +659,7 @@ public static partial class ReviewAdviceValidator
         return catchLines.Count > 0 && catchLines.All(i => CatchBlockRethrows(codeLines, i));
     }
 
-    /// <summary>從 catch 那一行開始，依大括號取出區塊的內容，區塊中有 throw;。</summary>
+    /// <summary>從 catch 那一行開始，依大括號取出區塊的內容，區塊中有 throw;，或 throw new 時傳入 catch 的例外變數。</summary>
     private static bool CatchBlockRethrows(IReadOnlyList<string> codeLines, int catchLine)
     {
         var text = string.Join('\n', codeLines.Skip(catchLine))[CatchClause().Match(codeLines[catchLine]).Index..];
@@ -585,13 +669,17 @@ public static partial class ReviewAdviceValidator
             return false;
         }
 
+        var variable = CaughtVariable().Match(text[..start]) is { Success: true } caught ? caught.Groups[1].Value : null;
+
         var depth = 0;
         for (var i = start; i < text.Length; i++)
         {
             depth += text[i] switch { '{' => 1, '}' => -1, _ => 0 };
             if (depth == 0)
             {
-                return Rethrow().IsMatch(text[start..i]);
+                var block = text[start..i];
+                return Rethrow().IsMatch(block) || (variable is not null &&
+                    WrappingThrows().Matches(block).Any(m => Regex.IsMatch(m.Groups[1].Value, $@"\b{Regex.Escape(variable)}\b")));
             }
         }
 
@@ -603,6 +691,14 @@ public static partial class ReviewAdviceValidator
 
     [GeneratedRegex(@"\bthrow\s*;")]
     private static partial Regex Rethrow();
+
+    /// <summary>catch (Exception exception) 的例外變數名稱。</summary>
+    [GeneratedRegex(@"catch\s*\(\s*[\w.]+\s+(\w+)\s*\)")]
+    private static partial Regex CaughtVariable();
+
+    /// <summary>throw new 運算式的引數部分（可跨行，到分號為止）。</summary>
+    [GeneratedRegex(@"\bthrow\s+new\b([^;]*);")]
+    private static partial Regex WrappingThrows();
 
     private static readonly string[] NamingTerms = ["名稱", "命名", "name"];
 
