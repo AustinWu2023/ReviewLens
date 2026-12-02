@@ -40,8 +40,8 @@
 | 類別 | 數量 | 說明 |
 | --- | --- | --- |
 | 違規程式碼：Roslyn 確定性檢查（`roslynRule`） | 23 段 | 驗證 Roslyn 在預期行號回報該規則，不計入 LLM 的指標 |
-| 違規程式碼：需要語意判斷 | 81 段 | 其中 14 段是驗證案例（`holdout`） |
-| 乾淨程式碼 | 101 段 | 其中 16 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
+| 違規程式碼：需要語意判斷 | 91 段 | 其中 24 段是驗證案例（`holdout`） |
+| 乾淨程式碼 | 111 段 | 其中 26 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
 | 改善建議（`suggestionCases`） | 9 個 | Roslyn 診斷（RL0001、RL1001～RL1006）的建議是否包含預期內容，其中 1 個以只審查異動的方式送出 |
 
 - **驗證案例**：調整完成、查詢與 Prompt 固定之後才撰寫的案例，另外統計，用來檢查是否只針對調整用的案例最佳化。驗證案例一旦用於調整，就改為一般案例，再撰寫新的一批。
@@ -455,6 +455,27 @@ develop `c75d8ad`（#72～#75：驗證層修正、知識庫 metadata、集合基
 - 以 Roslyn 對全部 205 段案例產生查詢並比較，只有這 3 段的查詢改變，其他案例（包括乾淨案例 `clean-include-customer`）不受影響。
 - 6 段案例各跑 3 次：3 段違規案例的預期條目都送出、找到 3 / 3；成對的乾淨案例 `clean-when-all`、`clean-include-customer`、`clean-static-queue-locked` 通過 3 / 3。
 - 依驗證案例的規則，這 6 段改為一般案例，驗證案例剩下違規 14 段、乾淨 16 段。沒有執行完整評估。
+
+### 再一批驗證案例（2026-12-02）
+
+#77 補上查詢後，驗證案例剩下違規 14 段、乾淨 16 段，非命名的只有授權、快取、平行迴圈與 SQL 幾段。在查詢產生器、驗證規則與 Prompt 都固定之後（develop `2bdceed`），再新增違規 10 段、乾淨 10 段，全部是非命名問題，並涵蓋之前沒有案例的 DI 與鎖定範圍：
+
+| 主題 | 違規案例 | 乾淨案例 |
+| --- | --- | --- |
+| 非同步 | `async-lambda-list-foreach`：`List<T>.ForEach` 傳入 async lambda（變成 `async void`） | `clean-await-each-notification`：`foreach` 逐一 `await` |
+| EF Core 執行緒 | `dbcontext-parallel-queries`：同一個 `DbContext` 以 `Task.WhenAll` 同時查詢 | `clean-dbcontext-sequential-queries`：依序 `await` |
+| EF Core 投影 | `ef-load-entities-for-one-column`：取回整個 `Customer` 只用 `Email` | `clean-project-recipient-emails`：查詢中 `Select` |
+| EF Core 筆數 | `ef-search-without-limit`：搜尋沒有限制筆數 | `clean-search-with-limit`：`Take(50)` |
+| DI 生命週期 | `singleton-captures-scoped-repository`：singleton 持有 scoped 的 repository | `clean-scoped-shipment-tracker`：兩者都是 scoped |
+| DI 用法 | `service-locator-email-sender`：從 `IServiceProvider` 取得服務 | `clean-injected-email-sender`：建構子注入 |
+| DI factory | `async-di-factory-result`：factory 以 `.Result` 等待非同步方法 | `clean-rates-loaded-by-hosted-service`：同步註冊，由 hosted service 載入 |
+| 記憶體快取 | `memory-cache-user-input-key`：以使用者輸入作為快取 key | `clean-memory-cache-fixed-key`：固定的 key |
+| 鎖定範圍 | `lock-held-during-remote-call`：持有 `lock` 時呼叫外部服務 | `clean-lock-only-dictionary-update`：只在更新字典時鎖定 |
+| 例外資訊 | `sql-exception-message-to-client`：把 `SqlException` 的訊息回傳給客戶端 | `clean-sql-exception-logged`：記錄例外，回傳一般訊息 |
+
+- 撰寫時只查了知識庫的章節與條目原文作為標註，沒有對照查詢產生器的觸發條件，也沒有先跑過這些案例；評估之後不針對它們調整，用於調整的案例改為一般案例。
+- 同一條規範寫在兩處的，以 `alsoAccepted` 列出（captive dependency 與 Recommendations 的 scope validation、async DI factory 與「Keep DI factories fast and synchronous」、結果筆數與 Efficient pagination）。
+- 乾淨案例都通過「沒有任何 Roslyn 診斷」的單元測試，違規案例只由 AI 判斷。
 
 ## 語言問題與更正
 
