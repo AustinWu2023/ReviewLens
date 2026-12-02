@@ -268,6 +268,21 @@ public sealed class ReviewAdviceValidatorTests
     }
 
     [Fact]
+    public void SingularClaims_OnPluralNonFlagsEnum_AreKept_EvenWhenMentioningBitFields()
+    {
+        CodeDeclaration[] declarations = [new("DeliverySpeeds", DeclarationKind.Enum, 1)];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "一般列舉應使用單數名稱；'DeliverySpeeds' 使用複數，但不是位欄位（flags）列舉。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([1], result.Findings.Select(f => f.Lines.Start).ToList());
+    }
+
+    [Fact]
     public void BaseTypeSuffixClaims_AreRejected_WhenTheNameAlreadyHasTheSuffix()
     {
         CodeDeclaration[] declarations =
@@ -885,6 +900,8 @@ public sealed class ReviewAdviceValidatorTests
             new("timeProvider", DeclarationKind.Parameter, 2, TypeName: "TimeProvider"),
             new("str", DeclarationKind.Parameter, 3, TypeName: "string"),
             new("list", DeclarationKind.Parameter, 4, TypeName: "List"),
+            new("config", DeclarationKind.Parameter, 5, TypeName: "IConfiguration"),
+            new("integer", DeclarationKind.Parameter, 6, TypeName: "int"),
         ];
         AdvisedFinding[] findings =
         [
@@ -892,13 +909,15 @@ public sealed class ReviewAdviceValidatorTests
             Finding(2, [], message: "參數 'logger' 與 'timeProvider' 直接取自類型名稱，建議使用反映其意義的名稱。"),
             Finding(3, [], message: "參數 'str' 以型別命名，應依含義命名。"),
             Finding(4, [], message: "參數 'list' 以類型命名，未反映其含義。"),
+            Finding(5, [], message: "參數 'config' 以類型命名，未反映其語義。"),
+            Finding(6, [], message: "參數名稱 'integer' 僅描述了類型而非語義。"),
         ];
 
         var result = ReviewAdviceValidator.Validate(
             new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
 
-        Assert.Equal([3, 4], result.Findings.Select(f => f.Lines.Start).ToList());
-        Assert.Equal(2, result.Rejections.CompliantNames);
+        Assert.Equal([3, 4, 6], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(3, result.Rejections.CompliantNames);
     }
 
     [Fact]

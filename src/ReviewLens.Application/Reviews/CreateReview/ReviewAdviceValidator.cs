@@ -289,7 +289,7 @@ public static partial class ReviewAdviceValidator
         if (onLines.Any(d => d.Kind == DeclarationKind.Enum && (
                 (d.IsFlagsEnum && claimsPlural && !claimsSingular && IsPlural(d.Name)) ||
                 (!d.IsFlagsEnum && claimsSingular && !claimsPlural && IsSingular(d.Name)) ||
-                (!d.IsFlagsEnum && claimsPlural && claimsBitFields))))
+                (!d.IsFlagsEnum && claimsPlural && !claimsSingular && claimsBitFields))))
         {
             return true;
         }
@@ -776,7 +776,7 @@ public static partial class ReviewAdviceValidator
 
     private static readonly string[] ParameterTerms = ["參數", "parameter"];
 
-    private static readonly string[] MeaningTerms = ["含義", "意義", "涵義", "meaning"];
+    private static readonly string[] MeaningTerms = ["含義", "意義", "涵義", "語義", "meaning"];
 
     private static readonly string[] TypeTerms = ["類型", "型別", "type"];
 
