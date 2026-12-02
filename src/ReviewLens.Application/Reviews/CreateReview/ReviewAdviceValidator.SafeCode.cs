@@ -1,0 +1,92 @@
+using System.Text.RegularExpressions;
+
+namespace ReviewLens.Application.Reviews.CreateReview;
+
+/// <summary>
+/// 程式碼已經是安全或規範允許的寫法，AI 卻說違反規範的情況（由 LLM 挑選規範後常見的誤讀）。
+/// 只看程式碼本身就能判定，不需要模型再判斷一次：原型中讓同一個模型驗證，反而保留這幾類誤讀、刪掉真的違規。
+/// </summary>
+public static partial class ReviewAdviceValidator
+{
+    private static readonly string[] AsyncTerms = ["非同步", "異步", "async"];
+
+    /// <summary>
+    /// 說方法是同步實作、應改為非同步，但整段程式碼沒有同步等待 Task（.Result、.Wait()、GetAwaiter().GetResult()、Task.WaitAll）。
+    /// 規範反對的是在同步方法中等待非同步作業（sync-over-async）；單純使用同步 I/O API、或直接回傳 Task 而不加 async，都不算違規。
+    /// 標示的行本身是 async 方法時不適用（async 方法中呼叫同步 I/O 仍可能是問題）。
+    /// </summary>
+    internal static bool ClaimsSynchronousCodeShouldBeAsync(AdvisedFinding item, string message, IReadOnlyList<string> codeLines)
+    {
+        var text = $"{message} {item.Suggestion}";
+        if (!ContainsAny(text, AsyncTerms) || !SynchronousClaim().IsMatch(text) || ContainsAny(text, "async void", "後綴", "字尾", "結尾", "suffix"))
+        {
+            return false;
+        }
+
+        return !codeLines.Any(line => TaskBlocking().IsMatch(line)) && !LinesOf(item, codeLines).Any(line => AsyncModifier().IsMatch(line));
+    }
+
+    /// <summary>
+    /// 說有 SQL 注入風險，但這幾行用的是 EF Core 的 FromSql、ExecuteSql、SqlQuery（或 Interpolated 版本）：
+    /// 這些 API 接收 FormattableString，插值的值會轉成 DbParameter，本身就是參數化查詢；只有 Raw 版本串接字串才有風險。
+    /// </summary>
+    internal static bool ClaimsSqlInjectionOnParameterizedEfSql(AdvisedFinding item, string message, IReadOnlyList<string> codeLines)
+    {
+        if (!ContainsAny($"{message} {item.Suggestion}", "注入", "injection"))
+        {
+            return false;
+        }
+
+        var lines = LinesOf(item, codeLines).ToList();
+        return lines.Any(line => InterpolatedEfSql().IsMatch(line)) && !lines.Any(line => RawEfSql().IsMatch(line));
+    }
+
+    /// <summary>
+    /// 說 static 欄位持有狀態（全域狀態、執行緒不安全），但程式碼中每個可變的 static 欄位都只透過 Interlocked／Volatile 存取，
+    /// 沒有直接指定或遞增：這是執行緒安全的計數寫法（Managed Threading Best Practices 建議以 Interlocked 更新共用計數）。
+    /// </summary>
+    internal static bool ClaimsStaticStateThatUsesInterlocked(AdvisedFinding item, string message, IReadOnlyList<string> codeLines)
+    {
+        var text = $"{message} {item.Suggestion}";
+        if (!ContainsAny(text, "靜態", "static") || !ContainsAny(text, "狀態", "state", "全域", "全局", "global", "執行緒", "thread", "競爭", "race"))
+        {
+            return false;
+        }
+
+        var code = string.Join('\n', codeLines);
+        var fields = MutableStaticField().Matches(code).Select(m => m.Groups[1].Value).Distinct().ToList();
+        return fields.Count > 0 && fields.All(field =>
+            Regex.IsMatch(code, $@"(Interlocked|Volatile)\.\w+\(\s*ref\s+{Regex.Escape(field)}\b") &&
+            !Regex.IsMatch(code, $@"(\b{Regex.Escape(field)}\s*(\+\+|--|[-+*/|&^]?=(?!=))|(\+\+|--)\s*{Regex.Escape(field)}\b)"));
+    }
+
+    private static IEnumerable<string> LinesOf(AdvisedFinding item, IReadOnlyList<string> codeLines)
+    {
+        var start = Math.Max(item.StartLine, 1) - 1;
+        var end = Math.Min(item.EndLine, codeLines.Count);
+        return codeLines.Skip(start).Take(Math.Max(end - start, 0));
+    }
+
+    /// <summary>
+    /// 「同步實作」「synchronous」「I/O 繫結」，或要求改為非同步（「應使用非同步程式設計」「標記為 async」「未使用 async/await」）；
+    /// 不含「非同步」裡的「同步」。
+    /// </summary>
+    [GeneratedRegex(@"(?<!非)同步|\bsynchronous|I/O[ -]?(繫結|綁定|bound)|(改為|改成|應使用|應採用|標記為|未使用|未遵循|未採用)\s*(非同步|async)", RegexOptions.IgnoreCase)]
+    private static partial Regex SynchronousClaim();
+
+    [GeneratedRegex(@"\.Result\b|\.Wait\s*\(|GetAwaiter\(\)\s*\.GetResult\(\)|\bTask\.Wait(All|Any)\s*\(")]
+    private static partial Regex TaskBlocking();
+
+    [GeneratedRegex(@"\basync\s+(Task|ValueTask|void|IAsyncEnumerable)\b")]
+    private static partial Regex AsyncModifier();
+
+    [GeneratedRegex(@"\b(FromSql|FromSqlInterpolated|ExecuteSql|ExecuteSqlInterpolated|SqlQuery)(Async)?\s*(<[^>(]*>)?\s*\(\s*\$")]
+    private static partial Regex InterpolatedEfSql();
+
+    [GeneratedRegex(@"\b(FromSqlRaw|ExecuteSqlRaw|SqlQueryRaw)(Async)?\b")]
+    private static partial Regex RawEfSql();
+
+    /// <summary>static 但不是 readonly 或 const 的欄位宣告，取出欄位名稱。</summary>
+    [GeneratedRegex(@"\bstatic\s+(?!readonly\b)(?:volatile\s+)?[\w.<>,\[\]?]+\s+(\w+)\s*(?:=(?!>)[^;]*)?;")]
+    private static partial Regex MutableStaticField();
+}
