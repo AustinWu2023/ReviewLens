@@ -40,7 +40,7 @@ public sealed record ReviewAdviceRejection(
 
 /// <summary>送給 LLM 的單一官方片段。</summary>
 /// <param name="Label">代號，例如 E1。</param>
-/// <param name="Source">片段的來源：診斷的引用，或以程式碼內容檢索到的相關片段。</param>
+/// <param name="Source">片段的來源：診斷的引用、以程式碼內容檢索到的相關片段，或 LLM 挑選的片段。</param>
 /// <param name="Content">片段內容，用來確認送出的是哪一條規範（同一章節可能有多條）。</param>
 public sealed record EvidenceTrace(
     string Label,
@@ -59,4 +59,7 @@ public enum EvidenceSource
 
     /// <summary>以程式碼內容檢索到的相關片段。</summary>
     Related,
+
+    /// <summary>由 LLM 依程式碼挑選的片段（開啟 AI 額外問題時）。</summary>
+    Selected,
 }

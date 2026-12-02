@@ -27,7 +27,7 @@ public sealed class OllamaOptions
     public int ChatContextLength { get; init; } = 16384;
 
     /// <summary>
-    /// 送給模型的程式碼長度上限（字元）。context 要放得下程式碼、最多 6 個官方片段、指示與輸出；
+    /// 送給模型的程式碼長度上限（字元）。context 要放得下程式碼、最多 8 個官方片段、指示與輸出；
     /// 實測 C# 約 4 個字元一個 token（20,000 字元約 4,600 token），24,000 字元加上片段、指示與輸出約 12,000 token。
     /// 調整 <see cref="ChatContextLength"/> 時一併調整。
     /// </summary>
@@ -57,8 +57,15 @@ public sealed class OllamaOptions
     /// </summary>
     public bool SeparateGuidelineCheck { get; init; } = true;
 
-    /// <summary>獨立規範檢查最多檢查幾個官方片段（每個片段一次呼叫）。</summary>
-    public int MaxGuidelineChecks { get; init; } = 6;
+    /// <summary>獨立規範檢查最多檢查幾個官方片段（每個片段一次呼叫）：規則查詢的 6 個片段，加上 LLM 挑選的 2 個。</summary>
+    public int MaxGuidelineChecks { get; init; } = 8;
+
+    /// <summary>
+    /// 開啟額外問題時，是否另外由 LLM 挑選可能違反的規範（描述問題後重新排序候選片段、從章節目錄挑選章節），
+    /// 補足規則查詢沒有涵蓋的寫法；每次 Review 多 3 次 LLM 呼叫。
+    /// 原型實驗中，驗證案例的預期條目送出比例由 54.2% 提升到 75.0%，原本送出的條目沒有被擠掉，因此預設開啟。
+    /// </summary>
+    public bool SelectGuidelines { get; init; } = true;
 
     /// <summary>呼叫 Ollama 的逾時秒數；本機模型第一次載入可能較慢。</summary>
     public int TimeoutSeconds { get; init; } = 120;

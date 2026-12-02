@@ -29,6 +29,7 @@ public static class ReviewResponseMapper
     {
         AppReviews.CreateReview.EvidenceSource.Diagnostic => EvidenceSource.Diagnostic,
         AppReviews.CreateReview.EvidenceSource.Related => EvidenceSource.Related,
+        AppReviews.CreateReview.EvidenceSource.Selected => EvidenceSource.Selected,
         _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
     };
 

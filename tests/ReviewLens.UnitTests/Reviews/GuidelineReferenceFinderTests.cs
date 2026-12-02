@@ -99,8 +99,115 @@ public sealed class GuidelineReferenceFinderTests
     private static CodeDiagnostic Diagnostic(string id, params string[] guidelinePaths) =>
         new(id, "title", "message", ReviewLens.Domain.Reviews.FindingSeverity.Warning, 1, 1, "Test", guidelinePaths);
 
+    [Fact]
+    public async Task Select_TakesTheRerankedCandidate_ThenTheBestChunkOfThePickedSection()
+    {
+        var first = Hit(NamingDocument, "Names of Methods");
+        var second = Hit(NamingDocument, "Names of Properties");
+        var reranked = Hit(Guid.NewGuid(), "Project only properties you need");
+        var otherHeading = Hit(Guid.NewGuid(), "The DbContext lifetime");
+        var sectionHit = Hit(otherHeading.DocumentId, "Avoiding DbContext threading issues");
+        var retriever = new ScriptedRetriever(new Dictionary<string, IReadOnlyList<KnowledgeSearchHit>>
+        {
+            ["Load only the columns you need"] = [first, second],
+            ["Avoid loading whole entities"] = [second, reranked],
+            ["Two queries run in parallel on one DbContext"] = [otherHeading, sectionHit],
+        });
+        var selector = new FakeSelector(
+            ["Load only the columns you need", "Avoid loading whole entities"],
+            pickExcerpt: 2,
+            [new SectionPick(1, "Two queries run in parallel on one DbContext")]);
+        var catalog = new FixedSections(
+            new GuidelineSection("docs/naming.md", "Naming", "Names of Methods"),
+            new GuidelineSection("ef/dbcontext.md", "DbContext", "Avoiding DbContext threading issues"));
+        var finder = new GuidelineReferenceFinder(retriever, selector: selector, sectionCatalog: catalog);
+
+        var hits = await finder.SelectAsync("class A { }", [], "net8.0", CancellationToken.None);
+
+        Assert.Equal([reranked, sectionHit], hits);
+        Assert.Equal([first, second, reranked], selector.Candidates);
+        Assert.All(retriever.Filters, f =>
+        {
+            Assert.Equal(GuidelineReferenceFinder.RelatedKinds, f!.Kinds);
+            Assert.Equal("net8.0", f.TargetFramework);
+        });
+        Assert.Equal(["ef/dbcontext.md"], retriever.Filters[^1]!.SourcePaths);
+        Assert.Equal(GuidelineReferenceFinder.RelatedKinds, catalog.Filter!.Kinds);
+    }
+
+    [Fact]
+    public async Task Select_SkipsPicksAlreadySent_AndKeepsTheOtherMethod_WhenOneFails()
+    {
+        var reranked = Hit(Guid.NewGuid(), "Project only properties you need");
+        var sectionHit = Hit(Guid.NewGuid(), "Avoiding DbContext threading issues");
+        var retriever = new ScriptedRetriever(new Dictionary<string, IReadOnlyList<KnowledgeSearchHit>>
+        {
+            ["problem"] = [reranked],
+            ["parallel queries"] = [sectionHit],
+        });
+        var catalog = new FixedSections(new GuidelineSection("ef/dbcontext.md", "DbContext", "Avoiding DbContext threading issues"));
+
+        var excluded = await new GuidelineReferenceFinder(
+                retriever, selector: new FakeSelector(["problem"], 0, [new SectionPick(0, "parallel queries")]), sectionCatalog: catalog)
+            .SelectAsync("x", [reranked.ChunkId], null, CancellationToken.None);
+        var afterFailure = await new GuidelineReferenceFinder(
+                retriever, selector: new FakeSelector(null, 0, [new SectionPick(0, "parallel queries")]), sectionCatalog: catalog)
+            .SelectAsync("x", [], null, CancellationToken.None);
+
+        Assert.Equal([sectionHit], excluded);
+        Assert.Equal([sectionHit], afterFailure);
+    }
+
+    [Fact]
+    public async Task Select_ReturnsNothing_WithoutSelector_OrWhenTheSectionHasNoMatchingChunk()
+    {
+        var retriever = new ScriptedRetriever(new Dictionary<string, IReadOnlyList<KnowledgeSearchHit>>
+        {
+            ["parallel queries"] = [Hit(Guid.NewGuid(), "Another section")],
+        });
+        var catalog = new FixedSections(new GuidelineSection("ef/dbcontext.md", "DbContext", "Avoiding DbContext threading issues"));
+
+        var withoutSelector = await new GuidelineReferenceFinder(retriever, sectionCatalog: catalog).SelectAsync("x", [], null, CancellationToken.None);
+        var noMatch = await new GuidelineReferenceFinder(
+                retriever, selector: new FakeSelector([], 0, [new SectionPick(0, "parallel queries"), new SectionPick(5, "out of range")]), sectionCatalog: catalog)
+            .SelectAsync("x", [], null, CancellationToken.None);
+
+        Assert.Empty(withoutSelector);
+        Assert.Empty(noMatch);
+        Assert.Equal(["parallel queries"], retriever.Queries);
+    }
+
     private static KnowledgeSearchHit Hit(Guid document, string heading) =>
         new(Guid.NewGuid(), document, "Doc", heading, "...", "https://learn.microsoft.com/x", null, 0.5);
+
+    /// <summary>problems 為 null 時，描述問題的呼叫失敗。</summary>
+    private sealed class FakeSelector(IReadOnlyList<string>? problems, int? pickExcerpt, IReadOnlyList<SectionPick> sections) : IGuidelineSelector
+    {
+        public IReadOnlyList<KnowledgeSearchHit> Candidates { get; private set; } = [];
+
+        public Task<IReadOnlyList<string>> DescribeProblemsAsync(string code, CancellationToken cancellationToken) =>
+            problems is null ? throw new HttpRequestException("Ollama 未啟動") : Task.FromResult(problems);
+
+        public Task<int?> PickExcerptAsync(string code, IReadOnlyList<KnowledgeSearchHit> candidates, CancellationToken cancellationToken)
+        {
+            Candidates = candidates;
+            return Task.FromResult(pickExcerpt);
+        }
+
+        public Task<IReadOnlyList<SectionPick>> PickSectionsAsync(string code, IReadOnlyList<GuidelineSection> catalog, CancellationToken cancellationToken) =>
+            Task.FromResult(sections);
+    }
+
+    private sealed class FixedSections(params GuidelineSection[] sections) : IGuidelineSectionCatalog
+    {
+        public KnowledgeSearchFilter? Filter { get; private set; }
+
+        public Task<IReadOnlyList<GuidelineSection>> ListSectionsAsync(KnowledgeSearchFilter? filter, CancellationToken cancellationToken)
+        {
+            Filter = filter;
+            return Task.FromResult<IReadOnlyList<GuidelineSection>>(sections);
+        }
+    }
 
     private sealed class FixedQueries(params string[] queries) : IGuidelineQueryBuilder
     {

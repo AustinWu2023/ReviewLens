@@ -10,7 +10,7 @@ namespace ReviewLens.Infrastructure.Knowledge;
 /// 記憶體版本的知識庫：以記憶體保存文件，用關鍵字比對做檢索（英文以單字、中日韓文字以雙字切詞）。
 /// 沒有同時設定 PostgreSQL 與 Ollama 時使用（例如測試環境）；兩者都設定時改用 pgvector。
 /// </summary>
-public sealed class InMemoryKnowledgeStore : IKnowledgeRepository, IKnowledgeRetriever
+public sealed class InMemoryKnowledgeStore : IKnowledgeRepository, IKnowledgeRetriever, IGuidelineSectionCatalog
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<KnowledgeDocumentId, KnowledgeDocument> _documents = [];
@@ -40,6 +40,26 @@ public sealed class InMemoryKnowledgeStore : IKnowledgeRepository, IKnowledgeRet
         }
 
         return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<GuidelineSection>> ListSectionsAsync(KnowledgeSearchFilter? filter, CancellationToken cancellationToken)
+    {
+        List<KnowledgeDocument> snapshot;
+        lock (_gate)
+        {
+            snapshot = [.. _documents.Values.Where(d => d.SourcePath is not null &&
+                (filter is null || filter.MatchesDocument(d.SourcePath, d.Category, d.RuleId?.Value, KnowledgeMetadataMapper.ToKind(d.Kind), d.TargetFramework)))];
+        }
+
+        IReadOnlyList<GuidelineSection> sections = snapshot
+            .OrderBy(d => d.SourcePath, StringComparer.Ordinal)
+            .SelectMany(d => d.Chunks
+                .Where(c => c.Heading is not null)
+                .OrderBy(c => c.ChunkIndex)
+                .Select(c => new GuidelineSection(d.SourcePath!, d.Title, c.Heading!)))
+            .Distinct()
+            .ToList();
+        return Task.FromResult(sections);
     }
 
     public Task<SearchKnowledgeResult> SearchAsync(

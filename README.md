@@ -171,7 +171,8 @@ Development 環境的設定在 `src/ReviewLens.Api/appsettings.Development.json`
 | `ChatModel` | `qwen3.6:35b-a3b` | 產生 Review 的模型 |
 | `AllowAdditionalFindings` | `false` | 是否讓模型提出 Roslyn 以外的額外問題，見 [LLM 規範檢查](docs/llm-review.md#額外問題規範檢查) |
 | `SeparateGuidelineCheck` | `true` | 額外問題改為每段規範各檢查一次 |
-| `MaxGuidelineChecks` | 6 | 每次 Review 最多檢查幾段規範 |
+| `MaxGuidelineChecks` | 8 | 每次 Review 最多檢查幾段規範 |
+| `SelectGuidelines` | `true` | 開啟額外問題時，另外由 LLM 挑選最多 2 段可能違反的規範（每次 Review 多 3 次 LLM 呼叫），見 [LLM 挑選的規範](docs/llm-review.md#llm-挑選的規範) |
 | `ChatContextLength`／`MaxOutputTokens` | 16384／1500 | 模型的 context 長度與輸出上限 |
 | `MaxCodeLength` | 24000 | 送給模型的程式碼長度上限（字元）；調整 context 長度時一併調整 |
 | `ChatThink` | `false` | 關閉推論模型的思考模式；不支援思考模式的模型請設為 `null` |
@@ -481,7 +482,7 @@ JUDGE_URL=http://localhost:11434 JUDGE_MODEL=qwen3.6:35b-a3b \
 | Code Review（預設設定，Demo 7 個案例） | 1.39 秒 | 2.37 秒 |
 | Code Review（開啟額外問題） | 11.3 秒 | 16.9 秒 |
 
-- Review 的耗時大多花在 LLM（預設設定約 87%），Roslyn 分析、Embedding 與資料庫合計約 0.2 秒；開啟額外問題時，每次 Review 要多呼叫最多 6 次規範檢查。
+- Review 的耗時大多花在 LLM（預設設定約 87%），Roslyn 分析、Embedding 與資料庫合計約 0.2 秒；開啟額外問題時，每次 Review 要多呼叫最多 8 次規範檢查，以及 3 次挑選規範的呼叫。
 - 模型閒置 5 分鐘後 Ollama 會卸載模型，之後的第一次 Review 約 5 秒、開啟額外問題約 16 秒（載入模型）。
 - 量測方式見 [`docs/performance.md`](docs/performance.md)：
 
