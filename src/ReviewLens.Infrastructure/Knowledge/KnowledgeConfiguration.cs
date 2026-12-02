@@ -23,6 +23,7 @@ internal sealed class KnowledgeDocumentConfiguration : IEntityTypeConfiguration<
         builder.Property(d => d.Category).HasMaxLength(100);
         builder.Property(d => d.RuleId).HasMaxLength(10).HasConversion(r => r!.Value, value => RuleId.Create(value));
         builder.Property(d => d.TargetFramework).HasMaxLength(100);
+        builder.Property(d => d.Kind).HasConversion<string>().HasMaxLength(30).IsRequired();
         builder.Property(d => d.ContentHash).HasMaxLength(64).IsRequired()
             .HasConversion(h => h.Value, value => ContentHash.FromHex(value));
         builder.Property(d => d.ImportedAt).IsRequired();
@@ -60,6 +61,7 @@ internal sealed class KnowledgeChunkConfiguration : IEntityTypeConfiguration<Kno
         builder.Property(c => c.ChunkIndex).IsRequired();
         builder.Property(c => c.Heading).HasMaxLength(500);
         builder.Property(c => c.Content).IsRequired();
+        builder.Property(c => c.Strength).HasConversion<string>().HasMaxLength(20);
 
         builder.Property<Vector?>(Embedding).HasColumnType($"vector({EmbeddingDimensions})");
         builder.Property<string?>(EmbeddingModel).HasMaxLength(200);

@@ -1,5 +1,6 @@
+using System.Text.RegularExpressions;
 using ReviewLens.Application.Knowledge;
-using ReviewLens.Domain.Knowledge;
+using KnowledgeChunkId = ReviewLens.Domain.Knowledge.KnowledgeChunkId;
 using ReviewLens.Domain.Reviews;
 
 namespace ReviewLens.Application.Reviews.CreateReview;
@@ -7,18 +8,21 @@ namespace ReviewLens.Application.Reviews.CreateReview;
 /// <summary>
 /// 為 Review 找出官方文件片段：
 /// <list type="bullet">
-/// <item>診斷的引用：先由規則編號（白名單的 ruleId）或規則本身指定的文件決定「哪幾份文件」，再在這些文件內檢索最相關的片段（Metadata 篩選）。</item>
+/// <item>診斷的引用：規則本身指定文件時（ReviewLens 規則）在那些文件內檢索；CA／IDE 規則則在知識庫中規則編號相同的規則頁內檢索（Metadata 篩選）。</item>
 /// <item>給 LLM 的額外參考：依程式碼結構產生規範查詢（<see cref="IGuidelineQueryBuilder"/>），各查一次後以 RRF 合併；
-/// 沒有可辨識的結構時，才以程式碼內容檢索。只在一般規範文件內檢索，不含 CA／IDE 規則頁：
-/// 那些規則由分析器檢查，引用已隨診斷提供，放進額外參考只會佔掉其他規範的名額。</item>
+/// 沒有可辨識的結構時，才以程式碼內容檢索。只在官方建議與程式碼風格文件內檢索，不含 Analyzer 規則頁：
+/// 那些規則由分析器檢查，引用已隨診斷提供，放進額外參考只會佔掉其他規範的名額。
+/// 指定目標框架時，排除最低適用版本比它新的文件（例如 net8.0 不參考 HybridCache）。</item>
 /// </list>
 /// 查詢失敗（例如 Ollama 未啟動）時不讓 Review 失敗，只計數。
 /// </summary>
-public sealed class GuidelineReferenceFinder(
+public sealed partial class GuidelineReferenceFinder(
     IKnowledgeRetriever retriever,
-    IKnowledgeSourceCatalog catalog,
     IGuidelineQueryBuilder? queryBuilder = null)
 {
+    /// <summary>額外參考的檢索範圍：Analyzer 規則頁的引用已隨診斷提供。</summary>
+    public static readonly IReadOnlyList<GuidelineKind> RelatedKinds = [GuidelineKind.DesignGuideline, GuidelineKind.CodingStyle];
+
     /// <summary>以程式碼檢索時只取前段，避免超過 Embedding 模型的長度上限。</summary>
     public const int MaxCodeQueryLength = 1500;
 
@@ -45,12 +49,8 @@ public sealed class GuidelineReferenceFinder(
 
         foreach (var diagnostic in diagnostics.DistinctBy(d => d.Id))
         {
-            var paths = diagnostic.GuidelinePaths
-                .Concat(catalog.FindByRuleId(diagnostic.Id).Select(s => s.Path))
-                .Distinct(StringComparer.Ordinal)
-                .ToList();
-
-            if (paths.Count == 0)
+            var filter = FilterFor(diagnostic);
+            if (filter is null)
             {
                 hits[diagnostic.Id] = [];
                 continue;
@@ -62,7 +62,7 @@ public sealed class GuidelineReferenceFinder(
                     $"{diagnostic.Id} {diagnostic.Title}. {diagnostic.Message}",
                     topK: 1,
                     strategy: null,
-                    new KnowledgeSearchFilter(SourcePaths: paths),
+                    filter,
                     cancellationToken);
                 hits[diagnostic.Id] = result.Hits;
             }
@@ -76,12 +76,23 @@ public sealed class GuidelineReferenceFinder(
         return new GuidelineReferences(hits, failed);
     }
 
+    /// <summary>
+    /// 診斷引用的檢索範圍：規則本身指定的文件優先；否則以規則編號找規則頁。
+    /// 編譯器錯誤（CSxxxx）等不是 CA／IDE 格式的編號沒有規則頁，回傳 null 表示不檢索。
+    /// </summary>
+    internal static KnowledgeSearchFilter? FilterFor(CodeDiagnostic diagnostic) =>
+        diagnostic.GuidelinePaths.Count > 0 ? new KnowledgeSearchFilter(SourcePaths: diagnostic.GuidelinePaths.Distinct(StringComparer.Ordinal).ToList())
+        : AnalyzerRuleId().IsMatch(diagnostic.Id) ? new KnowledgeSearchFilter(RuleIds: [diagnostic.Id])
+        : null;
+
     /// <summary>檢索與程式碼相關的規範片段，作為 LLM 的額外參考；同一章節最多保留 2 個片段；失敗時回傳空清單。</summary>
-    public async Task<IReadOnlyList<KnowledgeSearchHit>> FindRelatedAsync(string code, int topK, CancellationToken cancellationToken)
+    /// <param name="targetFramework">Review 的目標框架；null 時不依版本排除文件。</param>
+    public async Task<IReadOnlyList<KnowledgeSearchHit>> FindRelatedAsync(
+        string code, int topK, string? targetFramework, CancellationToken cancellationToken)
     {
         try
         {
-            var filter = new KnowledgeSearchFilter(SourcePaths: catalog.Sources.Where(s => s.RuleId is null).Select(s => s.Path).ToList());
+            var filter = new KnowledgeSearchFilter(Kinds: RelatedKinds, TargetFramework: targetFramework);
             var queries = queryBuilder?.BuildQueries(code).Take(MaxGuidelineQueries).ToList() ?? [];
             if (queries.Count == 0)
             {
@@ -134,6 +145,9 @@ public sealed class GuidelineReferenceFinder(
         hit.Heading is null ? hit.Title : $"{hit.Title} › {hit.Heading}",
         hit.SourceUrl,
         new KnowledgeChunkId(hit.ChunkId));
+
+    [GeneratedRegex(@"^(CA|IDE)\d{4}$")]
+    private static partial Regex AnalyzerRuleId();
 }
 
 /// <summary>各診斷編號找到的官方文件片段。</summary>

@@ -386,6 +386,9 @@ curl "http://localhost:5080/api/knowledge/search?query=class%20name%20PascalCase
 # 只在指定的文件內檢索（sourcePath 可重複指定，最多 20 個）
 curl -G http://localhost:5080/api/knowledge/search --data-urlencode "query=ConfigureAwait" \
   --data-urlencode "sourcePath=docs/fundamentals/code-analysis/quality-rules/ca2007.md"
+
+# 依 metadata 篩選：命名類的設計指南中，❌ DO NOT 的條目
+curl "http://localhost:5080/api/knowledge/search?query=class%20name%20prefix&category=Naming&kind=DesignGuideline&strength=DoNot"
 ```
 
 匯入：
@@ -393,11 +396,17 @@ curl -G http://localhost:5080/api/knowledge/search --data-urlencode "query=Confi
 - `sourcePath` 與 `sourceRevision` 必填；`sourcePath` 必須在白名單內，`sourceUrl` 必須與白名單記錄的 Learn 網址相同，否則回傳 400。
 - 先清除 DocFX 語法（`:::code`、`[!INCLUDE]`、`> [!NOTE]`、`<xref:>`、連結網址等），再依 H2/H3 標題切塊，並用 bge-m3 為每個片段產生向量。
 - 章節內有兩條以上規範條目時，再**以條目切塊**：設計指南以 ✔️／❌ 開頭的規範（含表格列）、程式碼慣例的頂層清單項目各自成為一個片段，讓引用與規範檢查都能對準單一規範。
-- 以 `sourcePath` 判斷是否為同一份文件：內容與切塊結果都沒變時回傳 `Unchanged`；內容或切塊方式改變時取代舊版並回傳 `Updated`。
+- 以 `sourcePath` 判斷是否為同一份文件：內容、切塊結果與 metadata 都沒變時回傳 `Unchanged`；任一項改變時取代舊版並回傳 `Updated`。
+- Metadata：`category`、`ruleId`、`targetFramework`、`kind` 沒有指定時使用白名單的設定。
+  - `kind`（規則類型）：`AnalyzerRule`（CA／IDE 規則頁，一定有 `ruleId`）、`DesignGuideline`（官方設計與使用建議）、`CodingStyle`（C# 程式碼風格慣例）。`kind` 與 `ruleId` 不一致時回傳 400。
+  - `targetFramework`：最低適用版本（netX.Y），例如 HybridCache 文件為 `net9.0`；沒有版本限制的文件不填。
+  - 每個片段另外記錄規範強度 `strength`：由開頭的 ✔️ DO、✔️ CONSIDER、❌ AVOID、❌ DO NOT 辨識為 `Do`、`Consider`、`Avoid`、`DoNot`，沒有標記時為 null。
 
 查詢：
 
-- 結果包含片段內容、章節、來源網址與分數；同一份文件最多回傳 2 個片段（只指定一份文件時不限）。
+- 結果包含片段內容、章節、來源網址、分數與 metadata（`category`、`ruleId`、`kind`、`strength`、`targetFramework`）；同一份文件最多回傳 2 個片段（篩選後只剩一份文件時不限）。
+- 篩選參數：`sourcePath`、`category`（不分大小寫）、`ruleId`、`kind`、`strength` 可重複指定，同一參數的多個值之間為 OR，不同參數之間為 AND；`targetFramework` 會排除最低適用版本比它新的文件。
+- Review 也使用這些 metadata：診斷引用以 `ruleId` 找規則頁（RL 規則用規則指定的文件）；給 AI 的額外參考只在 `DesignGuideline` 與 `CodingStyle` 文件內檢索，並依 Review 的 `targetFramework` 排除不適用的版本限定文件。
 - `mode` 指定檢索策略（PostgreSQL + Ollama 時才支援 `Vector` 與 `Hybrid`）：
 
   | `mode` | 做法 | `score` 的意義 |
@@ -563,7 +572,7 @@ flowchart TB
 | [`Directory.Packages.props`](Directory.Packages.props) | 集中管理 NuGet 套件版本 |
 | [`global.json`](global.json)、[`nuget.config`](nuget.config)、[`dotnet-tools.json`](dotnet-tools.json) | 鎖定 .NET SDK 版本、只使用 nuget.org、專案使用的 .NET 工具（dotnet-ef） |
 | [`.env.example`](.env.example) | 環境變數範本（複製為 `.env` 使用） |
-| [`datasets/microsoft-docs/sources.json`](datasets/microsoft-docs/sources.json) | 知識庫文件白名單（路徑、Learn 網址、分類、規則編號、固定的 commit） |
+| [`datasets/microsoft-docs/sources.json`](datasets/microsoft-docs/sources.json) | 知識庫文件白名單（路徑、Learn 網址、分類、規則類型、規則編號、最低適用版本、固定的 commit） |
 | [`datasets/retrieval-eval/`](datasets/retrieval-eval/)、[`datasets/review-eval/`](datasets/review-eval/) | 檢索評估題目、Review 評估案例 |
 | [`datasets/review-demo/`](datasets/review-demo/) | 公開 Code Review Demo 與預期結果 |
 | [`tools/ReviewLens.Evaluation/`](tools/ReviewLens.Evaluation/) | 離線檢索排序評估 CLI；計算 NDCG、Fidelity 與 Holes，不會隨 API 部署 |

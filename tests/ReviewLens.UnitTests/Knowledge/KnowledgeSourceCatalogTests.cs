@@ -52,13 +52,60 @@ public sealed partial class KnowledgeSourceCatalogTests
         File.WriteAllText(path, """
             {
               "repositories": [{ "name": "dotnet/docs", "url": "https://github.com/dotnet/docs.git", "revision": "0", "license": "CC-BY-4.0", "directory": "dotnet-docs" }],
-              "documents": [{ "repository": "someone/else", "path": "a.md", "learnUrl": "https://learn.microsoft.com/dotnet/a", "category": "Naming", "ruleId": null }]
+              "documents": [{ "repository": "someone/else", "path": "a.md", "learnUrl": "https://learn.microsoft.com/dotnet/a", "category": "Naming", "ruleId": null, "kind": "DesignGuideline" }]
             }
             """);
         try
         {
             var error = Assert.Throws<InvalidOperationException>(() => JsonKnowledgeSourceCatalog.Load(path));
             Assert.Contains("someone/else", error.Message);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("\"ruleId\": null, \"kind\": \"AnalyzerRule\"")]
+    [InlineData("\"ruleId\": \"CA2007\", \"kind\": \"DesignGuideline\"")]
+    public void Load_RejectsKindInconsistentWithRuleId(string fields)
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => LoadSingle(fields));
+        Assert.Contains("a.md", error.Message);
+    }
+
+    [Fact]
+    public void Load_RequiresKind() =>
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => LoadSingle("\"ruleId\": null"));
+
+    [Fact]
+    public void Kinds_AreConsistentWithRuleIds_AndStyleDocumentsAreCodingStyle()
+    {
+        Assert.All(Catalog.Sources, s => Assert.Equal(s.RuleId is not null, s.Kind == ReviewLens.Application.Knowledge.GuidelineKind.AnalyzerRule));
+        Assert.Equal(
+            ["docs/csharp/fundamentals/coding-style/coding-conventions.md", "docs/csharp/fundamentals/coding-style/identifier-names.md", "docs/fundamentals/code-analysis/style-rules/index.md"],
+            Catalog.Sources.Where(s => s.Kind == ReviewLens.Application.Knowledge.GuidelineKind.CodingStyle).Select(s => s.Path).Order().ToList());
+    }
+
+    [Fact]
+    public void OnlyVersionSpecificDocuments_HaveTargetFramework() =>
+        Assert.Equal(
+            [("aspnetcore/performance/caching/hybrid.md", "net9.0")],
+            Catalog.Sources.Where(s => s.TargetFramework is not null).Select(s => (s.Path, s.TargetFramework!)).ToList());
+
+    private static JsonKnowledgeSourceCatalog LoadSingle(string fields)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"sources-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, $$"""
+            {
+              "repositories": [{ "name": "dotnet/docs", "url": "https://github.com/dotnet/docs.git", "revision": "0", "license": "CC-BY-4.0", "directory": "dotnet-docs" }],
+              "documents": [{ "repository": "dotnet/docs", "path": "a.md", "learnUrl": "https://learn.microsoft.com/dotnet/a", "category": "Naming", {{fields}} }]
+            }
+            """);
+        try
+        {
+            return JsonKnowledgeSourceCatalog.Load(path);
         }
         finally
         {

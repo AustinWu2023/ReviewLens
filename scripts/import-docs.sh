@@ -33,8 +33,8 @@ echo "匯入 $(jq '.documents | length' "$SOURCES") 份文件（$(jq '.repositor
 failed=0
 total_ms=0
 total_chunks=0
-# ruleId 可能是空字串，放在最後一欄：read 會把連續的 tab 視為一個分隔，空欄位在中間會讓後面的欄位錯位。
-while IFS=$'\t' read -r path learn_url category directory revision rule_id; do
+# ruleId、targetFramework 可能沒有值，以 "-" 代替：read 會把連續的 tab 視為一個分隔，空欄位會讓後面的欄位錯位。
+while IFS=$'\t' read -r path learn_url category kind directory revision rule_id target_framework; do
   file="$ROOT/datasets/microsoft-docs/$directory/$path"
   payload=$(jq -n \
     --arg title "$(title_of "$file")" \
@@ -44,8 +44,12 @@ while IFS=$'\t' read -r path learn_url category directory revision rule_id; do
     --arg sourceRevision "$revision" \
     --arg category "$category" \
     --arg ruleId "$rule_id" \
+    --arg kind "$kind" \
+    --arg targetFramework "$target_framework" \
     '{title: $title, sourceUrl: $sourceUrl, content: $content, sourcePath: $sourcePath,
-      sourceRevision: $sourceRevision, category: $category, ruleId: (if $ruleId == "" then null else $ruleId end)}')
+      sourceRevision: $sourceRevision, category: $category, kind: $kind,
+      ruleId: (if $ruleId == "-" then null else $ruleId end),
+      targetFramework: (if $targetFramework == "-" then null else $targetFramework end)}')
 
   response=$(curl -s -w '\n%{http_code} %{time_total}' -X POST "$BASE_URL/api/knowledge/import" \
     -H 'Content-Type: application/json' --data-binary "$payload")
@@ -63,7 +67,7 @@ while IFS=$'\t' read -r path learn_url category directory revision rule_id; do
     failed=1
   fi
 done < <(jq -r '(.repositories | map({key: .name, value: .}) | from_entries) as $repos
-  | .documents[] | [.path, .learnUrl, .category, $repos[.repository].directory, $repos[.repository].revision, (.ruleId // "")] | @tsv' "$SOURCES")
+  | .documents[] | [.path, .learnUrl, .category, .kind, $repos[.repository].directory, $repos[.repository].revision, (.ruleId // "-"), (.targetFramework // "-")] | @tsv' "$SOURCES")
 
 [[ $failed -eq 0 ]] || { echo "❌ 部分文件匯入失敗" >&2; exit 1; }
 echo "✅ 匯入完成：${total_chunks} 個片段，API 耗時合計 ${total_ms} ms"

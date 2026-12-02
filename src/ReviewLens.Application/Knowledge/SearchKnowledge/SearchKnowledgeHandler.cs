@@ -4,10 +4,13 @@ namespace ReviewLens.Application.Knowledge.SearchKnowledge;
 public sealed class SearchKnowledgeHandler(IKnowledgeRetriever retriever)
 {
     public Task<SearchKnowledgeResult> HandleAsync(SearchKnowledgeQuery query, CancellationToken cancellationToken) =>
-        retriever.SearchAsync(
-            query.Query,
-            query.TopK,
-            query.Strategy,
-            query.SourcePaths is null ? null : new KnowledgeSearchFilter(query.SourcePaths),
-            cancellationToken);
+        retriever.SearchAsync(query.Query, query.TopK, query.Strategy, ToFilter(query), cancellationToken);
+
+    /// <summary>沒有任何篩選條件時回傳 null（不限範圍）。</summary>
+    internal static KnowledgeSearchFilter? ToFilter(SearchKnowledgeQuery query)
+    {
+        var filter = new KnowledgeSearchFilter(
+            query.SourcePaths, query.Categories, query.RuleIds, query.Kinds, query.Strengths, query.TargetFramework);
+        return filter == new KnowledgeSearchFilter() ? null : filter;
+    }
 }

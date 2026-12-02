@@ -11,9 +11,6 @@ public interface IKnowledgeSourceCatalog
 
     /// <summary>白名單內的所有文件。</summary>
     IReadOnlyCollection<KnowledgeSource> Sources { get; }
-
-    /// <summary>找出對應某個規則編號（例如 CA2000、IDE1006）的文件。</summary>
-    IReadOnlyList<KnowledgeSource> FindByRuleId(string ruleId);
 }
 
 /// <summary>白名單使用的官方 GitHub Repository。</summary>
@@ -30,4 +27,13 @@ public sealed record KnowledgeRepository(string Name, string Url, string Revisio
 /// <param name="Category">分類，例如 Naming、Async。</param>
 /// <param name="RuleId">對應的 CAxxxx / IDExxxx 規則編號，可為 null。</param>
 /// <param name="Repository">文件所在的 Repository 名稱。</param>
-public sealed record KnowledgeSource(string Path, string LearnUrl, string Category, string? RuleId, string Repository = "dotnet/docs");
+/// <param name="Kind">規則類型；有規則編號的一定是 AnalyzerRule。</param>
+/// <param name="TargetFramework">最低適用的目標框架（netX.Y）；null 表示不限版本。</param>
+public sealed record KnowledgeSource(
+    string Path,
+    string LearnUrl,
+    string Category,
+    string? RuleId,
+    string Repository = "dotnet/docs",
+    GuidelineKind Kind = GuidelineKind.DesignGuideline,
+    string? TargetFramework = null);

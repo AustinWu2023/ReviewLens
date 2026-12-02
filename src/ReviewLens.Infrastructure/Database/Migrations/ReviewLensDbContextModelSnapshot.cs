@@ -64,6 +64,11 @@ namespace ReviewLens.Infrastructure.Database.Migrations
                         .HasColumnName("search_vector")
                         .HasComputedColumnSql("setweight(to_tsvector('english', coalesce(heading, '')), 'A') || setweight(to_tsvector('english', content), 'B')", true);
 
+                    b.Property<string>("Strength")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("strength");
+
                     b.HasKey("Id")
                         .HasName("pk_knowledge_chunks");
 
@@ -105,6 +110,12 @@ namespace ReviewLens.Infrastructure.Database.Migrations
                     b.Property<DateTimeOffset>("ImportedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("imported_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
 
                     b.Property<string>("RuleId")
                         .HasMaxLength(10)
