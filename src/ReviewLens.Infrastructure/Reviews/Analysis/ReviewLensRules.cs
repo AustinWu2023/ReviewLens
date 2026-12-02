@@ -344,18 +344,20 @@ public sealed class NamingAnalyzer : DiagnosticAnalyzer
         {
             if (!IsPascalCase(field.Name))
             {
-                context.ReportDiagnostic(Diagnostic.Create(ReviewLensRules.PublicFieldPascalCase, location, field.Name));
+                context.ReportDiagnostic(Diagnostic.Create(
+                    ReviewLensRules.PublicFieldPascalCase, location, Rename("欄位", field.Name, IdentifierNames.ToPascalCase(field.Name)), field.Name));
             }
 
             return;
         }
 
-        var (kind, expected, follows) = field switch
+        var (kind, expected, follows, suggested) = field switch
         {
-            { IsConst: true } => ("constant", "PascalCase", IsPascalCase(field.Name)),
-            { IsStatic: true } when IsThreadStatic(field) => ("thread static field", "t_camelCase", HasPrefixedCamelCase(field.Name, "t_")),
-            { IsStatic: true } => ("static field", "s_camelCase", HasPrefixedCamelCase(field.Name, "s_")),
-            _ => ("field", "_camelCase", HasPrefixedCamelCase(field.Name, "_")),
+            { IsConst: true } => ("constant", "PascalCase", IsPascalCase(field.Name), IdentifierNames.ToPascalCase(field.Name)),
+            { IsStatic: true } when IsThreadStatic(field) =>
+                ("thread static field", "t_camelCase", HasPrefixedCamelCase(field.Name, "t_"), "t_" + IdentifierNames.ToCamelCase(field.Name)),
+            { IsStatic: true } => ("static field", "s_camelCase", HasPrefixedCamelCase(field.Name, "s_"), "s_" + IdentifierNames.ToCamelCase(field.Name)),
+            _ => ("field", "_camelCase", HasPrefixedCamelCase(field.Name, "_"), "_" + IdentifierNames.ToCamelCase(field.Name)),
         };
 
         if (!follows)
@@ -366,7 +368,9 @@ public sealed class NamingAnalyzer : DiagnosticAnalyzer
                 Accessibility.ProtectedAndInternal => "Private protected",
                 _ => "Private",
             };
-            context.ReportDiagnostic(Diagnostic.Create(ReviewLensRules.PrivateFieldConvention, location, field.Name, $"{access} {kind}", expected));
+            var label = field switch { { IsConst: true } => "常數", { IsStatic: true } => "static 欄位", _ => "欄位" };
+            context.ReportDiagnostic(Diagnostic.Create(
+                ReviewLensRules.PrivateFieldConvention, location, Rename(label, field.Name, suggested), field.Name, $"{access} {kind}", expected));
         }
     }
 
@@ -388,7 +392,10 @@ public sealed class NamingAnalyzer : DiagnosticAnalyzer
         {
             if (!(type.Name.Length >= 2 && type.Name[0] == 'I' && char.IsUpper(type.Name[1])))
             {
-                context.ReportDiagnostic(Diagnostic.Create(ReviewLensRules.InterfacePrefix, location, type.Name, ToPascalCase(type.Name)));
+                var pascal = IdentifierNames.ToPascalCase(type.Name);
+                var suggested = pascal.Length >= 2 && pascal[0] == 'I' && char.IsUpper(pascal[1]) ? pascal : "I" + pascal;
+                context.ReportDiagnostic(Diagnostic.Create(
+                    ReviewLensRules.InterfacePrefix, location, Rename("介面", type.Name, suggested), type.Name, suggested[1..]));
             }
 
             return;
@@ -396,7 +403,8 @@ public sealed class NamingAnalyzer : DiagnosticAnalyzer
 
         if (!IsPascalCase(type.Name))
         {
-            context.ReportDiagnostic(Diagnostic.Create(ReviewLensRules.TypePascalCase, location, type.Name));
+            context.ReportDiagnostic(Diagnostic.Create(
+                ReviewLensRules.TypePascalCase, location, Rename("型別", type.Name, IdentifierNames.ToPascalCase(type.Name)), type.Name));
         }
     }
 
@@ -418,8 +426,9 @@ public sealed class NamingAnalyzer : DiagnosticAnalyzer
         // 測試方法：單元測試最佳做法（Follow test naming standards）以「受測方法_情境_預期行為」命名，底線是慣例。
         if (!IsPascalCase(symbol.Name) && !IsTestMethod(symbol))
         {
-            var kind = symbol.Kind switch { SymbolKind.Property => "Property", SymbolKind.Event => "Event", _ => "Method" };
-            context.ReportDiagnostic(Diagnostic.Create(ReviewLensRules.MemberPascalCase, location, symbol.Name, kind));
+            var (kind, label) = symbol.Kind switch { SymbolKind.Property => ("Property", "屬性"), SymbolKind.Event => ("Event", "事件"), _ => ("Method", "方法") };
+            context.ReportDiagnostic(Diagnostic.Create(
+                ReviewLensRules.MemberPascalCase, location, Rename(label, symbol.Name, IdentifierNames.ToPascalCase(symbol.Name)), symbol.Name, kind));
         }
 
         if (symbol is IMethodSymbol method)
@@ -428,7 +437,9 @@ public sealed class NamingAnalyzer : DiagnosticAnalyzer
             {
                 if (parameter.Name != "_" && !IsCamelCase(parameter.Name) && SourceLocation(parameter) is { } parameterLocation)
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(ReviewLensRules.ParameterCamelCase, parameterLocation, parameter.Name));
+                    context.ReportDiagnostic(Diagnostic.Create(
+                        ReviewLensRules.ParameterCamelCase, parameterLocation,
+                        Rename("參數", parameter.Name, IdentifierNames.ToCamelCase(parameter.Name)), parameter.Name));
                 }
             }
         }
@@ -454,5 +465,12 @@ public sealed class NamingAnalyzer : DiagnosticAnalyzer
 
     public static bool IsCamelCase(string name) => name.Length > 0 && char.IsLower(name[0]) && !name.Contains('_');
 
-    private static string ToPascalCase(string name) => name.Length == 0 ? name : char.ToUpperInvariant(name[0]) + name[1..];
+    /// <summary>
+    /// 改名的修正方式由規則直接產生（新名稱是機械式轉換，模型常給錯，例如把 static 欄位改成 _camelCase）。
+    /// 無法產生合法的新名稱時（例如轉換後變成關鍵字）回傳 null，改由模型撰寫建議。
+    /// </summary>
+    private static ImmutableDictionary<string, string?>? Rename(string kind, string name, string suggested) =>
+        IdentifierNames.Validate(suggested, name) is { } valid
+            ? ReviewLensRules.Suggest($"將{(char.IsAsciiLetter(kind[0]) ? " " : "")}{kind} '{name}' 改為 '{valid}'，並一併更新所有使用到的地方。")
+            : null;
 }

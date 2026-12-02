@@ -95,7 +95,8 @@ ReviewLens 的 Finding 都來自 Roslyn 可以確認的診斷（`source: RoslynC
 
 ## 修正方式
 
-- `RL1007`、`RL1008`、`RL2001`～`RL2011`、`RL3001`～`RL3005`、`RL4001` 與 `RL5001` 的修正方式是機械式的（例如 `var` 改為明確型別、`"Hello, " + name` 改為 `$"Hello, {name}"`），由規則直接產生 `suggestion`，**不交給模型**：結果固定，也不會因為診斷變多而拖慢 Review。`summary` 會註明有幾項由規則提供。
+- `RL1001`～`RL1008`、`RL2001`～`RL2011`、`RL3001`～`RL3005`、`RL4001` 與 `RL5001` 的修正方式是機械式的（例如 `var` 改為明確型別、`"Hello, " + name` 改為 `$"Hello, {name}"`、static 欄位 `instanceCount` 改為 `s_instanceCount`），由規則直接產生 `suggestion`，**不交給模型**：結果固定，也不會因為診斷變多而拖慢 Review。`summary` 會註明有幾項由規則提供。
+- `RL1001`～`RL1006` 的新名稱只轉換大小寫、底線與前置詞，不改變單字：`user_service` → `UserService`、`MAX_ATTEMPTS` → `MaxAttempts`、參數 `OrderId` → `orderId`、`m_total` → `_total`、開頭的縮寫整段轉小寫（`IOStream` → `ioStream`）。轉換後不是合法識別碼或變成關鍵字時（例如參數 `Class` → `class`），改由 LLM 撰寫建議。
 - 其他診斷的修正方式由 LLM 撰寫，見 [LLM 改善建議](llm-review.md)。
 
 ## 注入類漏洞

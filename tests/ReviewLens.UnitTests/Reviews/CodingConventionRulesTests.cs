@@ -79,7 +79,7 @@ public sealed class CodingConventionRulesTests
     }
 
     [Fact]
-    public async Task OfficialAndNamingRules_LeaveSuggestionToLlm()
+    public async Task OfficialRules_LeaveSuggestionToLlm_WhileNamingRulesSuggestTheNewName()
     {
         var result = await AnalyzeAsync("""
             public class order_service
@@ -92,8 +92,77 @@ public sealed class CodingConventionRulesTests
             }
             """);
 
-        Assert.All(result.Diagnostics.Where(d => d.Id is "RL1002" or "CA1031"), d => Assert.Null(d.Suggestion));
+        Assert.Null(result.Diagnostics.Single(d => d.Id == "CA1031").Suggestion);
+        Assert.Equal("將型別 'order_service' 改為 'OrderService'，並一併更新所有使用到的地方。", result.Diagnostics.Single(d => d.Id == "RL1002").Suggestion);
     }
+
+    [Fact]
+    public async Task NamingRules_SuggestTheConventionalName()
+    {
+        var result = await AnalyzeAsync("""
+            public interface dataStore { void save_order(int OrderId); }
+            public sealed class Tracker
+            {
+                public static int defaultTimeout = 30;
+                public const int MAX_ATTEMPTS = 3;
+                private int Delay;
+                private static int instanceCount;
+                private static int _created;
+                [ThreadStatic] private static int depth;
+                private int m_total;
+                private const int retryDelay = 100;
+                public string display_name { get; set; } = "";
+
+                public int Sum(int Count) => Delay + instanceCount + _created + depth + m_total + retryDelay + Count;
+            }
+            """);
+
+        string Suggested(string name) =>
+            result.Diagnostics.Single(d => d.Message.Contains($"'{name}'", StringComparison.Ordinal) && d.Id.StartsWith("RL100", StringComparison.Ordinal)).Suggestion!;
+
+        Assert.Contains("'IDataStore'", Suggested("dataStore"));
+        Assert.Contains("'SaveOrder'", Suggested("save_order"));
+        Assert.Contains("'orderId'", Suggested("OrderId"));
+        Assert.Contains("'DefaultTimeout'", Suggested("defaultTimeout"));
+        Assert.Contains("'MaxAttempts'", Suggested("MAX_ATTEMPTS"));
+        Assert.Contains("'_delay'", Suggested("Delay"));
+        Assert.Equal("將 static 欄位 'instanceCount' 改為 's_instanceCount'，並一併更新所有使用到的地方。", Suggested("instanceCount"));
+        Assert.Contains("'s_created'", Suggested("_created"));
+        Assert.Contains("'t_depth'", Suggested("depth"));
+        Assert.Contains("'_total'", Suggested("m_total"));
+        Assert.Contains("'RetryDelay'", Suggested("retryDelay"));
+        Assert.Contains("'DisplayName'", Suggested("display_name"));
+        Assert.Contains("'count'", Suggested("Count"));
+    }
+
+    [Theory]
+    [InlineData("user_service", "UserService")]
+    [InlineData("saveOrder", "SaveOrder")]
+    [InlineData("MAX_ATTEMPTS", "MaxAttempts")]
+    [InlineData("m_Value", "Value")]
+    [InlineData("_value", "Value")]
+    [InlineData("s_count", "Count")]
+    [InlineData("IOStream", "IOStream")]
+    public void IdentifierNames_ToPascalCase(string name, string expected) =>
+        Assert.Equal(expected, IdentifierNames.ToPascalCase(name));
+
+    [Theory]
+    [InlineData("OrderId", "orderId")]
+    [InlineData("order_id", "orderId")]
+    [InlineData("ID", "id")]
+    [InlineData("IOStream", "ioStream")]
+    [InlineData("URL", "url")]
+    [InlineData("_Count", "count")]
+    public void IdentifierNames_ToCamelCase(string name, string expected) =>
+        Assert.Equal(expected, IdentifierNames.ToCamelCase(name));
+
+    [Theory]
+    [InlineData("Class", "class")]
+    [InlineData("Event", "event")]
+    [InlineData("Order", "Order")]
+    [InlineData("_", "_")]
+    public void IdentifierNames_RejectKeywordsAndUnchangedNames(string original, string suggested) =>
+        Assert.Null(IdentifierNames.Validate(suggested, original));
 
     [Theory]
     [MemberData(nameof(CleanCaseIds))]

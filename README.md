@@ -277,7 +277,7 @@ curl -X POST http://localhost:5080/api/reviews \
   "fileName": "UserService.cs",
   "targetFramework": "net10.0",
   "status": "Completed",
-  "summary": "Roslyn 分析完成，共 3 項（Error 0、Warning 2、Info 1）。AI（qwen3.6:35b-a3b）已為 3 項已確認診斷提供改善建議。",
+  "summary": "Roslyn 分析完成，共 3 項（Error 0、Warning 2、Info 1）。1 項診斷由規則直接提供修正方式。AI（qwen3.6:35b-a3b）已為 2 項已確認診斷提供改善建議。",
   "modelName": "qwen3.6:35b-a3b",
   "createdAt": "2026-11-23T12:56:20.028347+00:00",
   "completedAt": "2026-11-23T12:56:23.00811+00:00",
@@ -300,7 +300,7 @@ curl -X POST http://localhost:5080/api/reviews \
       ]
     },
     {
-      "...": "其餘 2 項：RL1002（類別名稱 userService）、CA2007（ConfigureAwait），同樣附有 suggestion 與官方引用"
+      "...": "其餘 2 項：RL1002（類別名稱 userService，規則直接建議改為 UserService）、CA2007（ConfigureAwait），同樣附有 suggestion 與官方引用"
     }
   ]
 }
