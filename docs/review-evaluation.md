@@ -40,8 +40,8 @@
 | 類別 | 數量 | 說明 |
 | --- | --- | --- |
 | 違規程式碼：Roslyn 確定性檢查（`roslynRule`） | 23 段 | 驗證 Roslyn 在預期行號回報該規則，不計入 LLM 的指標 |
-| 違規程式碼：需要語意判斷 | 81 段 | 其中 17 段是驗證案例（`holdout`） |
-| 乾淨程式碼 | 101 段 | 其中 19 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
+| 違規程式碼：需要語意判斷 | 81 段 | 其中 14 段是驗證案例（`holdout`） |
+| 乾淨程式碼 | 101 段 | 其中 16 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
 | 改善建議（`suggestionCases`） | 9 個 | Roslyn 診斷（RL0001、RL1001～RL1006）的建議是否包含預期內容，其中 1 個以只審查異動的方式送出 |
 
 - **驗證案例**：調整完成、查詢與 Prompt 固定之後才撰寫的案例，另外統計，用來檢查是否只針對調整用的案例最佳化。驗證案例一旦用於調整，就改為一般案例，再撰寫新的一批。
@@ -441,6 +441,20 @@ develop `c75d8ad`（#72～#75：驗證層修正、知識庫 metadata、集合基
 - **誤報**（兩輪共 12 次）：驗證案例 9 次——`clean-order-shipped-event-args` 的 `Args` 被說成縮寫（5 次）、`clean-public-product-catalog` 被要求加上 `[Authorize]`（2 次）、`clean-error-catalog`（2 次），不針對它們調整。一般案例 3 次與上一次相同：`clean-download` 的類別名稱 `Download` 被說成動詞（2 次）、`clean-coupon` 的 `Expires` 超出標註的有爭議範圍（1 次）。
 - 這次評估的檢索使用 #73 的知識庫 metadata（以資料庫的 `ruleId`、文件類型篩選）；規範強度（DO／DO NOT 等）目前只用於搜尋 API 的篩選，還沒有影響 Review。
 - 依驗證案例的規則，之後若針對上表的檢索或模型問題調整，參與調整的案例改為一般案例，再撰寫新的一批。
+
+### 補上非命名問題的查詢（2026-12-02）
+
+上一次完整評估中，新驗證案例有 3 段的預期條目從未送給模型。原因都是查詢產生器沒有對應的觸發條件，不是切塊或向量：
+
+| 案例 | 原本的觸發條件 | 修正 |
+| --- | --- | --- |
+| `blocking-wait-all` | 只比對 `.Result`、`.Wait()`、`.GetResult()` | 加入 `Task.WaitAll`／`WaitAny` |
+| `lazy-loading-customer-in-loop` | 迴圈內再走訪導覽集合，或在迴圈內執行查詢 | 讀取迴圈變數的參考導覽屬性（`invoice.Customer.Name`）也算；已用 `Include` 載入的屬性、方法呼叫與 `Length`／`Value` 等值的成員不算 |
+| `static-list-unsynchronized` | 在 `lock` 外修改 static 欄位，且是 `++` 或在 static 方法中 | 實例方法修改 static 欄位（例如對 static `List` 呼叫 `Add`）時，查詢「Make static data thread safe by default」 |
+
+- 以 Roslyn 對全部 205 段案例產生查詢並比較，只有這 3 段的查詢改變，其他案例（包括乾淨案例 `clean-include-customer`）不受影響。
+- 6 段案例各跑 3 次：3 段違規案例的預期條目都送出、找到 3 / 3；成對的乾淨案例 `clean-when-all`、`clean-include-customer`、`clean-static-queue-locked` 通過 3 / 3。
+- 依驗證案例的規則，這 6 段改為一般案例，驗證案例剩下違規 14 段、乾淨 16 段。沒有執行完整評估。
 
 ## 語言問題與更正
 

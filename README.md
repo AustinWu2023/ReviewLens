@@ -78,11 +78,11 @@
 | --- | --- | --- |
 | C# 語法與命名、程式碼慣例 | ✅ 已驗證（部分規範） | 編譯器診斷與 `RL1001`～`RL1008`、`RL2001`～`RL2011`；評估 23 個 Roslyn 案例都在預期行號回報（[規則](docs/rules.md)） |
 | Microsoft Analyzer 規則 | ✅ 已驗證（部分規則） | NetAnalyzers 的 Warning 以上規則，另啟用 11 條有官方文件的 CA 規則；Demo 驗證 CA2007、CA1031 |
-| Async/Await 不當使用 | ✅ 已驗證 | `RL0001`（async void）、`CA2007`（ConfigureAwait）、`CA1849`（同步等待）；AI 規範檢查另外找到阻塞等待與缺少 `Async` 尾碼（評估 5 個案例兩輪都找到；驗證案例 `Task.WaitAll` 0 / 6） |
+| Async/Await 不當使用 | ✅ 已驗證 | `RL0001`（async void）、`CA2007`（ConfigureAwait）、`CA1849`（同步等待）；AI 規範檢查另外找到阻塞等待與缺少 `Async` 尾碼（評估 5 個案例兩輪都找到；`Task.WaitAll` 已補上查詢） |
 | 命名的語意問題（縮寫、詞性等） | 🟡 選用，預設關閉 | 開啟 AI 規範檢查（`Ollama:AllowAdditionalFindings`）後，評估找到率 88.9%、誤報率 2.0%（[評估](docs/review-evaluation.md)） |
 | EF Core N+1 查詢 | 🟡 選用，預設關閉 | 開啟 AI 規範檢查後，迴圈內查詢與存取導覽屬性評估兩輪 6 / 6 指出，`Include` 沒有誤報；單檔看不到延遲載入設定，只能指出「可能」的 N+1（[做法](docs/llm-review.md#官方文件片段的找法)） |
 | DbContext 生命週期、DI Scope 使用錯誤 | ✅ 已驗證（部分寫法） | `RL3001`～`RL3005`，以單元測試驗證；只認得 `DbContext`，其他服務的註冊在別的檔案看不到（[規則](docs/rules.md#dbcontext-生命週期與相依性注入rl3001rl3005)） |
-| 多執行緒競爭問題 | 🟡 部分情境 | `CA2002` 回報鎖定 `this`、`Type`、字串；平行迴圈寫入共用變數或集合、在 `lock` 外修改 static 欄位由 AI 規範檢查找出（驗證案例中 static `List` 沒有同步 0 / 6）。單檔看不到程式實際怎麼被多執行緒呼叫（[規則](docs/rules.md#執行緒)） |
+| 多執行緒競爭問題 | 🟡 部分情境 | `CA2002` 回報鎖定 `this`、`Type`、字串；平行迴圈寫入共用變數或集合、在 `lock` 外修改 static 欄位由 AI 規範檢查找出（實例方法修改 static 集合已補上查詢）。單檔看不到程式實際怎麼被多執行緒呼叫（[規則](docs/rules.md#執行緒)） |
 | SQL Injection、檔案路徑與命令注入 | ✅ 已驗證（部分寫法） | `CA2100`、`CA3001`／`CA3003`／`CA3006`，以單元與整合測試驗證；`FromSqlRaw`、Dapper 由 AI 規範檢查找出（評估兩輪 6 / 6）（[規則](docs/rules.md#注入類漏洞)） |
 | 權限漏洞 | 🟡 部分情境 | `RL4001`：`[AllowAnonymous]` 讓 `[Authorize]` 失效；Controller 完全沒有 `[Authorize]` 不會指出，因為單檔看不到全域授權政策（[規則](docs/rules.md#授權rl4001)） |
 | 跨檔案業務邏輯、Clean Architecture 相依方向 | ❌ 目前不支援 | 一次只分析一個檔案，見[限制](#限制) |

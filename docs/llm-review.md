@@ -35,9 +35,10 @@
    - 方法 → 「give methods names that are verbs」
    - Boolean 屬性 → 「name Boolean properties with an affirmative phrase」
    - `throw` → 「Use specific exception types」
-   - 用到 EF Core，且在迴圈中逐筆載入資料（巢狀 `foreach` 走訪迴圈變數的導覽屬性，或在迴圈內執行查詢）→ 「Load related entities eagerly when possible」「Beware of lazy loading」（N+1 查詢）
+   - `.Result`、`.Wait()`、`Task.WaitAll`／`WaitAny`、`GetResult()` → 「use await instead of Task.Wait or Task.Result」
+   - 用到 EF Core，且在迴圈中逐筆載入資料（巢狀 `foreach` 走訪迴圈變數的導覽屬性、在迴圈內執行查詢，或讀取迴圈變數的參考導覽屬性如 `invoice.Customer.Name`；已用 `Include` 載入的屬性、方法呼叫與 `Length`／`Value` 等值的成員不算）→ 「Load related entities eagerly when possible」「Beware of lazy loading」（N+1 查詢）
    - 平行迴圈（`Parallel.For`／`ForEach`／`ForEachAsync`／`Invoke`、PLINQ `ForAll`）的委派寫入外部的變數、欄位或集合 → 「Avoid writing to shared memory locations」「Avoid calls to non-thread-safe methods」，呼叫 `Add` 等集合方法時再加上「use the concurrent collection classes」（以 `lock` 保護、`Interlocked`、`Concurrent` 集合、依索引寫入陣列不算）
-   - 在 `lock` 外修改 static 欄位 → `++`、`+=` 時「Race condition: … use Interlocked.Increment」，在 static 方法中修改時「Avoid providing static methods that alter static state」（static 建構函式、`[ThreadStatic]` 欄位不算）
+   - 在 `lock` 外修改 static 欄位 → `++`、`+=` 時「Race condition: … use Interlocked.Increment」，在 static 方法中修改時「Avoid providing static methods that alter static state」，在實例方法中修改（例如對 static `List` 呼叫 `Add`）時「Make static data thread safe by default」（static 建構函式、`[ThreadStatic]` 欄位、`Concurrent` 集合不算）
    - 類別持有快取（`IDistributedCache`、`HybridCache`、`IMemoryCache`、Redis 的 `IDatabase`），方法寫入資料（`SaveChanges`、`ExecuteUpdate`、`ExecuteNonQuery`、Dapper 的 `Execute` 等），卻沒有移除或更新快取 → 「When the underlying data for a cache entry changes before it expires, remove the entry explicitly」（呼叫同一個類別中會移除快取的方法也算）
    - Controller 沒有 `[Authorize]`，或有 `[AllowAnonymous]` → 「Apply the [Authorize] attribute to a controller or action」
    - 以串接或插值組合的 SQL 指令 → 「Use parameterized commands to guard against SQL injection attacks」（依 SQL 的結構判斷，例如 `SELECT 欄位 FROM`、`UPDATE … SET`；EF Core 會把插值轉成參數的 `FromSql` 等方法不算）

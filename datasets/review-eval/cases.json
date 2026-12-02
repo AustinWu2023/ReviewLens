@@ -4151,7 +4151,6 @@
     },
     {
       "id": "static-list-unsynchronized",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/threading/managed-threading-best-practices.md",
         "section": "Recommendations for class libraries",
@@ -4199,7 +4198,6 @@
     },
     {
       "id": "clean-static-queue-locked",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/threading/managed-threading-best-practices.md",
         "section": "Recommendations for class libraries"
@@ -4308,7 +4306,6 @@
     },
     {
       "id": "lazy-loading-customer-in-loop",
-      "holdout": true,
       "guideline": {
         "path": "entity-framework/core/performance/efficient-querying.md",
         "section": "Beware of lazy loading",
@@ -4357,7 +4354,6 @@
     },
     {
       "id": "clean-include-customer",
-      "holdout": true,
       "guideline": {
         "path": "entity-framework/core/performance/efficient-querying.md",
         "section": "Beware of lazy loading"
@@ -4436,7 +4432,6 @@
     },
     {
       "id": "blocking-wait-all",
-      "holdout": true,
       "guideline": {
         "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
         "section": "Yield for tasks in a nonblocking manner"
@@ -4469,7 +4464,6 @@
     },
     {
       "id": "clean-when-all",
-      "holdout": true,
       "guideline": {
         "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
         "section": "Yield for tasks in a nonblocking manner"

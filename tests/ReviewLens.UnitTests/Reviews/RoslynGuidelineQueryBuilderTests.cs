@@ -206,6 +206,70 @@ public sealed class RoslynGuidelineQueryBuilderTests
             }
         }
         """, true)]
+    [InlineData("""
+        using Microsoft.EntityFrameworkCore;
+
+        public sealed class InvoiceExport(BillingContext db)
+        {
+            public void Print()
+            {
+                foreach (var invoice in db.Invoices.ToList()) { Console.WriteLine(invoice.Customer.Name); }
+            }
+        }
+        """, true)]
+    [InlineData("""
+        using Microsoft.EntityFrameworkCore;
+
+        public sealed class InvoiceExport(BillingContext db)
+        {
+            public void Print()
+            {
+                foreach (var invoice in db.Invoices.Include(i => i.Customer).ToList()) { Console.WriteLine(invoice.Customer.Name); }
+            }
+        }
+        """, false)]
+    [InlineData("""
+        using Microsoft.EntityFrameworkCore;
+
+        public sealed class InvoiceExport(BillingContext db)
+        {
+            public void Print()
+            {
+                foreach (var invoice in db.Invoices.Include("Customer.Address").ToList()) { Console.WriteLine(invoice.Customer.Address.City); }
+            }
+        }
+        """, false)]
+    [InlineData("""
+        using Microsoft.EntityFrameworkCore;
+
+        public sealed class InvoiceExport(BillingContext db)
+        {
+            public void Print()
+            {
+                foreach (var invoice in db.Invoices.ToList()) { Console.WriteLine(invoice.Number.ToString()); }
+            }
+        }
+        """, false)]
+    [InlineData("""
+        using Microsoft.EntityFrameworkCore;
+
+        public sealed class InvoiceExport(BillingContext db)
+        {
+            public void Print()
+            {
+                foreach (var invoice in db.Invoices.ToList()) { Console.WriteLine(invoice.Number.Length); }
+            }
+        }
+        """, false)]
+    [InlineData("""
+        public sealed class Printer
+        {
+            public void Print(List<Invoice> invoices)
+            {
+                foreach (var invoice in invoices) { Console.WriteLine(invoice.Customer.Name); }
+            }
+        }
+        """, false)]
     public void PerItemDataLoading_WithEfCore_MapsToEagerAndLazyLoadingQueries(string code, bool expected)
     {
         var queries = Builder.BuildQueries(code);
@@ -256,21 +320,47 @@ public sealed class RoslynGuidelineQueryBuilderTests
     }
 
     [Theory]
-    [InlineData("class Order { private static int s_count; public Order() { s_count++; } }", true, false)]
-    [InlineData("class Cache { private static readonly List<string> s_items = []; public static void Remember(string item) => s_items.Add(item); }", false, true)]
-    [InlineData("class Stats { private static int s_total; public static void Record(int value) { s_total += value; } }", true, true)]
-    [InlineData("class Order { private static readonly object s_sync = new(); private static int s_count; public Order() { lock (s_sync) { s_count++; } } }", false, false)]
-    [InlineData("class Order { private static int s_count; public Order() { Interlocked.Increment(ref s_count); } }", false, false)]
-    [InlineData("static class Rates { private static readonly Dictionary<string, decimal> s_rates = new(); public static void Update(string c, decimal r) { s_rates[c] = r; } }", false, true)]
-    [InlineData("class Order { private static int s_count; static Order() { s_count = 1; } }", false, false)]
-    [InlineData("class Order { [ThreadStatic] private static int t_count; public void Track() { t_count++; } }", false, false)]
-    [InlineData("class Order { private int _count; public void Track() { _count++; } }", false, false)]
-    public void StaticFieldsChangedOutsideALock_MapToThreadingQueries(string code, bool increment, bool staticMethod)
+    [InlineData("Task.WaitAll(tasks);", true)]
+    [InlineData("Task.WaitAny(tasks);", true)]
+    [InlineData("tasks[0].Wait();", true)]
+    [InlineData("var value = ((Task<int>)tasks[0]).Result;", true)]
+    [InlineData("await Task.WhenAll(tasks);", false)]
+    public void SynchronousWaits_MapToBlockingTasksQuery(string statement, bool expected)
+    {
+        var queries = Builder.BuildQueries($$"""
+            public sealed class Refresher
+            {
+                public async Task RefreshAsync(Task[] tasks)
+                {
+                    {{statement}}
+                }
+            }
+            """);
+
+        Assert.Equal(expected, queries.Contains(Q.BlockingTasks));
+    }
+
+    [Theory]
+    [InlineData("class Order { private static int s_count; public Order() { s_count++; } }", true, false, false)]
+    [InlineData("class Cache { private static readonly List<string> s_items = []; public static void Remember(string item) => s_items.Add(item); }", false, true, false)]
+    [InlineData("class Stats { private static int s_total; public static void Record(int value) { s_total += value; } }", true, true, false)]
+    [InlineData("class Order { private static readonly object s_sync = new(); private static int s_count; public Order() { lock (s_sync) { s_count++; } } }", false, false, false)]
+    [InlineData("class Order { private static int s_count; public Order() { Interlocked.Increment(ref s_count); } }", false, false, false)]
+    [InlineData("static class Rates { private static readonly Dictionary<string, decimal> s_rates = new(); public static void Update(string c, decimal r) { s_rates[c] = r; } }", false, true, false)]
+    [InlineData("class Order { private static int s_count; static Order() { s_count = 1; } }", false, false, false)]
+    [InlineData("class Order { [ThreadStatic] private static int t_count; public void Track() { t_count++; } }", false, false, false)]
+    [InlineData("class Order { private int _count; public void Track() { _count++; } }", false, false, false)]
+    [InlineData("class SearchHistory { private static readonly List<string> s_recent = []; public void Remember(string q) { s_recent.Add(q); } }", false, false, true)]
+    [InlineData("class Settings { private static string? s_current; public void Apply(string value) { s_current = value; } }", false, false, true)]
+    [InlineData("class SearchHistory { private static readonly Lock s_sync = new(); private static readonly List<string> s_recent = []; public void Remember(string q) { lock (s_sync) { s_recent.Add(q); } } }", false, false, false)]
+    [InlineData("class SearchHistory { private static readonly ConcurrentQueue<string> s_recent = new(); public void Remember(string q) { s_recent.Enqueue(q); } }", false, false, false)]
+    public void StaticFieldsChangedOutsideALock_MapToThreadingQueries(string code, bool increment, bool staticMethod, bool staticData)
     {
         var queries = Builder.BuildQueries(code);
 
         Assert.Equal(increment, queries.Contains(Q.RaceConditionIncrement));
         Assert.Equal(staticMethod, queries.Contains(Q.StaticMethodsAlterStaticState));
+        Assert.Equal(staticData, queries.Contains(Q.StaticDataThreadSafe));
     }
 
     [Theory]
@@ -390,6 +480,27 @@ public sealed class RoslynGuidelineQueryBuilderTests
         Assert.Contains("line 7 (`s_runs++`)", race);
         Assert.Null(Q.DescribeFocus(code, "Names of Methods"));
         Assert.Null(Q.DescribeFocus("class A { void M(int[] xs) { foreach (var x in xs) { } } }", "Race conditions"));
+    }
+
+    [Fact]
+    public void DescribeFocus_PointsStaticStateGuidelinesAtInstanceMethodWrites()
+    {
+        const string code = """
+            public sealed class SearchHistory
+            {
+                private static readonly List<string> s_recent = [];
+
+                public void Remember(string query)
+                {
+                    s_recent.Add(query);
+                }
+            }
+            """;
+
+        var focus = Q.DescribeFocus(code, "Recommendations for class libraries");
+
+        Assert.NotNull(focus);
+        Assert.Contains("line 7 (`s_recent.Add(query)`)", focus);
     }
 
     [Fact]
