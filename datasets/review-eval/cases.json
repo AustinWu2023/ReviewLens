@@ -2709,7 +2709,6 @@
     },
     {
       "id": "class-verb-validate-input",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "",
@@ -2733,7 +2732,6 @@
     },
     {
       "id": "method-noun-headline",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Methods"
@@ -2757,7 +2755,6 @@
     },
     {
       "id": "async-load-order-without-suffix",
-      "holdout": true,
       "guideline": {
         "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
         "section": "Add \"Async\" suffix to asynchronous method names"
@@ -2785,7 +2782,6 @@
     },
     {
       "id": "exception-quota-suffix",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Names of Common Types",
@@ -2810,7 +2806,6 @@
     },
     {
       "id": "attribute-cacheable-suffix",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Names of Common Types",
@@ -2866,7 +2861,6 @@
     },
     {
       "id": "enum-plural-delivery-speeds",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Naming Enumerations",
@@ -2892,7 +2886,6 @@
     },
     {
       "id": "abbreviated-password-property",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/general-naming-conventions.md",
         "section": "Using Abbreviations and Acronyms",
@@ -4084,7 +4077,6 @@
     },
     {
       "id": "parallel-dictionary-word-count",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
         "section": "Avoid Calls to Non-Thread-Safe Methods",
@@ -4226,7 +4218,6 @@
     },
     {
       "id": "memory-cache-stale-after-delete",
-      "holdout": true,
       "guideline": {
         "path": "aspnetcore/performance/caching/hybrid.md",
         "section": "Remove cache entries by key"
@@ -4380,7 +4371,6 @@
     },
     {
       "id": "sql-injection-execute-sql-raw",
-      "holdout": true,
       "guideline": {
         "path": "docs/framework/data/adonet/secure-data-access.md",
         "section": "Parameterized Commands and SQL Injection"
@@ -4488,7 +4478,6 @@
     },
     {
       "id": "enum-value-prefix-payment",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Naming Enumerations",
@@ -4533,7 +4522,6 @@
     },
     {
       "id": "method-noun-description",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Methods"
@@ -4578,7 +4566,6 @@
     },
     {
       "id": "abbreviated-mailer",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/general-naming-conventions.md",
         "section": "Using Abbreviations and Acronyms",
@@ -4637,7 +4624,6 @@
     },
     {
       "id": "admin-controller-without-authorize",
-      "holdout": true,
       "guideline": {
         "path": "aspnetcore/mvc/security/authorization/simple.md",
         "section": "`[Authorize]` attribute"
@@ -4695,7 +4681,6 @@
     },
     {
       "id": "async-lambda-list-foreach",
-      "holdout": true,
       "guideline": {
         "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
         "section": "Return 'async void' only from event handlers"
@@ -4759,7 +4744,6 @@
     },
     {
       "id": "dbcontext-parallel-queries",
-      "holdout": true,
       "guideline": {
         "path": "entity-framework/core/dbcontext-configuration/index.md",
         "section": "Avoiding DbContext threading issues"
@@ -4820,7 +4804,6 @@
     },
     {
       "id": "ef-load-entities-for-one-column",
-      "holdout": true,
       "guideline": {
         "path": "entity-framework/core/performance/efficient-querying.md",
         "section": "Project only properties you need"
@@ -4876,7 +4859,6 @@
     },
     {
       "id": "ef-search-without-limit",
-      "holdout": true,
       "guideline": {
         "path": "entity-framework/core/performance/efficient-querying.md",
         "section": "Limit the resultset size",
@@ -4948,7 +4930,6 @@
     },
     {
       "id": "singleton-captures-scoped-repository",
-      "holdout": true,
       "guideline": {
         "path": "docs/core/extensions/dependency-injection/guidelines.md",
         "section": "Captive dependency",
@@ -5024,7 +5005,6 @@
     },
     {
       "id": "service-locator-email-sender",
-      "holdout": true,
       "guideline": {
         "path": "docs/core/extensions/dependency-injection/guidelines.md",
         "section": "Recommendations",
@@ -5075,7 +5055,6 @@
     },
     {
       "id": "async-di-factory-result",
-      "holdout": true,
       "guideline": {
         "path": "docs/core/extensions/dependency-injection/guidelines.md",
         "section": "Async DI factories can cause deadlocks",
@@ -5139,7 +5118,6 @@
     },
     {
       "id": "memory-cache-user-input-key",
-      "holdout": true,
       "guideline": {
         "path": "aspnetcore/performance/caching/memory.md",
         "section": "Review guidelines for in-memory caching",
@@ -5203,7 +5181,6 @@
     },
     {
       "id": "lock-held-during-remote-call",
-      "holdout": true,
       "guideline": {
         "path": "docs/csharp/language-reference/statements/lock.md",
         "section": "Guidelines",
@@ -5272,7 +5249,6 @@
     },
     {
       "id": "sql-exception-message-to-client",
-      "holdout": true,
       "guideline": {
         "path": "docs/framework/data/adonet/secure-data-access.md",
         "section": "Probing Attacks"

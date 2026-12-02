@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Pgvector;
 using ReviewLens.IntegrationTests.TestSupport;
 
@@ -222,6 +223,56 @@ public sealed class KnowledgePersistenceTests(PostgresDatabaseFixture database) 
 
             Assert.Empty(await Search("category=Security"));
         }
+    }
+
+    [PostgresFact]
+    public async Task SectionCatalog_ListsHeadedSections_OfMatchingDocuments_InDocumentOrder()
+    {
+        await using var factory = new PostgresApiFactory();
+        await AssertSectionCatalogAsync(factory);
+    }
+
+    [Fact]
+    public async Task SectionCatalog_InMemory_ListsTheSameSections()
+    {
+        await using var factory = new ApiFactory();
+        await AssertSectionCatalogAsync(factory);
+    }
+
+    /// <summary>只列有標題的章節、同一章節只列一次；排除 Analyzer 規則頁與最低版本比目標框架新的文件。</summary>
+    private static async Task AssertSectionCatalogAsync(ApiFactory factory)
+    {
+        var client = factory.CreateClient();
+        await ImportAsync(
+            client, "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+            "https://learn.microsoft.com/dotnet/standard/design-guidelines/names-of-classes-structs-and-interfaces",
+            "# Names of Classes\n\nIntroduction without a section.\n\n## Classes\n\n✔️ DO name classes with nouns.\n\n❌ DO NOT give class names a prefix.\n\n## Interfaces\n\n✔️ DO prefix interface names with the letter I.");
+        await ImportAsync(client, "rev-1", Markdown);
+        await ImportAsync(
+            client, "docs/fundamentals/code-analysis/quality-rules/ca2007.md",
+            "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2007",
+            "# CA2007\n\n## Cause\n\nAn asynchronous method awaits a Task directly.");
+        await ImportAsync(
+            client, "aspnetcore/performance/caching/hybrid.md",
+            "https://learn.microsoft.com/aspnet/core/performance/caching/hybrid",
+            "# HybridCache\n\n## Overview\n\nHybridCache stores async results in a two-level cache.");
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var catalog = scope.ServiceProvider.GetRequiredService<ReviewLens.Application.Knowledge.IGuidelineSectionCatalog>();
+        var sections = await catalog.ListSectionsAsync(
+            new ReviewLens.Application.Knowledge.KnowledgeSearchFilter(
+                Kinds: ReviewLens.Application.Reviews.CreateReview.GuidelineReferenceFinder.RelatedKinds, TargetFramework: "net8.0"),
+            CancellationToken.None);
+
+        Assert.Equal(
+            [
+                (SourcePath, "Avoid async void"),
+                (SourcePath, "Naming conventions"),
+                ("docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md", "Classes"),
+                ("docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md", "Interfaces"),
+            ],
+            sections.Select(s => (s.SourcePath, s.Heading)));
+        Assert.Equal("Asynchronous programming", sections[0].Title);
     }
 
     [PostgresFact]

@@ -29,8 +29,14 @@ public sealed class CreateReviewHandler(
     /// <summary>預設的程式碼長度上限：超過這個長度不送給 LLM（context 長度有限）。實際上限由 <see cref="IReviewAdvisor.MaxCodeLength"/> 決定。</summary>
     public const int MaxCodeLengthForAdvice = 24000;
 
-    /// <summary>給 LLM 的官方片段上限（含診斷引用）。</summary>
+    /// <summary>給 LLM 的官方片段上限（含診斷引用），不含 LLM 挑選的片段。</summary>
     public const int MaxEvidence = 6;
+
+    /// <summary>
+    /// 開啟 AI 額外問題時，另外加上 LLM 挑選的片段數（<see cref="GuidelineReferenceFinder.SelectAsync"/>）。
+    /// 加在後面而不取代規則查詢的片段：原型實驗中取代會擠掉原本命中的命名規範。
+    /// </summary>
+    public const int MaxSelectedEvidence = 2;
 
     public Task<ReviewDetails> HandleAsync(CreateReviewCommand command, CancellationToken cancellationToken) =>
         HandleAsync(command, trace: null, cancellationToken);
@@ -87,8 +93,9 @@ public sealed class CreateReviewHandler(
             return (roslynFindings, $"程式碼超過 {advisor.MaxCodeLength:N0} 字元，未請 AI 提供建議。", null);
         }
 
-        var evidence = await CollectEvidenceAsync(command.Code, command.TargetFramework, references, cancellationToken);
-        trace?.RecordEvidence(ToTrace(evidence, references));
+        var (evidence, selected) = await CollectEvidenceAsync(
+            command.Code, command.TargetFramework, references, advisor.AllowsAdditionalFindings, cancellationToken);
+        trace?.RecordEvidence(ToTrace(evidence, references, selected));
         var request = new ReviewAdviceRequest(command.FileName, command.Code, diagnostics, evidence, analysis.Declarations);
 
         ValidatedAdvice validated;
@@ -147,27 +154,38 @@ public sealed class CreateReviewHandler(
     private static bool InScope(IReadOnlyList<ChangedLineRange>? changedLines, int startLine, int endLine) =>
         changedLines is null || changedLines.Any(r => r.Overlaps(startLine, endLine));
 
-    /// <summary>診斷引用的片段優先，再補上以程式碼檢索到的相關片段。</summary>
-    private async Task<IReadOnlyList<LabeledEvidence>> CollectEvidenceAsync(
-        string code, string? targetFramework, GuidelineReferences references, CancellationToken cancellationToken)
+    /// <summary>
+    /// 診斷引用的片段優先，再補上以程式碼檢索到的相關片段；開啟 AI 額外問題時，最後加上 LLM 挑選的片段。
+    /// 只有額外問題會用到這些片段來找問題，關閉時不多花 LLM 呼叫。
+    /// </summary>
+    private async Task<(IReadOnlyList<LabeledEvidence> Evidence, IReadOnlySet<Guid> Selected)> CollectEvidenceAsync(
+        string code, string? targetFramework, GuidelineReferences references, bool selectGuidelines, CancellationToken cancellationToken)
     {
         var related = await referenceFinder.FindRelatedAsync(code, topK: MaxEvidence, targetFramework, cancellationToken);
-
-        return references.ByDiagnosticId.Values.SelectMany(h => h)
+        var hits = references.ByDiagnosticId.Values.SelectMany(h => h)
             .Concat(related)
             .DistinctBy(h => h.ChunkId)
             .Take(MaxEvidence)
-            .Select((hit, i) => new LabeledEvidence($"E{i + 1}", hit))
             .ToList();
+
+        var selected = selectGuidelines
+            ? (await referenceFinder.SelectAsync(code, [.. hits.Select(h => h.ChunkId)], targetFramework, cancellationToken)).Take(MaxSelectedEvidence).ToList()
+            : [];
+        hits.AddRange(selected);
+
+        return (hits.Select((hit, i) => new LabeledEvidence($"E{i + 1}", hit)).ToList(), selected.Select(h => h.ChunkId).ToHashSet());
     }
 
-    private static IEnumerable<EvidenceTrace> ToTrace(IReadOnlyList<LabeledEvidence> evidence, GuidelineReferences references)
+    private static IEnumerable<EvidenceTrace> ToTrace(
+        IReadOnlyList<LabeledEvidence> evidence, GuidelineReferences references, IReadOnlySet<Guid> selected)
     {
         var fromDiagnostics = references.ByDiagnosticId.Values.SelectMany(h => h).Select(h => h.ChunkId).ToHashSet();
 
         return evidence.Select(e => new EvidenceTrace(
             e.Label,
-            fromDiagnostics.Contains(e.Hit.ChunkId) ? EvidenceSource.Diagnostic : EvidenceSource.Related,
+            fromDiagnostics.Contains(e.Hit.ChunkId) ? EvidenceSource.Diagnostic
+                : selected.Contains(e.Hit.ChunkId) ? EvidenceSource.Selected
+                : EvidenceSource.Related,
             e.Hit.ChunkId,
             e.Hit.Title,
             e.Hit.Heading,

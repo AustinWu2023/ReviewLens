@@ -19,7 +19,7 @@ namespace ReviewLens.Infrastructure.Knowledge;
 /// <item>Hybrid：兩者各取前幾名，以 Reciprocal Rank Fusion 合併；Score 為 RRF 分數。</item>
 /// </list>
 /// </summary>
-public sealed class PostgresKnowledgeRetriever(ReviewLensDbContext db, ITextEmbedder embedder) : IKnowledgeRetriever
+public sealed class PostgresKnowledgeRetriever(ReviewLensDbContext db, ITextEmbedder embedder) : IKnowledgeRetriever, IGuidelineSectionCatalog
 {
     /// <summary>
     /// 預設策略。以 datasets/retrieval-eval 的 26 題評估（2026-11-20，21 份文件；2026-11-23 加入第 22 份後結果相同）：
@@ -61,6 +61,31 @@ public sealed class PostgresKnowledgeRetriever(ReviewLensDbContext db, ITextEmbe
 
         var hits = await LoadHitsAsync(ranked, cancellationToken);
         return new SearchKnowledgeResult(mode.ToString(), LimitPerDocument(hits, limitPerDocument).Take(topK).ToList());
+    }
+
+    public async Task<IReadOnlyList<GuidelineSection>> ListSectionsAsync(KnowledgeSearchFilter? filter, CancellationToken cancellationToken)
+    {
+        var documents = (await db.KnowledgeDocuments
+                .AsNoTracking()
+                .Select(d => new { d.Id, d.SourcePath, d.Title, d.Category, d.RuleId, d.Kind, d.TargetFramework })
+                .ToListAsync(cancellationToken))
+            .Where(d => d.SourcePath is not null &&
+                        (filter is null || filter.MatchesDocument(d.SourcePath, d.Category, d.RuleId?.Value, KnowledgeMetadataMapper.ToKind(d.Kind), d.TargetFramework)))
+            .ToDictionary(d => d.Id);
+        var ids = documents.Keys.ToList();
+
+        var headings = await db.KnowledgeChunks
+            .AsNoTracking()
+            .Where(c => ids.Contains(c.DocumentId) && c.Heading != null)
+            .Select(c => new { c.DocumentId, c.ChunkIndex, c.Heading })
+            .ToListAsync(cancellationToken);
+
+        return headings
+            .OrderBy(h => documents[h.DocumentId].SourcePath, StringComparer.Ordinal)
+            .ThenBy(h => h.ChunkIndex)
+            .Select(h => new GuidelineSection(documents[h.DocumentId].SourcePath!, documents[h.DocumentId].Title, h.Heading!))
+            .Distinct()
+            .ToList();
     }
 
     /// <summary>

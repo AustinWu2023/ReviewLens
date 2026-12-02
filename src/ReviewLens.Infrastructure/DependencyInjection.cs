@@ -102,6 +102,11 @@ public static class DependencyInjection
         services.AddSingleton<ITextEmbedder, OllamaTextEmbedder>();
         services.AddSingleton<IChatClient>(sp => sp.GetRequiredService<OllamaApiClient>());
         services.AddSingleton<IReviewAdvisor, OllamaReviewAdvisor>();
+        if (options.SelectGuidelines)
+        {
+            services.AddSingleton<IGuidelineSelector, OllamaGuidelineSelector>();
+        }
+
         services.AddHealthChecks().AddCheck<OllamaHealthCheck>(OllamaHealthCheckName, timeout: TimeSpan.FromSeconds(5));
     }
 
@@ -133,12 +138,15 @@ public static class DependencyInjection
             }
 
             services.AddScoped<IKnowledgeRepository, PostgresKnowledgeRepository>();
-            services.AddScoped<IKnowledgeRetriever, PostgresKnowledgeRetriever>();
+            services.AddScoped<PostgresKnowledgeRetriever>();
+            services.AddScoped<IKnowledgeRetriever>(sp => sp.GetRequiredService<PostgresKnowledgeRetriever>());
+            services.AddScoped<IGuidelineSectionCatalog>(sp => sp.GetRequiredService<PostgresKnowledgeRetriever>());
             return;
         }
 
         services.AddSingleton<InMemoryKnowledgeStore>();
         services.AddSingleton<IKnowledgeRepository>(sp => sp.GetRequiredService<InMemoryKnowledgeStore>());
         services.AddSingleton<IKnowledgeRetriever>(sp => sp.GetRequiredService<InMemoryKnowledgeStore>());
+        services.AddSingleton<IGuidelineSectionCatalog>(sp => sp.GetRequiredService<InMemoryKnowledgeStore>());
     }
 }

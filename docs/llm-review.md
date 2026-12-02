@@ -27,7 +27,7 @@
 
 ## 官方文件片段的找法
 
-每次最多送出 6 個片段：先放診斷引用的片段，再補上「相關規範」。
+每次最多送出 6 個片段：先放診斷引用的片段，再補上「相關規範」。開啟 AI 額外問題時，最後再加上最多 2 個「LLM 挑選的規範」，見[下一節](#llm-挑選的規範)。
 
 相關規範**不直接拿程式碼檢索**。程式碼與規範文字的寫法差異很大，正確的章節很少排進前幾名。做法是：
 
@@ -53,12 +53,26 @@
 
 用 `POST /api/reviews?debug=true` 可以看到實際送出的片段，見 [README](../README.md#除錯資訊debugtrue)。
 
+### LLM 挑選的規範
+
+規則查詢只涵蓋寫好的寫法。開啟 `Ollama:AllowAdditionalFindings`（且 `Ollama:SelectGuidelines=true`，預設）時，另外由 LLM 讀程式碼挑選可能違反的規範，各取第一名，加在相關規範之後（不取代，最多 2 個）：
+
+1. **重新排序**：LLM 以規範的口吻寫出最多 3 個可能的問題（例如「Prefer Select projection over materializing entities」），每個問題檢索 10 個候選片段，再由 LLM 從所有候選中挑出程式碼最可能違反的一段。
+2. **章節目錄**：把知識庫的章節目錄（約 240 個「文件 › 章節」）交給 LLM，挑出程式碼最可能違反的章節與問題描述，再以問題描述在該章節內找出最接近的片段。
+
+- 不直接採用 LLM 問題描述的檢索結果：bge-m3 的向量檢索對改寫過的說法排序不準，例如「Select projection」的前 3 名沒有「Project only properties you need」。規則查詢有效，是因為查詢直接使用規範原文。
+- 兩種方式補到的寫法不同：重新排序補到 EF Core 投影、service locator、例外訊息外洩；章節目錄補到 DbContext 平行查詢、非同步 DI factory。
+- 只在官方建議與程式碼風格文件內挑選，並依 `targetFramework` 排除版本不適用的文件；兩種方式依序執行（檢索共用同一個 DbContext）。
+- 每次 Review 多 3 次 LLM 呼叫，挑到的片段也各多一次規範檢查；任一步驟失敗時只略過該方式。
+- 除錯資訊中，這些片段的 `source` 為 `Selected`。
+- 原型實驗與評估結果見 [Review 評估](review-evaluation.md#由-llm-挑選規範2026-12-02)。
+
 ## 額外問題（規範檢查）
 
 開啟 `Ollama:AllowAdditionalFindings` 後，預設使用**獨立的規範檢查**（`Ollama:SeparateGuidelineCheck=true`）：
 
 - 主要呼叫只寫診斷的改善建議。
-- 再對每個官方片段（最多 `MaxGuidelineChecks` 個，預設 6）各呼叫一次，只問「程式碼是否違反這段規範」，並要求模型附上規範原文。
+- 再對每個官方片段（最多 `MaxGuidelineChecks` 個，預設 8：相關規範 6 個加上 LLM 挑選的 2 個）各呼叫一次，只問「程式碼是否違反這段規範」，並要求模型附上規範原文。
 - 每次檢查都附上 Roslyn 解析出的宣告清單（行號、種類、名稱與型別），要求模型逐一判斷規範適用的每個名稱，避免只看第一個名稱就停下。
 - 規範講的是程式寫法而不是名稱時（例如 SQL 命令或檔案路徑怎麼組），要檢查對應的敘述、運算式與 attribute，即使用的 API 和規範範例不同（例如規範以 ADO.NET 為例，程式碼用 EF Core 的 `FromSqlRaw`）。
 - 官方文件是在說明安全性或效能的做法、而不是寫成 DO／DO NOT 規則時（例如 EF Core 的延遲載入、ASP.NET Core 的 `[Authorize]`），把這個做法當成規則來檢查。

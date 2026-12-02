@@ -21,6 +21,7 @@ public enum EvidenceSource
 {
     Diagnostic,
     Related,
+    Selected,
 }
 
 public enum FindingSource

@@ -14,12 +14,21 @@ namespace ReviewLens.Application.Reviews.CreateReview;
 /// 那些規則由分析器檢查，引用已隨診斷提供，放進額外參考只會佔掉其他規範的名額。
 /// 指定目標框架時，排除最低適用版本比它新的文件（例如 net8.0 不參考 HybridCache）。</item>
 /// </list>
+/// <item>LLM 挑選的規範（<see cref="SelectAsync"/>）：補足規則查詢沒有涵蓋的寫法，只在開啟 AI 額外問題時使用。</item>
 /// 查詢失敗（例如 Ollama 未啟動）時不讓 Review 失敗，只計數。
 /// </summary>
 public sealed partial class GuidelineReferenceFinder(
     IKnowledgeRetriever retriever,
-    IGuidelineQueryBuilder? queryBuilder = null)
+    IGuidelineQueryBuilder? queryBuilder = null,
+    IGuidelineSelector? selector = null,
+    IGuidelineSectionCatalog? sectionCatalog = null)
 {
+    /// <summary>每個問題描述檢索幾個候選片段，再由 LLM 從所有候選中挑一段。</summary>
+    public const int CandidatesPerProblem = 10;
+
+    /// <summary>在 LLM 挑選的章節內，以問題描述檢索幾個片段來找出同一章節中最接近的一段。</summary>
+    public const int SectionSearchDepth = 50;
+
     /// <summary>額外參考的檢索範圍：Analyzer 規則頁的引用已隨診斷提供。</summary>
     public static readonly IReadOnlyList<GuidelineKind> RelatedKinds = [GuidelineKind.DesignGuideline, GuidelineKind.CodingStyle];
 
@@ -113,6 +122,82 @@ public sealed partial class GuidelineReferenceFinder(
         {
             return [];
         }
+    }
+
+    /// <summary>
+    /// 由 LLM 挑選可能違反的規範，最多 2 段（兩種方式各取第一名）：
+    /// <list type="number">
+    /// <item>LLM 描述程式碼的問題，每項檢索 <see cref="CandidatesPerProblem"/> 個候選片段，再由 LLM 挑出一段（重新排序）。</item>
+    /// <item>LLM 從章節目錄挑出章節，再以它描述的問題在章節內找出最接近的片段。</item>
+    /// </list>
+    /// 兩種方式補到的寫法不同（原型實驗：前者補到 EF Core 投影、service locator、例外訊息外洩，後者補到 DbContext 平行查詢、非同步 DI factory）。
+    /// 依序執行而不平行：檢索共用同一個 DbContext，不能同時執行查詢。已送出的片段（<paramref name="excluded"/>）不重複回傳；失敗時回傳空清單。
+    /// </summary>
+    public async Task<IReadOnlyList<KnowledgeSearchHit>> SelectAsync(
+        string code, IReadOnlyCollection<Guid> excluded, string? targetFramework, CancellationToken cancellationToken)
+    {
+        if (selector is null)
+        {
+            return [];
+        }
+
+        var filter = new KnowledgeSearchFilter(Kinds: RelatedKinds, TargetFramework: targetFramework);
+        List<KnowledgeSearchHit> selected = [];
+        await AddAsync(SelectByProblemsAsync);
+        await AddAsync(SelectBySectionAsync);
+        return selected;
+
+        async Task AddAsync(Func<string, KnowledgeSearchFilter, CancellationToken, Task<KnowledgeSearchHit?>> select)
+        {
+            try
+            {
+                if (await select(code, filter, cancellationToken) is { } hit &&
+                    !excluded.Contains(hit.ChunkId) && selected.All(s => s.ChunkId != hit.ChunkId))
+                {
+                    selected.Add(hit);
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                // LLM 或檢索失敗時略過這一種方式，不影響另一種方式與其他片段。
+            }
+        }
+    }
+
+    private async Task<KnowledgeSearchHit?> SelectByProblemsAsync(string code, KnowledgeSearchFilter filter, CancellationToken cancellationToken)
+    {
+        var candidates = new List<KnowledgeSearchHit>();
+        foreach (var problem in await selector!.DescribeProblemsAsync(code, cancellationToken))
+        {
+            var hits = (await retriever.SearchAsync(problem, CandidatesPerProblem, strategy: null, filter, cancellationToken)).Hits;
+            candidates.AddRange(hits.Where(h => candidates.All(c => c.ChunkId != h.ChunkId)));
+        }
+
+        return candidates.Count > 0 && await selector.PickExcerptAsync(code, candidates, cancellationToken) is { } index &&
+               index >= 0 && index < candidates.Count
+            ? candidates[index]
+            : null;
+    }
+
+    private async Task<KnowledgeSearchHit?> SelectBySectionAsync(string code, KnowledgeSearchFilter filter, CancellationToken cancellationToken)
+    {
+        if (sectionCatalog is null)
+        {
+            return null;
+        }
+
+        var sections = await sectionCatalog.ListSectionsAsync(filter, cancellationToken);
+        var picks = sections.Count == 0 ? [] : await selector!.PickSectionsAsync(code, sections, cancellationToken);
+        if (picks.FirstOrDefault(p => p.Index >= 0 && p.Index < sections.Count) is not { } pick)
+        {
+            return null;
+        }
+
+        var section = sections[pick.Index];
+        var query = string.IsNullOrWhiteSpace(pick.Problem) ? section.Heading : pick.Problem;
+        var hits = (await retriever.SearchAsync(
+            query, SectionSearchDepth, strategy: null, filter with { SourcePaths = [section.SourcePath] }, cancellationToken)).Hits;
+        return hits.FirstOrDefault(h => h.Heading == section.Heading);
     }
 
     /// <summary>以 Reciprocal Rank Fusion 合併多個查詢的結果；分數相同時，先產生的查詢（優先順序較高）在前。</summary>

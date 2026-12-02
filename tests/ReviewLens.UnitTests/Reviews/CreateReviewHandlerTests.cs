@@ -248,6 +248,25 @@ public sealed class CreateReviewHandlerTests
     }
 
     [Fact]
+    public async Task SelectedGuidelines_AreAppendedAfterRelatedEvidence_OnlyWhenAdditionalFindingsAreAllowed()
+    {
+        var withFindings = new FakeAdvisor(_ => new ReviewAdvice([new DiagnosticSuggestion("D1", "用 using 宣告。")], []), allowFindings: true);
+        var withoutFindings = new FakeAdvisor(_ => new ReviewAdvice([new DiagnosticSuggestion("D1", "用 using 宣告。")], []));
+        var selector = new FakeSelector();
+        var trace = new ReviewTrace();
+
+        await Handler([Diagnostic("CA2000", 5)], new FakeRetriever(related: true), withFindings, selector).HandleAsync(Command, trace, CancellationToken.None);
+        await Handler([Diagnostic("CA2000", 5)], new FakeRetriever(related: true), withoutFindings, selector).HandleAsync(Command, CancellationToken.None);
+
+        Assert.Equal(
+            [EvidenceSource.Diagnostic, EvidenceSource.Related, EvidenceSource.Selected, EvidenceSource.Selected],
+            trace.Evidence.Select(e => e.Source));
+        Assert.Equal(["E1", "E2", "E3", "E4"], withFindings.LastRequest!.Evidence.Select(e => e.Label));
+        Assert.Equal(2, withoutFindings.LastRequest!.Evidence.Count);
+        Assert.Equal(1, selector.Calls);
+    }
+
+    [Fact]
     public async Task Trace_IsEmpty_WhenLlmIsNotCalled()
     {
         var trace = new ReviewTrace();
@@ -271,16 +290,38 @@ public sealed class CreateReviewHandlerTests
             summary);
     }
 
-    private static CreateReviewHandler Handler(IReadOnlyList<CodeDiagnostic> diagnostics, FakeRetriever retriever, IReviewAdvisor? advisor = null) => new(
+    private static CreateReviewHandler Handler(
+        IReadOnlyList<CodeDiagnostic> diagnostics, FakeRetriever retriever, IReviewAdvisor? advisor = null, FakeSelector? selector = null) => new(
         new InMemoryReviewRepository(),
         new FakeAnalyzer(diagnostics),
-        new GuidelineReferenceFinder(retriever),
+        new GuidelineReferenceFinder(retriever, selector: selector, sectionCatalog: selector),
         new CitationVerifier(),
         TimeProvider.System,
         advisor);
 
     private static CodeDiagnostic Diagnostic(string id, int line, DomainSeverity severity = DomainSeverity.Warning) =>
         new(id, $"{id} title", $"{id} message", severity, line, line, "Test", []);
+
+    /// <summary>每種方式都挑第一個候選；章節目錄只有相關片段的章節（FakeRetriever 的 String data）。</summary>
+    private sealed class FakeSelector : IGuidelineSelector, IGuidelineSectionCatalog
+    {
+        public int Calls { get; private set; }
+
+        public Task<IReadOnlyList<string>> DescribeProblemsAsync(string code, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult<IReadOnlyList<string>>(["Use string interpolation"]);
+        }
+
+        public Task<int?> PickExcerptAsync(string code, IReadOnlyList<KnowledgeSearchHit> candidates, CancellationToken cancellationToken) =>
+            Task.FromResult<int?>(0);
+
+        public Task<IReadOnlyList<SectionPick>> PickSectionsAsync(string code, IReadOnlyList<GuidelineSection> sections, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<SectionPick>>([new SectionPick(0, "Concatenates strings")]);
+
+        public Task<IReadOnlyList<GuidelineSection>> ListSectionsAsync(KnowledgeSearchFilter? filter, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<GuidelineSection>>([new GuidelineSection("docs/coding-conventions.md", "Coding conventions", "String data")]);
+    }
 
     private sealed class FakeAnalyzer(IReadOnlyList<CodeDiagnostic> diagnostics) : ICodeAnalyzer
     {
