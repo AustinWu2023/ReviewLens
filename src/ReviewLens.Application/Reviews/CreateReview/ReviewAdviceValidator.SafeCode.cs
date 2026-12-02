@@ -60,6 +60,93 @@ public static partial class ReviewAdviceValidator
             !Regex.IsMatch(code, $@"(\b{Regex.Escape(field)}\s*(\+\+|--|[-+*/|&^]?=(?!=))|(\+\+|--)\s*{Regex.Escape(field)}\b)"));
     }
 
+    /// <summary>
+    /// 說應改用 LINQ，但標示的行是 Parallel.For／Parallel.ForEach：C# 程式碼慣例建議以 LINQ 取代的是一般的集合迴圈，
+    /// 平行迴圈是為了平行執行，不能直接換成 LINQ。只看問題本身（不看建議）：談共用狀態、競爭條件的問題，建議順帶提到 PLINQ 時照常回報。
+    /// </summary>
+    internal static bool ClaimsLinqInsteadOfParallelLoop(AdvisedFinding item, string message, IReadOnlyList<string> codeLines) =>
+        ContainsAny(message, "LINQ") && !ContainsAny(message, "PLINQ", "AsParallel", "ParallelEnumerable") && !ContainsAny(message, SharedStateTerms) &&
+        LinesOf(item, codeLines).Any(line => ParallelLoop().IsMatch(line));
+
+    private static readonly string[] SharedStateTerms =
+        ["共享", "共用", "shared", "競爭", "race", "ThreadLocal", "執行緒區域", "thread-local", "執行緒安全", "thread-safe", "thread safe", "同步化"];
+
+    /// <summary>
+    /// 說平行迴圈寫入共用狀態（競爭條件、應改用 ThreadLocal），但標示範圍內每個平行迴圈的本體都只做執行緒安全的寫入：
+    /// 以迴圈索引寫入陣列（每次迭代寫不同位置）、本體內宣告的區域變數、Interlocked／Volatile，或 Concurrent 集合的方法。
+    /// 直接累加外部變數（total += x）或呼叫 List、Dictionary 的 Add 時照常回報。
+    /// </summary>
+    internal static bool ClaimsSharedWriteInSafeParallelLoop(AdvisedFinding item, string message, IReadOnlyList<string> codeLines)
+    {
+        if (!ContainsAny($"{message} {item.Suggestion}", SharedStateTerms))
+        {
+            return false;
+        }
+
+        var code = string.Join('\n', codeLines);
+        var start = codeLines.Take(Math.Max(item.StartLine, 1) - 1).Sum(line => line.Length + 1);
+        var end = codeLines.Take(Math.Min(item.EndLine, codeLines.Count)).Sum(line => line.Length + 1);
+        var loops = ParallelLoop().Matches(code).Where(m => m.Index >= start && m.Index < end).ToList();
+
+        return loops.Count > 0 && loops.All(loop => ParallelBody(code, loop.Index + loop.Length) is { } body && WritesOnlySafely(code, body.Parameter, body.Text));
+    }
+
+    /// <summary>從 Parallel.For( 之後依括號取出整個呼叫，回傳 lambda 的參數名稱與本體。</summary>
+    private static (string Parameter, string Text)? ParallelBody(string code, int openParen)
+    {
+        var depth = 1;
+        for (var i = openParen; i < code.Length; i++)
+        {
+            depth += code[i] switch { '(' => 1, ')' => -1, _ => 0 };
+            if (depth == 0)
+            {
+                var call = code[openParen..i];
+                return LambdaArrow().Match(call) is { Success: true } arrow
+                    ? (arrow.Groups[1].Value, call[(arrow.Index + arrow.Length)..])
+                    : null;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool WritesOnlySafely(string code, string parameter, string body)
+    {
+        foreach (Match write in Assignment().Matches(body))
+        {
+            var name = write.Groups["name"].Value;
+            var index = write.Groups["index"].Success ? write.Groups["index"].Value.Trim() : null;
+            var declaredInBody = Regex.IsMatch(body, $@"\b[\w<>\[\],?]+\s+{Regex.Escape(name)}\s*=(?!=)");
+            var arrayAtLoopIndex = index == parameter &&
+                Regex.IsMatch(code, $@"(\b{Regex.Escape(name)}\s*=\s*new\s+[\w.<>]+\s*\[|\[\]\s+{Regex.Escape(name)}\b)");
+            if (!declaredInBody && !arrayAtLoopIndex)
+            {
+                return false;
+            }
+        }
+
+        return !IncrementBefore().IsMatch(body) && MutatingCall().Matches(body).All(call =>
+            call.Groups[1].Value is "Interlocked" or "Volatile" ||
+            Regex.IsMatch(code, $@"(Concurrent\w+<[^;=]*>\s+{Regex.Escape(call.Groups[1].Value)}\b|\b{Regex.Escape(call.Groups[1].Value)}\s*=\s*new\s+Concurrent)"));
+    }
+
+    [GeneratedRegex(@"\bParallel\.For(Each)?(Async)?\s*(<[^>(]*>)?\s*\(")]
+    private static partial Regex ParallelLoop();
+
+    /// <summary>lambda 的參數（i => 或 (item) =>）。</summary>
+    [GeneratedRegex(@"\(?\s*(\w+)\s*\)?\s*=>")]
+    private static partial Regex LambdaArrow();
+
+    /// <summary>指定、複合指定或後置遞增遞減的對象，可帶一個索引（results[i] = …）；不含 ==、=>、&lt;=、&gt;=、!=。</summary>
+    [GeneratedRegex(@"(?<![\w.])(?<name>\w+)\s*(\[(?<index>[^\]]*)\])?\s*(\+\+|--|[-+*/%|&^]?=(?![=>]))")]
+    private static partial Regex Assignment();
+
+    [GeneratedRegex(@"(\+\+|--)\s*\w")]
+    private static partial Regex IncrementBefore();
+
+    [GeneratedRegex(@"\b(\w+)\.(Add|AddRange|Remove|RemoveAt|Insert|Clear|Enqueue|Dequeue|Push|Pop|TryAdd|TryRemove|TryUpdate|AddOrUpdate|GetOrAdd|Increment|Decrement|Exchange|CompareExchange|Write)\s*\(")]
+    private static partial Regex MutatingCall();
+
     private static IEnumerable<string> LinesOf(AdvisedFinding item, IReadOnlyList<string> codeLines)
     {
         var start = Math.Max(item.StartLine, 1) - 1;
