@@ -1031,6 +1031,100 @@ public sealed class ReviewAdviceValidatorTests
         return ReviewAdviceValidator.Validate(new ReviewAdvice([], findings), Request, [Roslyn], scores);
     }
 
+    [Fact]
+    public void AsyncClaims_OnSynchronousCodeWithoutBlockingOnTasks_AreRejected()
+    {
+        var request = Request with
+        {
+            Code = """
+                public string Load(string path)
+                {
+                    return File.ReadAllText(path);
+                }
+                public string LoadProfile(Uri uri)
+                {
+                    return client.GetStringAsync(uri).GetAwaiter().GetResult();
+                }
+                """,
+        };
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "此方法執行 I/O 繫結操作，但採用同步實作。根據規範，應使用非同步程式設計 (async/await)。"),
+            Finding(1, [], message: "Load 的名稱應加上 Async 後綴。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+        var onlySync = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings[..1]), request with { Code = "public string Load(string path)\n{\n    return File.ReadAllText(path);\n}" },
+            [], new Dictionary<(int, string), double>(), []);
+
+        Assert.Equal(2, result.Findings.Count);
+        Assert.Empty(onlySync.Findings);
+        Assert.Equal(1, onlySync.Rejections.CompliantNames);
+    }
+
+    [Fact]
+    public void AsyncClaims_OnAsyncMethods_AreKept()
+    {
+        var request = Request with { Code = "public async Task<string> LoadAsync(string path)\n{\n    return File.ReadAllText(path);\n}" };
+        AdvisedFinding[] findings = [Finding(1, [], end: 3, message: "非同步方法中使用同步 API 讀取檔案，應改用 File.ReadAllTextAsync。")];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+
+        Assert.Single(result.Findings);
+    }
+
+    [Fact]
+    public void SqlInjectionClaims_OnInterpolatedEfCoreSql_AreRejected_ButNotOnRawSql()
+    {
+        var request = Request with
+        {
+            Code = """
+                db.Products.FromSql($"SELECT * FROM Products WHERE Name = {name}").ToListAsync();
+                db.Database.ExecuteSql($"UPDATE Accounts SET Active = 0 WHERE Email = {email}");
+                db.Database.ExecuteSqlRaw($"UPDATE Accounts SET Active = 0 WHERE Email = '{email}'");
+                """,
+        };
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "使用字串插值將外部輸入直接串接到 SQL 語句中，會導致 SQL 注入攻擊的風險。"),
+            Finding(2, [], message: "將 email 直接嵌入 SQL 指令中，違反防止 SQL injection 的規範。"),
+            Finding(3, [], message: "將 email 直接嵌入 SQL 指令中，違反防止 SQL injection 的規範。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+
+        Assert.Equal([3], result.Findings.Select(f => f.Lines.Start).ToList());
+        Assert.Equal(2, result.Rejections.CompliantNames);
+    }
+
+    [Theory]
+    [InlineData("Interlocked.Increment(ref s_created);", 0)]
+    [InlineData("s_created++;", 1)]
+    public void StaticStateClaims_OnCountersUpdatedWithInterlocked_AreRejected(string increment, int kept)
+    {
+        var request = Request with
+        {
+            Code = $$"""
+                public sealed class Order
+                {
+                    private static int s_created;
+                    public Order() { {{increment}} }
+                    public static int Created => Volatile.Read(ref s_created);
+                }
+                """,
+        };
+        AdvisedFinding[] findings = [Finding(3, [], message: "靜態欄位 's_created' 持有狀態，規範建議避免具有狀態的靜態成員，以防止建立全域狀態。")];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+
+        Assert.Equal(kept, result.Findings.Count);
+    }
+
     private static AdvisedFinding Finding(int start, IReadOnlyList<string> evidence, int? end = null, string message = "訊息") =>
         new(start, end ?? start, "Warning", "Design", message, "建議", evidence);
 }
