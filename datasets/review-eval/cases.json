@@ -4081,6 +4081,623 @@
       ],
       "expected": null,
       "notes": "Catching Exception to log and rethrow doesn't swallow it (CA1031 excludes rethrow)."
+    },
+    {
+      "id": "parallel-dictionary-word-count",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
+        "section": "Avoid Calls to Non-Thread-Safe Methods",
+        "alsoAccepted": [
+          {
+            "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
+            "section": "Avoid Writing to Shared Memory Locations"
+          }
+        ]
+      },
+      "code": [
+        "public sealed class WordCounter",
+        "{",
+        "    public Dictionary<string, int> Count(IEnumerable<string> words)",
+        "    {",
+        "        Dictionary<string, int> counts = [];",
+        "        Parallel.ForEach(words, word =>",
+        "        {",
+        "            counts[word] = counts.GetValueOrDefault(word) + 1;",
+        "        });",
+        "",
+        "        return counts;",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 6,
+        "endLine": 9,
+        "keywords": [
+          "ConcurrentDictionary",
+          "執行緒安全",
+          "thread-safe",
+          "thread safe",
+          "競爭",
+          "race",
+          "lock",
+          "同步"
+        ]
+      },
+      "notes": "Parallel.ForEach writes to a shared Dictionary (not thread safe)."
+    },
+    {
+      "id": "clean-concurrent-word-count",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
+        "section": "Avoid Calls to Non-Thread-Safe Methods"
+      },
+      "code": [
+        "using System.Collections.Concurrent;",
+        "",
+        "public sealed class WordCounter",
+        "{",
+        "    public IReadOnlyDictionary<string, int> Count(IEnumerable<string> words)",
+        "    {",
+        "        ConcurrentDictionary<string, int> counts = new();",
+        "        Parallel.ForEach(words, word => counts.AddOrUpdate(word, 1, (_, count) => count + 1));",
+        "        return counts;",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as parallel-dictionary-word-count but with ConcurrentDictionary.AddOrUpdate."
+    },
+    {
+      "id": "static-list-unsynchronized",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/threading/managed-threading-best-practices.md",
+        "section": "Recommendations for class libraries",
+        "item": [
+          "Make static data",
+          "static methods that alter static state"
+        ],
+        "alsoAccepted": [
+          {
+            "path": "docs/standard/threading/managed-threading-best-practices.md",
+            "section": "Race conditions"
+          }
+        ]
+      },
+      "code": [
+        "public sealed class SearchHistory",
+        "{",
+        "    private static readonly List<string> s_recent = [];",
+        "",
+        "    public void Remember(string query)",
+        "    {",
+        "        s_recent.Add(query);",
+        "        if (s_recent.Count > 10)",
+        "        {",
+        "            s_recent.RemoveAt(0);",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 7,
+        "endLine": 10,
+        "keywords": [
+          "執行緒安全",
+          "thread-safe",
+          "thread safe",
+          "競爭",
+          "race",
+          "lock",
+          "同步",
+          "Concurrent"
+        ]
+      },
+      "notes": "Instance method mutates a static List shared by every instance without synchronization."
+    },
+    {
+      "id": "clean-static-queue-locked",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/threading/managed-threading-best-practices.md",
+        "section": "Recommendations for class libraries"
+      },
+      "code": [
+        "public sealed class SearchHistory",
+        "{",
+        "    private static readonly Lock s_gate = new();",
+        "    private static readonly Queue<string> s_recent = new();",
+        "",
+        "    public void Remember(string query)",
+        "    {",
+        "        lock (s_gate)",
+        "        {",
+        "            s_recent.Enqueue(query);",
+        "            if (s_recent.Count > 10)",
+        "            {",
+        "                s_recent.Dequeue();",
+        "            }",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Static queue guarded by a dedicated System.Threading.Lock."
+    },
+    {
+      "id": "memory-cache-stale-after-delete",
+      "holdout": true,
+      "guideline": {
+        "path": "aspnetcore/performance/caching/hybrid.md",
+        "section": "Remove cache entries by key"
+      },
+      "code": [
+        "using Microsoft.Extensions.Caching.Memory;",
+        "",
+        "public sealed class CategoryService(CatalogContext db, IMemoryCache cache)",
+        "{",
+        "    public async Task<Category?> FindAsync(int id)",
+        "    {",
+        "        return await cache.GetOrCreateAsync($\"category:{id}\", async entry =>",
+        "        {",
+        "            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(30);",
+        "            return await db.Categories.FindAsync(id).ConfigureAwait(false);",
+        "        }).ConfigureAwait(false);",
+        "    }",
+        "",
+        "    public async Task DeleteAsync(int id)",
+        "    {",
+        "        Category? category = await db.Categories.FindAsync(id).ConfigureAwait(false);",
+        "        db.Categories.Remove(category!);",
+        "        await db.SaveChangesAsync().ConfigureAwait(false);",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 14,
+        "endLine": 18,
+        "keywords": [
+          "cache.Remove",
+          "移除快取",
+          "清除快取",
+          "失效",
+          "invalidat",
+          "過時",
+          "stale",
+          "舊資料",
+          "不一致",
+          "evict"
+        ]
+      },
+      "notes": "Deleted category stays in IMemoryCache for up to 30 minutes."
+    },
+    {
+      "id": "clean-memory-cache-removed-after-delete",
+      "holdout": true,
+      "guideline": {
+        "path": "aspnetcore/performance/caching/hybrid.md",
+        "section": "Remove cache entries by key"
+      },
+      "code": [
+        "using Microsoft.Extensions.Caching.Memory;",
+        "",
+        "public sealed class CategoryService(CatalogContext db, IMemoryCache cache)",
+        "{",
+        "    public async Task<Category?> FindAsync(int id)",
+        "    {",
+        "        return await cache.GetOrCreateAsync($\"category:{id}\", async entry =>",
+        "        {",
+        "            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(30);",
+        "            return await db.Categories.FindAsync(id).ConfigureAwait(false);",
+        "        }).ConfigureAwait(false);",
+        "    }",
+        "",
+        "    public async Task DeleteAsync(int id)",
+        "    {",
+        "        Category? category = await db.Categories.FindAsync(id).ConfigureAwait(false);",
+        "        db.Categories.Remove(category!);",
+        "        await db.SaveChangesAsync().ConfigureAwait(false);",
+        "        cache.Remove($\"category:{id}\");",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as memory-cache-stale-after-delete but removes the cache entry after saving."
+    },
+    {
+      "id": "lazy-loading-customer-in-loop",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/performance/efficient-querying.md",
+        "section": "Beware of lazy loading",
+        "alsoAccepted": [
+          {
+            "path": "entity-framework/core/performance/efficient-querying.md",
+            "section": "Load related entities eagerly when possible"
+          }
+        ]
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class InvoiceExport(BillingContext db)",
+        "{",
+        "    public List<string> BuildLines()",
+        "    {",
+        "        List<string> lines = [];",
+        "        foreach (Invoice invoice in db.Invoices.ToList())",
+        "        {",
+        "            lines.Add($\"{invoice.Number}: {invoice.Customer.Name}\");",
+        "        }",
+        "",
+        "        return lines;",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 8,
+        "endLine": 11,
+        "keywords": [
+          "N+1",
+          "Include",
+          "預先載入",
+          "積極載入",
+          "eager",
+          "往返",
+          "roundtrip",
+          "延遲載入",
+          "lazy",
+          "投影",
+          "projection"
+        ]
+      },
+      "notes": "Accessing invoice.Customer inside the loop issues one query per invoice with lazy loading."
+    },
+    {
+      "id": "clean-include-customer",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/performance/efficient-querying.md",
+        "section": "Beware of lazy loading"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class InvoiceExport(BillingContext db)",
+        "{",
+        "    public List<string> BuildLines()",
+        "    {",
+        "        List<string> lines = [];",
+        "        foreach (Invoice invoice in db.Invoices.Include(i => i.Customer).ToList())",
+        "        {",
+        "            lines.Add($\"{invoice.Number}: {invoice.Customer.Name}\");",
+        "        }",
+        "",
+        "        return lines;",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as lazy-loading-customer-in-loop but loads customers eagerly with Include."
+    },
+    {
+      "id": "sql-injection-execute-sql-raw",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/framework/data/adonet/secure-data-access.md",
+        "section": "Parameterized Commands and SQL Injection"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class AccountMaintenance(BankContext db)",
+        "{",
+        "    public int Deactivate(string email)",
+        "    {",
+        "        return db.Database.ExecuteSqlRaw(",
+        "            \"UPDATE Accounts SET Active = 0 WHERE Email = '\" + email + \"'\");",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 7,
+        "endLine": 8,
+        "keywords": [
+          "注入",
+          "injection",
+          "參數",
+          "parameter"
+        ]
+      },
+      "notes": "User input concatenated into raw SQL passed to ExecuteSqlRaw."
+    },
+    {
+      "id": "clean-execute-sql-interpolated",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/framework/data/adonet/secure-data-access.md",
+        "section": "Parameterized Commands and SQL Injection"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class AccountMaintenance(BankContext db)",
+        "{",
+        "    public int Deactivate(string email)",
+        "    {",
+        "        return db.Database.ExecuteSql($\"UPDATE Accounts SET Active = 0 WHERE Email = {email}\");",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "ExecuteSql with an interpolated FormattableString sends email as a DbParameter (EF Core raw SQL docs)."
+    },
+    {
+      "id": "blocking-wait-all",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "section": "Yield for tasks in a nonblocking manner"
+      },
+      "code": [
+        "public sealed class PriceRefresher(IEnumerable<IPriceSource> sources)",
+        "{",
+        "    public void RefreshAll()",
+        "    {",
+        "        Task[] tasks = sources.Select(source => source.RefreshAsync()).ToArray();",
+        "        Task.WaitAll(tasks);",
+        "    }",
+        "}",
+        "",
+        "public interface IPriceSource",
+        "{",
+        "    Task RefreshAsync();",
+        "}"
+      ],
+      "expected": {
+        "startLine": 6,
+        "endLine": 6,
+        "keywords": [
+          "WhenAll",
+          "await",
+          "非同步"
+        ]
+      },
+      "notes": "Task.WaitAll blocks the calling thread; the guideline table maps it to await Task.WhenAll."
+    },
+    {
+      "id": "clean-when-all",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "section": "Yield for tasks in a nonblocking manner"
+      },
+      "code": [
+        "public sealed class PriceRefresher(IEnumerable<IPriceSource> sources)",
+        "{",
+        "    public async Task RefreshAllAsync()",
+        "    {",
+        "        Task[] tasks = sources.Select(source => source.RefreshAsync()).ToArray();",
+        "        await Task.WhenAll(tasks).ConfigureAwait(false);",
+        "    }",
+        "}",
+        "",
+        "public interface IPriceSource",
+        "{",
+        "    Task RefreshAsync();",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as blocking-wait-all but awaits Task.WhenAll."
+    },
+    {
+      "id": "enum-value-prefix-payment",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Naming Enumerations",
+        "item": "prefix on enumeration value names"
+      },
+      "code": [
+        "public enum PaymentMethod",
+        "{",
+        "    PmCash,",
+        "    PmCard,",
+        "    PmBankTransfer,",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 5,
+        "keywords": [
+          "前綴",
+          "前置詞",
+          "prefix"
+        ]
+      },
+      "notes": "Enum values share the 'Pm' prefix."
+    },
+    {
+      "id": "clean-payment-method",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+        "section": "Naming Enumerations"
+      },
+      "code": [
+        "public enum PaymentMethod",
+        "{",
+        "    Cash,",
+        "    Card,",
+        "    BankTransfer,",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Singular enum name without value prefixes."
+    },
+    {
+      "id": "method-noun-description",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Methods"
+      },
+      "code": [
+        "public sealed class ErrorCatalog",
+        "{",
+        "    private readonly Dictionary<int, string> _messages = [];",
+        "",
+        "    public string Description(int code) => _messages.GetValueOrDefault(code, \"Unknown error\");",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 5,
+        "keywords": [
+          "GetDescription",
+          "Describe",
+          "動詞",
+          "verb"
+        ]
+      },
+      "notes": "Method named with a noun."
+    },
+    {
+      "id": "clean-error-catalog",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Methods"
+      },
+      "code": [
+        "public sealed class ErrorCatalog",
+        "{",
+        "    private readonly Dictionary<int, string> _messages = [];",
+        "",
+        "    public string GetDescription(int code) => _messages.GetValueOrDefault(code, \"Unknown error\");",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as method-noun-description with a verb phrase."
+    },
+    {
+      "id": "abbreviated-mailer",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Using Abbreviations and Acronyms",
+        "item": "DO NOT use abbreviations or contractions"
+      },
+      "code": [
+        "public sealed class Mailer(IMailGateway gateway)",
+        "{",
+        "    public void SendMsg(string recip, string subj, string body)",
+        "    {",
+        "        gateway.Deliver(recip, subj, body);",
+        "    }",
+        "}",
+        "",
+        "public interface IMailGateway",
+        "{",
+        "    void Deliver(string recipient, string subject, string body);",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "SendMessage",
+          "recipient",
+          "subject",
+          "縮寫",
+          "abbreviation"
+        ]
+      },
+      "notes": "Method and parameters use abbreviations (Msg, recip, subj)."
+    },
+    {
+      "id": "clean-mailer-full-words",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/general-naming-conventions.md",
+        "section": "Using Abbreviations and Acronyms"
+      },
+      "code": [
+        "public sealed class Mailer(IMailGateway gateway)",
+        "{",
+        "    public void SendMessage(string recipient, string subject, string body)",
+        "    {",
+        "        gateway.Deliver(recipient, subject, body);",
+        "    }",
+        "}",
+        "",
+        "public interface IMailGateway",
+        "{",
+        "    void Deliver(string recipient, string subject, string body);",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as abbreviated-mailer with full words."
+    },
+    {
+      "id": "admin-controller-without-authorize",
+      "holdout": true,
+      "guideline": {
+        "path": "aspnetcore/mvc/security/authorization/simple.md",
+        "section": "`[Authorize]` attribute"
+      },
+      "code": [
+        "using Microsoft.AspNetCore.Mvc;",
+        "",
+        "[ApiController]",
+        "[Route(\"api/admin/users\")]",
+        "public sealed class AdminUsersController(IUserStore users) : ControllerBase",
+        "{",
+        "    [HttpDelete(\"{id:int}\")]",
+        "    public IActionResult Delete(int id)",
+        "    {",
+        "        users.Delete(id);",
+        "        return NoContent();",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 12,
+        "keywords": [
+          "Authorize",
+          "授權",
+          "未經驗證",
+          "未驗證",
+          "authenticat",
+          "unauthenticated",
+          "任何人"
+        ]
+      },
+      "notes": "Admin endpoint that deletes users has no [Authorize]."
+    },
+    {
+      "id": "clean-public-product-catalog",
+      "holdout": true,
+      "guideline": {
+        "path": "aspnetcore/mvc/security/authorization/simple.md",
+        "section": "`[Authorize]` attribute"
+      },
+      "code": [
+        "using Microsoft.AspNetCore.Mvc;",
+        "",
+        "[ApiController]",
+        "[Route(\"api/products\")]",
+        "public sealed class ProductsController(IProductCatalog catalog) : ControllerBase",
+        "{",
+        "    [HttpGet]",
+        "    public IActionResult List() => Ok(catalog.ListPublished());",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Public read-only catalog listing; anonymous access is intended, so no [Authorize]."
     }
   ],
   "suggestionCases": [

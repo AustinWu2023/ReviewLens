@@ -38,8 +38,8 @@
 | 類別 | 數量 | 說明 |
 | --- | --- | --- |
 | 違規程式碼：Roslyn 確定性檢查（`roslynRule`） | 23 段 | 驗證 Roslyn 在預期行號回報該規則，不計入 LLM 的指標 |
-| 違規程式碼：需要語意判斷 | 71 段 | 其中 7 段是驗證案例（`holdout`） |
-| 乾淨程式碼 | 91 段 | 其中 9 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
+| 違規程式碼：需要語意判斷 | 81 段 | 其中 17 段是驗證案例（`holdout`） |
+| 乾淨程式碼 | 101 段 | 其中 19 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
 | 改善建議（`suggestionCases`） | 9 個 | Roslyn 診斷（RL0001、RL1001～RL1006）的建議是否包含預期內容，其中 1 個以只審查異動的方式送出 |
 
 - **驗證案例**：調整完成、查詢與 Prompt 固定之後才撰寫的案例，另外統計，用來檢查是否只針對調整用的案例最佳化。驗證案例一旦用於調整，就改為一般案例，再撰寫新的一批。
@@ -387,6 +387,27 @@ RUNS=3 scripts/evaluate-review.sh http://localhost:5080
 | `clean-voucher-collection`、`clean-price-dictionary` | 通過 | 通過 3 / 3 |
 
 `dictionary-base-suffix` 原本只直接寫出 `IDictionary` 時才查詢 `Dictionary` 尾碼，繼承 `Dictionary<TKey, TValue>` 同樣沒有查詢，是同一個問題。
+
+### 新一批驗證案例（2026-12-02）
+
+原有的驗證案例全部是命名規範，且經過 #74 後只剩違規 7 段、乾淨 9 段。在查詢產生器、驗證規則與 Prompt 都固定之後（develop `6e92178`），新增違規 10 段、乾淨 10 段。每段違規案例都搭配一段寫法相近但正確的乾淨案例，同時檢查找到率與誤報率：
+
+| 主題 | 違規案例 | 乾淨案例 |
+| --- | --- | --- |
+| 平行迴圈 | `parallel-dictionary-word-count`：`Parallel.ForEach` 寫入 `Dictionary` | `clean-concurrent-word-count`：`ConcurrentDictionary.AddOrUpdate` |
+| 共用的 static 狀態 | `static-list-unsynchronized`：實例方法修改 static `List` | `clean-static-queue-locked`：以專用的 `Lock` 保護 |
+| 快取 | `memory-cache-stale-after-delete`：刪除資料後沒有移除 `IMemoryCache` | `clean-memory-cache-removed-after-delete` |
+| EF Core | `lazy-loading-customer-in-loop`：迴圈中存取 `invoice.Customer` | `clean-include-customer`：`Include` |
+| SQL Injection | `sql-injection-execute-sql-raw`：`ExecuteSqlRaw` 串接輸入 | `clean-execute-sql-interpolated`：`ExecuteSql` 內插字串（自動參數化） |
+| 非同步 | `blocking-wait-all`：`Task.WaitAll` | `clean-when-all`：`await Task.WhenAll` |
+| 授權 | `admin-controller-without-authorize`：刪除使用者的管理 API 沒有 `[Authorize]` | `clean-public-product-catalog`：公開的商品清單 |
+| 列舉 | `enum-value-prefix-payment`：`PmCash`、`PmCard` | `clean-payment-method` |
+| 方法名稱 | `method-noun-description`：`Description(int code)` | `clean-error-catalog`：`GetDescription` |
+| 縮寫 | `abbreviated-mailer`：`SendMsg(recip, subj, …)` | `clean-mailer-full-words` |
+
+- 撰寫時只查了知識庫的章節與條目原文作為標註，沒有對照查詢產生器的觸發條件，也沒有先跑過這些案例；評估之後不針對它們調整，用於調整的案例改為一般案例。
+- 同一條規範寫在兩個章節的，以 `alsoAccepted` 列出（平行迴圈的 Non-Thread-Safe／Shared Memory、static 狀態的 class library 建議／Race conditions、EF Core 的 lazy／eager loading）。
+- 乾淨案例都通過「沒有任何 Roslyn 診斷」的單元測試，違規案例只由 AI 判斷。
 
 ## 語言問題與更正
 
