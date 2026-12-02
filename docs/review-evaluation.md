@@ -42,7 +42,7 @@
 | 違規程式碼：Roslyn 確定性檢查（`roslynRule`） | 23 段 | 驗證 Roslyn 在預期行號回報該規則，不計入 LLM 的指標 |
 | 違規程式碼：需要語意判斷 | 91 段 | 其中 24 段是驗證案例（`holdout`） |
 | 乾淨程式碼 | 111 段 | 其中 26 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
-| 改善建議（`suggestionCases`） | 9 個 | Roslyn 診斷（RL0001、RL1001～RL1006）的建議是否包含預期內容，其中 1 個以只審查異動的方式送出 |
+| 改善建議（`suggestionCases`） | 9 個 | Roslyn 診斷（RL0001、RL1001～RL1006）的建議是否包含預期內容，其中 1 個以只審查異動的方式送出。RL1001～RL1006 的 7 個案例自 2026-12-02 起由規則直接產生新名稱，只有 RL0001 的 2 個案例由 LLM 撰寫 |
 
 - **驗證案例**：調整完成、查詢與 Prompt 固定之後才撰寫的案例，另外統計，用來檢查是否只針對調整用的案例最佳化。驗證案例一旦用於調整，就改為一般案例，再撰寫新的一批。
 - **有爭議**：程式碼依規範字面可以說是違反，但 .NET 官方 API 或更具體的規範採用同樣的寫法（例如布林屬性 `Expires` 符合 .NET 的 `Cookie.Expires`）。AI 的問題都落在標註範圍內時記為「有爭議」，不計入誤報。
@@ -476,6 +476,16 @@ develop `c75d8ad`（#72～#75：驗證層修正、知識庫 metadata、集合基
 - 撰寫時只查了知識庫的章節與條目原文作為標註，沒有對照查詢產生器的觸發條件，也沒有先跑過這些案例；評估之後不針對它們調整，用於調整的案例改為一般案例。
 - 同一條規範寫在兩處的，以 `alsoAccepted` 列出（captive dependency 與 Recommendations 的 scope validation、async DI factory 與「Keep DI factories fast and synchronous」、結果筆數與 Efficient pagination）。
 - 乾淨案例都通過「沒有任何 Roslyn 診斷」的單元測試，違規案例只由 AI 判斷。
+
+### 命名診斷的新名稱改由規則產生（2026-12-02）
+
+改善建議正確率 88.9% 來自 9 個案例中固定 1 個錯誤：`private-static-field` 兩輪 6 次都把 static 欄位 `instanceCount` 建議為 `_instanceCount`，正確是 `s_instanceCount`（C# 識別碼命名慣例）。
+
+RL1001～RL1006 的新名稱是機械式轉換（大小寫、底線、前置詞），改由規則直接產生 `suggestion`，與 RL1007、RL2001 等規則相同，不交給模型：
+
+- 以 Roslyn 對 9 個建議案例重新分析：7 個命名案例的規則建議都包含預期名稱（包括 `s_instanceCount`），RL0001 的 2 個案例仍由 LLM 撰寫。
+- 轉換後不是合法識別碼或變成關鍵字時（例如參數 `Class` → `class`），不提供規則建議，改由 LLM 撰寫。
+- 這個指標之後主要反映規則的正確性；要衡量 LLM 撰寫建議的能力，需要另外加入 CA 規則、`async void` 等由 LLM 撰寫的建議案例。
 
 ## 語言問題與更正
 
