@@ -44,7 +44,7 @@
 2. 知識庫以規範條目切塊，所以每個查詢都對應一條規範。例如列舉分成「單數名稱」「不加 Enum 尾碼」「列舉值不加前置詞」「`[Flags]` 用複數」各一個查詢。
 3. 特殊情況：
    - 基底型別尾碼依繼承鏈判斷（例如繼承 `MemoryStream` 也算 `Stream`）。
-   - 實作 `IDictionary` 或 `IEnumerable`／`ICollection`／`IList` 的型別，另外查詢 `Dictionary`／`Collection` 尾碼。
+   - 實作 `IDictionary` 或 `IEnumerable`／`ICollection`／`IList` 的型別，另外查詢 `Dictionary`／`Collection` 尾碼；只看語法、看不到繼承鏈，因此繼承常見的 BCL 集合類別（例如 `Collection<T>`、`List<T>`、`Dictionary<TKey, TValue>`）也算。`Queue`、`Stack`、`HashSet` 不列入。
    - 列舉只在名稱有對應特徵時（例如以 `Flags` 或 `Enum` 結尾），才查詢尾碼與列舉值前置詞。
 4. 每個查詢只取第 1 名（取前 2 名時，第 2 名常是同一章節中相鄰但無關的條目，造成誤報），以 RRF 合併（最多 10 個查詢），同一章節最多保留 2 個片段。
 5. 只在規則類型為 `DesignGuideline`、`CodingStyle` 的文件內檢索：`AnalyzerRule`（CA／IDE 規則頁）由分析器檢查、引用已隨診斷提供，不放進相關規範。Review 指定 `targetFramework` 時，排除最低適用版本比它新的文件（例如 net8.0 不參考 HybridCache）。

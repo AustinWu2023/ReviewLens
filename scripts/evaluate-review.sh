@@ -81,10 +81,14 @@ jq -r -s --arg model "$MODEL" --argjson runs "$RUNS" --arg date "$(date '+%Y-%m-
     | any(words[]; . as $w | $t | contains($w | ascii_downcase));
   def chinese: test("\\p{Han}");
   def norm: ascii_downcase | gsub("`"; "") | gsub("^\\s+|\\s+$"; "");
-  def section_hit(ev; g): ($urlToPath[ev.url] // ev.url) == g.path and ((ev.heading // "") | norm) == (g.section | norm);
-  def doc_hit(ev; g): ($urlToPath[ev.url] // ev.url) == g.path;
-  def item_hit(ev; g): section_hit(ev; g) and (g.item == null
-    or ((ev.content // "") | ascii_downcase) as $c | any((g.item | if type == "array" then .[] else . end); $c | contains(ascii_downcase)));
+  # guideline.alsoAccepted：同一條規範也出現在其他文件或章節時，列出的出處同樣算命中。
+  def sources($g): [$g] + ($g.alsoAccepted // []);
+  def section_hit1($ev; $g): ($urlToPath[$ev.url] // $ev.url) == $g.path and (($ev.heading // "") | norm) == ($g.section | norm);
+  def item_hit1($ev; $g): section_hit1($ev; $g) and ($g.item == null
+    or (($ev.content // "") | ascii_downcase) as $c | any(($g.item | if type == "array" then .[] else . end); $c | contains(ascii_downcase)));
+  def section_hit($ev; $g): any(sources($g)[]; section_hit1($ev; .));
+  def doc_hit($ev; $g): any(sources($g)[]; ($urlToPath[$ev.url] // $ev.url) == .path);
+  def item_hit($ev; $g): any(sources($g)[]; item_hit1($ev; .));
 
   # 每次 Review 的評分
   map(. as $r

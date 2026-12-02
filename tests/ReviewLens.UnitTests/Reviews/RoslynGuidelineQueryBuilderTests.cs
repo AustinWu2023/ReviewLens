@@ -100,6 +100,29 @@ public sealed class RoslynGuidelineQueryBuilderTests
     }
 
     [Theory]
+    [InlineData("using System.Collections.ObjectModel; public sealed class Vouchers : Collection<string> { }", "Collection")]
+    [InlineData("using System.Collections.ObjectModel; public sealed class Rows : ObservableCollection<int> { }", "Collection")]
+    [InlineData("public sealed class Lines : List<string> { }", "Collection")]
+    [InlineData("public sealed class Items : IReadOnlyList<string> { }", "Collection")]
+    [InlineData("public sealed class Prices : Dictionary<string, decimal> { }", "Dictionary")]
+    [InlineData("using System.Collections.Concurrent; public sealed class Sessions : ConcurrentDictionary<string, int> { }", "Dictionary")]
+    [InlineData("using System.Collections; public sealed class Settings : DictionaryBase { }", "Dictionary")]
+    public void CommonCollectionBaseClasses_MapToInterfaceSuffixQueries(string code, string suffix)
+    {
+        var queries = Builder.BuildQueries(code);
+
+        Assert.Contains(Q.InterfaceSuffixQuery(suffix), queries);
+        Assert.DoesNotContain(Q.InterfaceSuffixQuery(suffix == "Collection" ? "Dictionary" : "Collection"), queries);
+    }
+
+    [Theory]
+    [InlineData("public sealed class JobQueue : Queue<string> { }")]
+    [InlineData("public sealed class UndoStack : Stack<string> { }")]
+    [InlineData("public sealed class Tags : HashSet<string> { }")]
+    public void QueueStackAndSetBaseClasses_DoNotRequestCollectionSuffix(string code) =>
+        Assert.DoesNotContain(Q.InterfaceSuffixQuery("Collection"), Builder.BuildQueries(code));
+
+    [Theory]
     [InlineData("""command.CommandText = "SELECT * FROM Users WHERE Name = '" + name + "'";""", true)]
     [InlineData("""command.CommandText = $"delete from Orders where Id = {id}";""", true)]
     [InlineData("""var sql = "UPDATE Users SET Name = '" + name + "' WHERE Id = " + id;""", true)]
