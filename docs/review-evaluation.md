@@ -40,8 +40,8 @@
 | 類別 | 數量 | 說明 |
 | --- | --- | --- |
 | 違規程式碼：Roslyn 確定性檢查（`roslynRule`） | 23 段 | 驗證 Roslyn 在預期行號回報該規則，不計入 LLM 的指標 |
-| 違規程式碼：需要語意判斷 | 91 段 | 目前沒有驗證案例：原有的 24 段已用於判斷「由 LLM 挑選規範」，改為一般案例，待撰寫新的一批 |
-| 乾淨程式碼 | 111 段 | 其中 26 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
+| 違規程式碼：需要語意判斷 | 101 段 | 其中 10 段是驗證案例（`holdout`） |
+| 乾淨程式碼 | 121 段 | 其中 36 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
 | 改善建議（`suggestionCases`） | 9 個 | Roslyn 診斷（RL0001、RL1001～RL1006）的建議是否包含預期內容，其中 1 個以只審查異動的方式送出。RL1001～RL1006 的 7 個案例自 2026-12-02 起由規則直接產生新名稱，只有 RL0001 的 2 個案例由 LLM 撰寫 |
 
 - **驗證案例**：調整完成、查詢與 Prompt 固定之後才撰寫的案例，另外統計，用來檢查是否只針對調整用的案例最佳化。驗證案例一旦用於調整，就改為一般案例，再撰寫新的一批。
@@ -509,6 +509,27 @@ RL1001～RL1006 的新名稱是機械式轉換（大小寫、底線、前置詞�
 正式實作（`Ollama:SelectGuidelines`，預設開啟）只在開啟 AI 額外問題時執行。以 API 實際執行 6 段案例：5 段原本沒有送出的違規案例都送出預期條目並找到問題；乾淨案例 `clean-dbcontext-sequential-queries` 收到「The DbContext lifetime」後被說成沒有處置 DbContext（誤報）。LLM 一定會挑出片段，乾淨程式碼也會多 2 段規範，需以完整評估確認誤報率。每次 Review 約 13～16 秒（原本約 11 秒）。
 
 依驗證案例的規則，參與判斷的 24 段違規驗證案例改為一般案例；乾淨驗證案例沒有參與，維持驗證案例。之後要再撰寫新的一批違規驗證案例。
+
+### 第三批驗證案例（2026-12-02）
+
+#80 之後沒有違規驗證案例（原有的 24 段已用於判斷「由 LLM 挑選規範」）。在查詢產生器、LLM 挑選規範、驗證規則與 Prompt 都固定之後（develop `06263b2`），新增違規 10 段、乾淨 10 段，涵蓋之前沒有案例的規範：
+
+| 主題 | 違規案例 | 乾淨案例 |
+| --- | --- | --- |
+| EF Core 載入 | `ef-include-two-collections`：一次 `Include` 兩個集合（cartesian explosion） | `clean-include-two-collections-split`：`AsSplitQuery` |
+| EF Core 追蹤 | `ef-read-only-report-tracking`：唯讀報表載入追蹤的實體再加總 | `clean-sales-report-sum-in-database`：在資料庫 `SumAsync` |
+| EF Core 緩衝 | `ef-export-buffers-all-rows`：匯出前把全部資料載入記憶體 | `clean-export-streams-rows`：`AsAsyncEnumerable` |
+| DI 設計 | `di-new-mailer-in-service`：服務內直接 `new` 相依的類別 | `clean-injected-mailer` |
+| DI 用法 | `static-service-provider`：以 static 屬性保存 `IServiceProvider` | `clean-audit-trail-injected-clock` |
+| 鎖定 | `monitor-enter-without-finally`：`Monitor.Enter` 與 `Exit` 之間可能擲回例外 | `clean-wallet-lock-statement`：`lock` |
+| 記憶體快取 | `memory-cache-size-limit-without-entry-size`：設定 `SizeLimit` 但項目沒有指定大小 | `clean-memory-cache-entry-size`：`SetSize(1)` |
+| 參數命名 | `operator-parameters-numbered`：運算子參數 `m1`、`m2` | `clean-operator-left-right` |
+| 事件命名 | `event-noun-payment`：事件名稱是名詞 `Payment` | `clean-event-payment-received` |
+| 資料存取安全 | `connection-string-hardcoded-password`：連線字串寫死 `sa` 帳號密碼 | `clean-connection-string-from-configuration` |
+
+- 撰寫時只查了知識庫的章節與條目原文作為標註，沒有對照查詢產生器與 LLM 挑選的結果，也沒有先跑過這些案例；評估之後不針對它們調整，用於調整的案例改為一般案例。
+- 同一條規範寫在兩處的，以 `alsoAccepted` 列出（static 存取服務與 service locator、static 類別；唯讀報表與 Project only properties you need）。
+- 乾淨案例都通過「沒有任何 Roslyn 診斷」的單元測試（記憶體快取的兩段因 CA1001 補上 `IDisposable`），違規案例只由 AI 判斷。
 
 ## 語言問題與更正
 
