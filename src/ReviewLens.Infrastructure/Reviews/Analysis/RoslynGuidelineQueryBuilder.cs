@@ -23,6 +23,7 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
     public const string ConcurrentCollections = "System.Collections.Generic collections such as List and Dictionary are not thread safe; use the concurrent collection classes in System.Collections.Concurrent";
     public const string RaceConditionIncrement = "Race condition: incrementing a static field with ++ from multiple threads; avoid it by using Interlocked.Increment";
     public const string StaticMethodsAlterStaticState = "Avoid providing static methods that alter static state; static state is shared across requests";
+    public const string StaticDataThreadSafe = "Make static data thread safe by default; static fields are shared by every thread that uses the class";
     public const string RemoveStaleCacheEntries = "When the underlying data for a cache entry changes before it expires, remove the entry explicitly by calling RemoveAsync with the key to the entry";
     public const string AuthorizeAttribute = "Apply the [Authorize] attribute to a controller or action to limit access to authenticated users; [AllowAnonymous] bypasses authorization";
     public const string SpecificExceptions = "Use specific exception types to provide meaningful error messages";
@@ -117,7 +118,8 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
             .Concat(nodes.OfType<VariableDeclaratorSyntax>().Select(v => v.Identifier.ValueText));
 
         AddIf(SqlStrings.ContainsDynamicSql(root), ParameterizedCommands);
-        var loadsRelatedDataInLoop = UsesEfCore(nodes) && nodes.OfType<CommonForEachStatementSyntax>().Any(LoadsDataPerItem);
+        var included = IncludedNavigations(nodes);
+        var loadsRelatedDataInLoop = UsesEfCore(nodes) && nodes.OfType<CommonForEachStatementSyntax>().Any(loop => LoadsDataPerItem(loop, included));
         AddIf(loadsRelatedDataInLoop, EagerLoading);
         AddIf(loadsRelatedDataInLoop, LazyLoading);
         // [AllowAnonymous] 讓 [Authorize] 失效的組合已由 RL4001 確定性回報，不再請模型重述。
@@ -131,9 +133,11 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
         var staticMutations = ThreadSafety.StaticFieldMutations(root);
         AddIf(staticMutations.Any(m => m.IsIncrement), RaceConditionIncrement);
         AddIf(staticMutations.Any(m => m.InStaticMethod), StaticMethodsAlterStaticState);
+        // 實例方法修改 static 欄位（例如對 static List 呼叫 Add）：每個實例共用同一份資料，同樣需要同步。++ 已由 RaceConditionIncrement 查詢。
+        AddIf(staticMutations.Any(m => !m.InStaticMethod && !m.IsIncrement), StaticDataThreadSafe);
         AddIf(nodes.Any(n => n is ThrowStatementSyntax or ThrowExpressionSyntax), SpecificExceptions);
         AddIf(nodes.Any(n => n is CatchClauseSyntax), CatchOnlyHandled);
-        AddIf(nodes.OfType<MemberAccessExpressionSyntax>().Any(m => m.Name.Identifier.ValueText is "Result" or "Wait" or "GetResult"), BlockingTasks);
+        AddIf(nodes.OfType<MemberAccessExpressionSyntax>().Any(m => m.Name.Identifier.ValueText is "Result" or "Wait" or "WaitAll" or "WaitAny" or "GetResult"), BlockingTasks);
         AddIf(methods.Any(IsAsyncMethod), AsyncSuffix);
         AddIf(methods.Any(m => m.Identifier.ValueText.EndsWith("Ex", StringComparison.Ordinal) || char.IsDigit(m.Identifier.ValueText[^1])), NewVersionNames);
         AddIf(methods.Any(m => Words(m.Identifier.ValueText).Any(LanguageSpecificWords.Contains)), LanguageSpecificNames);
@@ -217,7 +221,7 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
     private static readonly string[] Priority =
     [
         ParameterizedCommands, AuthorizeAttribute, EagerLoading, LazyLoading, RemoveStaleCacheEntries,
-        SharedMemoryInParallel, NonThreadSafeCallsInParallel, ConcurrentCollections, RaceConditionIncrement, StaticMethodsAlterStaticState, SpecificExceptions, CatchOnlyHandled, BlockingTasks, AsyncSuffix, DerivedClassNames, NewVersionNames, LanguageSpecificNames,
+        SharedMemoryInParallel, NonThreadSafeCallsInParallel, ConcurrentCollections, RaceConditionIncrement, StaticMethodsAlterStaticState, StaticDataThreadSafe, SpecificExceptions, CatchOnlyHandled, BlockingTasks, AsyncSuffix, DerivedClassNames, NewVersionNames, LanguageSpecificNames,
         HungarianNotation, BooleanProperties, CollectionProperties, PropertiesMatchingGetMethods, EventBeforeAfter, EventNames,
         FlagsEnumNames, EnumNames, EnumFlagsSuffix, EnumSuffix, EnumValuePrefix, GenericTypeParameters, ClassPrefix, TypeNames, InterfaceNames,
         MethodNames, PropertyNames, ParameterNames, VariableNames, Abbreviations, Readability, AsyncGuidelines,
@@ -257,9 +261,10 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
             return null;
         }
 
+        var included = IncludedNavigations(nodes);
         var loops = nodes.OfType<CommonForEachStatementSyntax>()
-            .Where(LoadsDataPerItem)
-            .Where(loop => !loop.Ancestors().OfType<CommonForEachStatementSyntax>().Any(LoadsDataPerItem))
+            .Where(loop => LoadsDataPerItem(loop, included))
+            .Where(loop => !loop.Ancestors().OfType<CommonForEachStatementSyntax>().Any(outer => LoadsDataPerItem(outer, included)))
             .Select(loop =>
             {
                 var span = tree.GetLineSpan(loop.Span);
@@ -342,20 +347,40 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
         "SingleOrDefaultAsync", "Count", "CountAsync", "Any", "AnyAsync", "Find", "FindAsync", "Load", "LoadAsync", "Sum", "SumAsync",
     };
 
+    /// <summary>字串、可為 null 的值與日期常見的成員；<c>invoice.Number.Length</c>、<c>order.PaidAt.Value</c> 讀的是一般屬性的值，不是導覽屬性。</summary>
+    private static readonly HashSet<string> ValueMembers = new(StringComparer.Ordinal) { "Length", "Count", "Value", "HasValue", "Date", "Year", "Month", "Day" };
+
+    /// <summary>以 Include／ThenInclude 載入的導覽屬性名稱（<c>Include(i => i.Customer)</c>、<c>Include("Customer")</c>），讀取它們不算延遲載入。</summary>
+    private static HashSet<string> IncludedNavigations(IReadOnlyList<SyntaxNode> nodes) =>
+        nodes.OfType<InvocationExpressionSyntax>()
+            .Where(i => i.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Include" or "ThenInclude" })
+            .SelectMany(i => i.ArgumentList.Arguments.SelectMany(a => a.Expression switch
+            {
+                LiteralExpressionSyntax literal => literal.Token.ValueText.Split('.'),
+                _ => a.Expression.DescendantNodesAndSelf().OfType<MemberAccessExpressionSyntax>().Select(m => m.Name.Identifier.ValueText),
+            }))
+            .ToHashSet(StringComparer.Ordinal);
+
     /// <summary>
     /// 迴圈對每個項目各讀一次資料（N+1 的典型寫法）：迴圈內再走訪迴圈變數的導覽屬性（<c>foreach (var post in blog.Posts)</c>），
-    /// 或在迴圈內執行查詢（<c>db.Posts.Where(...).ToList()</c>、<c>await db.Posts.CountAsync(...)</c>）。
+    /// 在迴圈內執行查詢（<c>db.Posts.Where(...).ToList()</c>、<c>await db.Posts.CountAsync(...)</c>），
+    /// 或讀取迴圈變數的參考導覽屬性（<c>invoice.Customer.Name</c>；沒有以 Include 載入時會延遲載入）。
+    /// 單檔看不出屬性是不是導覽屬性，只以 <c>變數.屬性.成員</c> 的形狀判斷；是否違反仍由模型依片段判斷。
     /// </summary>
-    private static bool LoadsDataPerItem(CommonForEachStatementSyntax loop)
+    private static bool LoadsDataPerItem(CommonForEachStatementSyntax loop, IReadOnlySet<string> included)
     {
         var variable = loop is ForEachStatementSyntax f ? f.Identifier.ValueText : null;
         var body = loop.Statement.DescendantNodesAndSelf().ToList();
         var nestedOverNavigation = variable is not null && body.OfType<ForEachStatementSyntax>().Any(inner =>
             inner.Expression is MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax owner } && owner.Identifier.ValueText == variable);
+        var readsReferenceNavigation = variable is not null && body.OfType<MemberAccessExpressionSyntax>().Any(outer =>
+            outer.Expression is MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax owner } navigation &&
+            owner.Identifier.ValueText == variable && !included.Contains(navigation.Name.Identifier.ValueText) &&
+            outer.Parent is not InvocationExpressionSyntax && !ValueMembers.Contains(outer.Name.Identifier.ValueText));
         var queryPerItem = body.OfType<InvocationExpressionSyntax>().Any(i =>
             i.Expression is MemberAccessExpressionSyntax member && QueryExecutionMethods.Contains(member.Name.Identifier.ValueText) &&
             member.Expression.DescendantNodesAndSelf().OfType<MemberAccessExpressionSyntax>().Any());
-        return nestedOverNavigation || queryPerItem;
+        return nestedOverNavigation || queryPerItem || readsReferenceNavigation;
     }
 
     /// <summary>ASP.NET Core Controller：繼承 Controller／ControllerBase，或標註 [ApiController]。</summary>
