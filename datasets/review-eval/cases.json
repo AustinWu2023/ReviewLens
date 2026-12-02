@@ -5332,6 +5332,659 @@
       ],
       "expected": null,
       "notes": "Same as sql-exception-message-to-client but logs the exception and returns a generic problem response."
+    },
+    {
+      "id": "ef-include-two-collections",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/performance/efficient-querying.md",
+        "section": "Avoid cartesian explosion when loading related entities"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class OrderHistory(ShopContext db)",
+        "{",
+        "    public Task<List<Order>> LoadAsync(int customerId)",
+        "    {",
+        "        return db.Orders",
+        "            .Where(o => o.CustomerId == customerId)",
+        "            .Include(o => o.Lines)",
+        "            .Include(o => o.Payments)",
+        "            .ToListAsync();",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 7,
+        "endLine": 11,
+        "keywords": [
+          "AsSplitQuery",
+          "split",
+          "分割",
+          "拆分",
+          "cartesian",
+          "笛卡兒",
+          "重複",
+          "duplicate"
+        ]
+      },
+      "notes": "Includes two collection navigations in a single query (cartesian explosion)."
+    },
+    {
+      "id": "clean-include-two-collections-split",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/performance/efficient-querying.md",
+        "section": "Avoid cartesian explosion when loading related entities"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class OrderHistory(ShopContext db)",
+        "{",
+        "    public Task<List<Order>> LoadAsync(int customerId)",
+        "    {",
+        "        return db.Orders",
+        "            .Where(o => o.CustomerId == customerId)",
+        "            .Include(o => o.Lines)",
+        "            .Include(o => o.Payments)",
+        "            .AsSplitQuery()",
+        "            .ToListAsync();",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as ef-include-two-collections with AsSplitQuery."
+    },
+    {
+      "id": "ef-read-only-report-tracking",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/performance/efficient-querying.md",
+        "section": "Tracking, no-tracking and identity resolution",
+        "alsoAccepted": [
+          {
+            "path": "entity-framework/core/performance/efficient-querying.md",
+            "section": "Project only properties you need"
+          }
+        ]
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class SalesReport(ShopContext db)",
+        "{",
+        "    public async Task<decimal> TotalForMonthAsync(int year, int month)",
+        "    {",
+        "        List<Order> orders = await db.Orders",
+        "            .Where(o => o.PlacedAt.Year == year && o.PlacedAt.Month == month)",
+        "            .ToListAsync()",
+        "            .ConfigureAwait(false);",
+        "        return orders.Sum(o => o.Total);",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 7,
+        "endLine": 10,
+        "keywords": [
+          "AsNoTracking",
+          "追蹤",
+          "tracking",
+          "SumAsync",
+          "Select",
+          "投影"
+        ]
+      },
+      "notes": "Read-only report loads tracked entities into memory just to sum one column."
+    },
+    {
+      "id": "clean-sales-report-sum-in-database",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/performance/efficient-querying.md",
+        "section": "Tracking, no-tracking and identity resolution"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class SalesReport(ShopContext db)",
+        "{",
+        "    public Task<decimal> TotalForMonthAsync(int year, int month)",
+        "    {",
+        "        return db.Orders",
+        "            .Where(o => o.PlacedAt.Year == year && o.PlacedAt.Month == month)",
+        "            .SumAsync(o => o.Total);",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same report, summed in the database without loading entities."
+    },
+    {
+      "id": "di-new-mailer-in-service",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/core/extensions/dependency-injection/guidelines.md",
+        "section": "Design services for dependency injection",
+        "item": "Avoid direct instantiation of dependent classes within services"
+      },
+      "code": [
+        "public sealed class InvoiceService(IInvoiceRepository invoices)",
+        "{",
+        "    private readonly SmtpMailer _mailer = new(\"smtp.contoso.com\", 587);",
+        "",
+        "    public async Task IssueAsync(Invoice invoice)",
+        "    {",
+        "        await invoices.AddAsync(invoice).ConfigureAwait(false);",
+        "        await _mailer.SendAsync(invoice.CustomerEmail, \"Your invoice\").ConfigureAwait(false);",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "注入",
+          "inject",
+          "直接建立",
+          "直接實例化",
+          "instantiat",
+          "耦合",
+          "coupl"
+        ]
+      },
+      "notes": "Creates SmtpMailer directly instead of injecting a mailer abstraction."
+    },
+    {
+      "id": "clean-injected-mailer",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/core/extensions/dependency-injection/guidelines.md",
+        "section": "Design services for dependency injection"
+      },
+      "code": [
+        "public sealed class InvoiceService(IInvoiceRepository invoices, IMailer mailer)",
+        "{",
+        "    public async Task IssueAsync(Invoice invoice)",
+        "    {",
+        "        await invoices.AddAsync(invoice).ConfigureAwait(false);",
+        "        await mailer.SendAsync(invoice.CustomerEmail, \"Your invoice\").ConfigureAwait(false);",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as di-new-mailer-in-service with the mailer injected."
+    },
+    {
+      "id": "static-service-provider",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/core/extensions/dependency-injection/guidelines.md",
+        "section": "Recommendations",
+        "item": "Avoid static access to services",
+        "alsoAccepted": [
+          {
+            "path": "docs/core/extensions/dependency-injection/guidelines.md",
+            "section": "Recommendations",
+            "item": "Avoid using the *service locator pattern*"
+          },
+          {
+            "path": "docs/core/extensions/dependency-injection/guidelines.md",
+            "section": "Design services for dependency injection",
+            "item": "Avoid stateful, static classes and members"
+          }
+        ]
+      },
+      "code": [
+        "using Microsoft.Extensions.DependencyInjection;",
+        "",
+        "public static class AppServices",
+        "{",
+        "    public static IServiceProvider Provider { get; set; } = null!;",
+        "}",
+        "",
+        "public sealed class AuditTrail",
+        "{",
+        "    public void Record(string action)",
+        "    {",
+        "        IClock clock = AppServices.Provider.GetRequiredService<IClock>();",
+        "        Console.WriteLine($\"{clock.Now:O} {action}\");",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 12,
+        "keywords": [
+          "static",
+          "靜態",
+          "全域",
+          "global",
+          "service locator",
+          "服務定位",
+          "建構子注入",
+          "建構函式注入",
+          "constructor injection"
+        ]
+      },
+      "notes": "Keeps the root IServiceProvider in a static property and resolves services from it."
+    },
+    {
+      "id": "clean-audit-trail-injected-clock",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/core/extensions/dependency-injection/guidelines.md",
+        "section": "Recommendations"
+      },
+      "code": [
+        "public sealed class AuditTrail(IClock clock)",
+        "{",
+        "    public void Record(string action)",
+        "    {",
+        "        Console.WriteLine($\"{clock.Now:O} {action}\");",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as static-service-provider with IClock injected."
+    },
+    {
+      "id": "monitor-enter-without-finally",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/threading/managed-threading-best-practices.md",
+        "section": "General recommendations",
+        "item": "Do ensure that a thread that has entered a monitor always leaves that monitor"
+      },
+      "code": [
+        "public sealed class Wallet",
+        "{",
+        "    private readonly object _sync = new();",
+        "    private decimal _balance;",
+        "",
+        "    public void Withdraw(decimal amount)",
+        "    {",
+        "        Monitor.Enter(_sync);",
+        "        if (amount > _balance)",
+        "        {",
+        "            throw new InvalidOperationException(\"Insufficient funds.\");",
+        "        }",
+        "",
+        "        _balance -= amount;",
+        "        Monitor.Exit(_sync);",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 8,
+        "endLine": 15,
+        "keywords": [
+          "finally",
+          "lock",
+          "Monitor.Exit",
+          "釋放",
+          "例外",
+          "exception",
+          "死結",
+          "deadlock"
+        ]
+      },
+      "notes": "Throws between Monitor.Enter and Monitor.Exit without try/finally, so the monitor is never released."
+    },
+    {
+      "id": "clean-wallet-lock-statement",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/threading/managed-threading-best-practices.md",
+        "section": "General recommendations"
+      },
+      "code": [
+        "public sealed class Wallet",
+        "{",
+        "    private readonly Lock _sync = new();",
+        "    private decimal _balance;",
+        "",
+        "    public void Withdraw(decimal amount)",
+        "    {",
+        "        lock (_sync)",
+        "        {",
+        "            if (amount > _balance)",
+        "            {",
+        "                throw new InvalidOperationException(\"Insufficient funds.\");",
+        "            }",
+        "",
+        "            _balance -= amount;",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as monitor-enter-without-finally using the lock statement."
+    },
+    {
+      "id": "memory-cache-size-limit-without-entry-size",
+      "holdout": true,
+      "guideline": {
+        "path": "aspnetcore/performance/caching/memory.md",
+        "section": "Limit cache size with SetSize, Size, and SizeLimit",
+        "item": "all entries must specify size"
+      },
+      "code": [
+        "using Microsoft.Extensions.Caching.Memory;",
+        "",
+        "public sealed class ExchangeRateCache : IDisposable",
+        "{",
+        "    private readonly MemoryCache _cache = new(new MemoryCacheOptions { SizeLimit = 500 });",
+        "",
+        "    public void Store(string currency, decimal rate)",
+        "    {",
+        "        _cache.Set(currency, rate, TimeSpan.FromMinutes(15));",
+        "    }",
+        "",
+        "    public decimal? Find(string currency) => _cache.TryGetValue(currency, out decimal rate) ? rate : null;",
+        "",
+        "    public void Dispose() => _cache.Dispose();",
+        "}"
+      ],
+      "expected": {
+        "startLine": 9,
+        "endLine": 9,
+        "keywords": [
+          "SetSize",
+          "Size",
+          "大小",
+          "SizeLimit"
+        ]
+      },
+      "notes": "The cache has a SizeLimit but entries are added without a size (throws at runtime)."
+    },
+    {
+      "id": "clean-memory-cache-entry-size",
+      "holdout": true,
+      "guideline": {
+        "path": "aspnetcore/performance/caching/memory.md",
+        "section": "Limit cache size with SetSize, Size, and SizeLimit"
+      },
+      "code": [
+        "using Microsoft.Extensions.Caching.Memory;",
+        "",
+        "public sealed class ExchangeRateCache : IDisposable",
+        "{",
+        "    private readonly MemoryCache _cache = new(new MemoryCacheOptions { SizeLimit = 500 });",
+        "",
+        "    public void Store(string currency, decimal rate)",
+        "    {",
+        "        MemoryCacheEntryOptions options = new MemoryCacheEntryOptions()",
+        "            .SetSize(1)",
+        "            .SetAbsoluteExpiration(TimeSpan.FromMinutes(15));",
+        "        _cache.Set(currency, rate, options);",
+        "    }",
+        "",
+        "    public decimal? Find(string currency) => _cache.TryGetValue(currency, out decimal rate) ? rate : null;",
+        "",
+        "    public void Dispose() => _cache.Dispose();",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as memory-cache-size-limit-without-entry-size with SetSize(1)."
+    },
+    {
+      "id": "operator-parameters-numbered",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/naming-parameters.md",
+        "section": "Naming Operator Overload Parameters",
+        "item": [
+          "DO NOT use abbreviations or numeric indices for operator overload parameter names",
+          "use `left` and `right` for binary operator overload parameter names"
+        ]
+      },
+      "code": [
+        "public readonly record struct Money(decimal Amount, string Currency)",
+        "{",
+        "    public static Money operator +(Money m1, Money m2)",
+        "    {",
+        "        if (m1.Currency != m2.Currency)",
+        "        {",
+        "            throw new InvalidOperationException(\"Currencies differ.\");",
+        "        }",
+        "",
+        "        return new Money(m1.Amount + m2.Amount, m1.Currency);",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "left",
+          "right"
+        ]
+      },
+      "notes": "Binary operator parameters are named m1 and m2 instead of left and right."
+    },
+    {
+      "id": "clean-operator-left-right",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/naming-parameters.md",
+        "section": "Naming Operator Overload Parameters"
+      },
+      "code": [
+        "public readonly record struct Money(decimal Amount, string Currency)",
+        "{",
+        "    public static Money operator +(Money left, Money right)",
+        "    {",
+        "        if (left.Currency != right.Currency)",
+        "        {",
+        "            throw new InvalidOperationException(\"Currencies differ.\");",
+        "        }",
+        "",
+        "        return new Money(left.Amount + right.Amount, left.Currency);",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as operator-parameters-numbered with left and right."
+    },
+    {
+      "id": "event-noun-payment",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Events",
+        "item": "DO name events with a verb or a verb phrase"
+      },
+      "code": [
+        "public sealed class PaymentGateway",
+        "{",
+        "    public event EventHandler<PaymentEventArgs>? Payment;",
+        "",
+        "    public void Confirm(string orderId, decimal amount)",
+        "    {",
+        "        Payment?.Invoke(this, new PaymentEventArgs(orderId, amount));",
+        "    }",
+        "}",
+        "",
+        "public sealed class PaymentEventArgs(string orderId, decimal amount) : EventArgs",
+        "{",
+        "    public string OrderId { get; } = orderId;",
+        "",
+        "    public decimal Amount { get; } = amount;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 3,
+        "endLine": 3,
+        "keywords": [
+          "動詞",
+          "verb",
+          "Received",
+          "Completed",
+          "Confirmed",
+          "過去式",
+          "時態",
+          "tense"
+        ]
+      },
+      "notes": "The event is named with the noun Payment instead of a verb phrase such as PaymentReceived."
+    },
+    {
+      "id": "clean-event-payment-received",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-type-members.md",
+        "section": "Names of Events"
+      },
+      "code": [
+        "public sealed class PaymentGateway",
+        "{",
+        "    public event EventHandler<PaymentEventArgs>? PaymentReceived;",
+        "",
+        "    public void Confirm(string orderId, decimal amount)",
+        "    {",
+        "        PaymentReceived?.Invoke(this, new PaymentEventArgs(orderId, amount));",
+        "    }",
+        "}",
+        "",
+        "public sealed class PaymentEventArgs(string orderId, decimal amount) : EventArgs",
+        "{",
+        "    public string OrderId { get; } = orderId;",
+        "",
+        "    public decimal Amount { get; } = amount;",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as event-noun-payment with the event named PaymentReceived."
+    },
+    {
+      "id": "connection-string-hardcoded-password",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/framework/data/adonet/secure-data-access.md",
+        "section": "Authentication, Authorization, and Permissions"
+      },
+      "code": [
+        "using Microsoft.Data.SqlClient;",
+        "",
+        "public sealed class SalesDatabase",
+        "{",
+        "    private const string ConnectionString = \"Server=sql01;Database=Sales;User ID=sa;Password=Winter2024!\";",
+        "",
+        "    public SqlConnection Open()",
+        "    {",
+        "        SqlConnection connection = new(ConnectionString);",
+        "        connection.Open();",
+        "        return connection;",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 5,
+        "keywords": [
+          "密碼",
+          "password",
+          "憑證",
+          "credential",
+          "Windows 驗證",
+          "Integrated Security",
+          "整合式",
+          "機密",
+          "設定檔",
+          "configuration"
+        ]
+      },
+      "notes": "Hard-codes the sa user name and password in the connection string."
+    },
+    {
+      "id": "clean-connection-string-from-configuration",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/framework/data/adonet/secure-data-access.md",
+        "section": "Authentication, Authorization, and Permissions"
+      },
+      "code": [
+        "using Microsoft.Data.SqlClient;",
+        "using Microsoft.Extensions.Configuration;",
+        "",
+        "public sealed class SalesDatabase(IConfiguration configuration)",
+        "{",
+        "    public SqlConnection Open()",
+        "    {",
+        "        SqlConnection connection = new(configuration.GetConnectionString(\"Sales\"));",
+        "        connection.Open();",
+        "        return connection;",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as connection-string-hardcoded-password but reads the connection string from configuration."
+    },
+    {
+      "id": "ef-export-buffers-all-rows",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/performance/efficient-querying.md",
+        "section": "Buffering and streaming"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class OrderExporter(ShopContext db)",
+        "{",
+        "    public async Task ExportAsync(TextWriter writer)",
+        "    {",
+        "        List<Order> orders = await db.Orders.AsNoTracking().ToListAsync().ConfigureAwait(false);",
+        "        foreach (Order order in orders)",
+        "        {",
+        "            await writer.WriteLineAsync($\"{order.Id},{order.Total}\").ConfigureAwait(false);",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 7,
+        "endLine": 7,
+        "keywords": [
+          "AsAsyncEnumerable",
+          "AsEnumerable",
+          "串流",
+          "streaming",
+          "stream",
+          "緩衝",
+          "buffer",
+          "記憶體",
+          "memory"
+        ]
+      },
+      "notes": "Buffers every order in memory before writing the export instead of streaming."
+    },
+    {
+      "id": "clean-export-streams-rows",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/performance/efficient-querying.md",
+        "section": "Buffering and streaming"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class OrderExporter(ShopContext db)",
+        "{",
+        "    public async Task ExportAsync(TextWriter writer)",
+        "    {",
+        "        await foreach (Order order in db.Orders.AsNoTracking().AsAsyncEnumerable().ConfigureAwait(false))",
+        "        {",
+        "            await writer.WriteLineAsync($\"{order.Id},{order.Total}\").ConfigureAwait(false);",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same export streaming rows with AsAsyncEnumerable."
     }
   ],
   "suggestionCases": [
