@@ -19,4 +19,4 @@ if [[ -n "${JUDGE_URL:-}" || -n "${JUDGE_MODEL:-}" ]]; then
 fi
 
 dotnet run --project "$ROOT/tools/ReviewLens.Evaluation" -- \
-  --api "$BASE_URL" --mode "$MODE" --top-k "$TOP_K" "${JUDGE_ARGS[@]}"
+  --api "$BASE_URL" --mode "$MODE" --top-k "$TOP_K" ${JUDGE_ARGS[@]+"${JUDGE_ARGS[@]}"}

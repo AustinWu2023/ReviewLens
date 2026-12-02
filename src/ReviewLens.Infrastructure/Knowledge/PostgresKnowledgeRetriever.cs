@@ -4,6 +4,9 @@ using Pgvector.EntityFrameworkCore;
 using ReviewLens.Application.Knowledge;
 using ReviewLens.Application.Knowledge.SearchKnowledge;
 using ReviewLens.Domain.Knowledge;
+using DomainStrength = ReviewLens.Domain.Knowledge.GuidelineStrength;
+using GuidelineStrength = ReviewLens.Application.Knowledge.GuidelineStrength;
+using GuidelineKind = ReviewLens.Application.Knowledge.GuidelineKind;
 using ReviewLens.Infrastructure.Database;
 
 namespace ReviewLens.Infrastructure.Knowledge;
@@ -37,34 +40,68 @@ public sealed class PostgresKnowledgeRetriever(ReviewLensDbContext db, ITextEmbe
     public async Task<SearchKnowledgeResult> SearchAsync(
         string query, int topK, RetrievalStrategy? strategy, KnowledgeSearchFilter? filter, CancellationToken cancellationToken)
     {
-        var paths = filter?.SourcePaths?.ToArray();
         var mode = strategy ?? DefaultStrategy;
-        var limitPerDocument = paths is { Length: 1 } ? int.MaxValue : MaxChunksPerDocument;
+        var scope = await ResolveScopeAsync(filter, cancellationToken);
+        if (scope.DocumentIds is { Count: 0 })
+        {
+            return new SearchKnowledgeResult(mode.ToString(), []);
+        }
+
+        var limitPerDocument = scope.DocumentIds is { Count: 1 } ? int.MaxValue : MaxChunksPerDocument;
         var candidates = mode == RetrievalStrategy.Hybrid || limitPerDocument != int.MaxValue ? Math.Max(topK * 4, 20) : topK;
 
         var ranked = mode switch
         {
-            RetrievalStrategy.Vector => await VectorSearchAsync(query, candidates, paths, cancellationToken),
-            RetrievalStrategy.Keyword => await KeywordSearchAsync(query, candidates, paths, cancellationToken),
+            RetrievalStrategy.Vector => await VectorSearchAsync(query, candidates, scope, cancellationToken),
+            RetrievalStrategy.Keyword => await KeywordSearchAsync(query, candidates, scope, cancellationToken),
             _ => Fuse(
-                await VectorSearchAsync(query, candidates, paths, cancellationToken),
-                await KeywordSearchAsync(query, candidates, paths, cancellationToken)),
+                await VectorSearchAsync(query, candidates, scope, cancellationToken),
+                await KeywordSearchAsync(query, candidates, scope, cancellationToken)),
         };
 
         var hits = await LoadHitsAsync(ranked, cancellationToken);
         return new SearchKnowledgeResult(mode.ToString(), LimitPerDocument(hits, limitPerDocument).Take(topK).ToList());
     }
 
+    /// <summary>
+    /// 把篩選條件轉成檢索範圍。文件層級的條件（路徑、分類、規則編號、規則類型、目標框架）先在 C# 判斷：
+    /// 知識庫只有數十份文件，一次讀出 metadata 比組合 SQL 簡單，目標框架的版本比較也不容易用 SQL 表達。
+    /// </summary>
+    private async Task<SearchScope> ResolveScopeAsync(KnowledgeSearchFilter? filter, CancellationToken cancellationToken)
+    {
+        var strengths = filter?.Strengths?.Select(KnowledgeMetadataMapper.ToDomain).ToList();
+        if (filter is null || !filter.HasDocumentConditions)
+        {
+            return new SearchScope(null, strengths);
+        }
+
+        var documents = await db.KnowledgeDocuments
+            .AsNoTracking()
+            .Select(d => new { d.Id, d.SourcePath, d.Category, d.RuleId, d.Kind, d.TargetFramework })
+            .ToListAsync(cancellationToken);
+
+        var ids = documents
+            .Where(d => filter.MatchesDocument(d.SourcePath, d.Category, d.RuleId?.Value, KnowledgeMetadataMapper.ToKind(d.Kind), d.TargetFramework))
+            .Select(d => d.Id)
+            .ToList();
+        return new SearchScope(ids, strengths);
+    }
+
     private async Task<List<(KnowledgeChunkId Id, double Score)>> VectorSearchAsync(
-        string query, int limit, string[]? paths, CancellationToken cancellationToken)
+        string query, int limit, SearchScope scope, CancellationToken cancellationToken)
     {
         var queryVector = new Vector((await embedder.EmbedAsync([query], cancellationToken))[0]);
 
         var chunks = db.KnowledgeChunks.AsNoTracking();
-        if (paths is not null)
+        if (scope.DocumentIds is { } documentIds)
         {
-            var documentIds = db.KnowledgeDocuments.Where(d => d.SourcePath != null && paths.Contains(d.SourcePath)).Select(d => d.Id);
             chunks = chunks.Where(c => documentIds.Contains(c.DocumentId));
+        }
+
+        if (scope.Strengths is { } strengths)
+        {
+            var allowed = strengths.Select(s => (DomainStrength?)s).ToList();
+            chunks = chunks.Where(c => allowed.Contains(c.Strength));
         }
 
         var rows = await chunks
@@ -82,7 +119,7 @@ public sealed class PostgresKnowledgeRetriever(ReviewLensDbContext db, ITextEmbe
     }
 
     private async Task<List<(KnowledgeChunkId Id, double Score)>> KeywordSearchAsync(
-        string query, int limit, string[]? paths, CancellationToken cancellationToken)
+        string query, int limit, SearchScope scope, CancellationToken cancellationToken)
     {
         var tsQuery = KeywordQuery.ToTsQuery(query);
         if (tsQuery is null)
@@ -90,34 +127,24 @@ public sealed class PostgresKnowledgeRetriever(ReviewLensDbContext db, ITextEmbe
             return [];
         }
 
-        // 參數為 null 時 PostgreSQL 無法推斷型別，因此有無篩選分成兩個查詢。
+        // 參數為 null 時 PostgreSQL 無法推斷型別，因此不篩選時傳 false 與空陣列，而不是 null。
         // 同分時依文件（source_key）與片段順序（chunk_index）排序；不用片段 Id，因為 Id 在匯入時隨機產生，
         // 重新匯入後同分片段的順序會改變，檢索評估就無法在其他環境重現。
-        FormattableString sql;
-        if (paths is null)
-        {
-            sql = $"""
-                SELECT c.id AS chunk_id, ts_rank_cd(c.search_vector, q)::float8 AS rank
-                FROM knowledge_chunks c
-                JOIN knowledge_documents d ON d.id = c.document_id,
-                     to_tsquery('english', {tsQuery}) q
-                WHERE c.search_vector @@ q
-                ORDER BY rank DESC, d.source_key, c.chunk_index
-                LIMIT {limit}
-                """;
-        }
-        else
-        {
-            sql = $"""
-                SELECT c.id AS chunk_id, ts_rank_cd(c.search_vector, q)::float8 AS rank
-                FROM knowledge_chunks c
-                JOIN knowledge_documents d ON d.id = c.document_id,
-                     to_tsquery('english', {tsQuery}) q
-                WHERE c.search_vector @@ q AND d.source_path = ANY({paths})
-                ORDER BY rank DESC, d.source_key, c.chunk_index
-                LIMIT {limit}
-                """;
-        }
+        var byDocument = scope.DocumentIds is not null;
+        var documentIds = scope.DocumentIds?.Select(id => id.Value).ToArray() ?? [];
+        var byStrength = scope.Strengths is not null;
+        var strengths = scope.Strengths?.Select(s => s.ToString()).ToArray() ?? [];
+        FormattableString sql = $"""
+            SELECT c.id AS chunk_id, ts_rank_cd(c.search_vector, q)::float8 AS rank
+            FROM knowledge_chunks c
+            JOIN knowledge_documents d ON d.id = c.document_id,
+                 to_tsquery('english', {tsQuery}) q
+            WHERE c.search_vector @@ q
+              AND (NOT {byDocument} OR c.document_id = ANY({documentIds}))
+              AND (NOT {byStrength} OR c.strength = ANY({strengths}))
+            ORDER BY rank DESC, d.source_key, c.chunk_index
+            LIMIT {limit}
+            """;
 
         var rows = await db.Database.SqlQuery<KeywordRow>(sql).ToListAsync(cancellationToken);
 
@@ -166,8 +193,12 @@ public sealed class PostgresKnowledgeRetriever(ReviewLensDbContext db, ITextEmbe
                 d.Title,
                 c.Heading,
                 c.Content,
+                c.Strength,
                 d.SourceUrl,
                 d.RuleId,
+                d.Category,
+                d.Kind,
+                d.TargetFramework,
             })
             .ToDictionaryAsync(x => x.Id, cancellationToken);
 
@@ -178,10 +209,14 @@ public sealed class PostgresKnowledgeRetriever(ReviewLensDbContext db, ITextEmbe
                 var x = rows[r.Id];
                 return new KnowledgeSearchHit(
                     x.Id.Value, x.DocumentId.Value, x.Title, x.Heading, x.Content,
-                    x.SourceUrl.OriginalString, x.RuleId?.Value, Math.Round(r.Score, 4));
+                    x.SourceUrl.OriginalString, x.RuleId?.Value, Math.Round(r.Score, 4),
+                    x.Category, KnowledgeMetadataMapper.ToKind(x.Kind), KnowledgeMetadataMapper.ToStrength(x.Strength), x.TargetFramework);
             })
             .ToList();
     }
 
     private sealed record KeywordRow(Guid ChunkId, double Rank);
+
+    /// <summary>檢索範圍：DocumentIds 為 null 表示不限文件；Strengths 為 null 表示不限規範強度。</summary>
+    private sealed record SearchScope(IReadOnlyList<KnowledgeDocumentId>? DocumentIds, IReadOnlyList<DomainStrength>? Strengths);
 }

@@ -87,7 +87,7 @@ public sealed class CreateReviewHandler(
             return (roslynFindings, $"程式碼超過 {advisor.MaxCodeLength:N0} 字元，未請 AI 提供建議。", null);
         }
 
-        var evidence = await CollectEvidenceAsync(command.Code, references, cancellationToken);
+        var evidence = await CollectEvidenceAsync(command.Code, command.TargetFramework, references, cancellationToken);
         trace?.RecordEvidence(ToTrace(evidence, references));
         var request = new ReviewAdviceRequest(command.FileName, command.Code, diagnostics, evidence, analysis.Declarations);
 
@@ -149,9 +149,9 @@ public sealed class CreateReviewHandler(
 
     /// <summary>診斷引用的片段優先，再補上以程式碼檢索到的相關片段。</summary>
     private async Task<IReadOnlyList<LabeledEvidence>> CollectEvidenceAsync(
-        string code, GuidelineReferences references, CancellationToken cancellationToken)
+        string code, string? targetFramework, GuidelineReferences references, CancellationToken cancellationToken)
     {
-        var related = await referenceFinder.FindRelatedAsync(code, topK: MaxEvidence, cancellationToken);
+        var related = await referenceFinder.FindRelatedAsync(code, topK: MaxEvidence, targetFramework, cancellationToken);
 
         return references.ByDiagnosticId.Values.SelectMany(h => h)
             .Concat(related)

@@ -183,6 +183,86 @@ public sealed class KnowledgePersistenceTests(PostgresDatabaseFixture database) 
         Assert.Equal("Asynchronous programming › Avoid async void", reference.GetProperty("title").GetString());
     }
 
+    [PostgresFact]
+    public async Task Search_WithMetadataFilters_AppliesThemInEveryMode()
+    {
+        await using var factory = new PostgresApiFactory();
+        var client = factory.CreateClient();
+        await ImportAsync(client, "rev-1", Markdown);
+        await ImportAsync(
+            client, "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+            "https://learn.microsoft.com/dotnet/standard/design-guidelines/names-of-classes-structs-and-interfaces",
+            "# Names of Classes\n\n## Classes\n\n✔️ DO name classes with nouns.\n\n❌ DO NOT give class names a prefix.");
+        await ImportAsync(
+            client, "docs/fundamentals/code-analysis/quality-rules/ca2007.md",
+            "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2007",
+            "# CA2007\n\n## Cause\n\nAn asynchronous method awaits a Task directly; call ConfigureAwait on the task.");
+        await ImportAsync(
+            client, "aspnetcore/performance/caching/hybrid.md",
+            "https://learn.microsoft.com/aspnet/core/performance/caching/hybrid",
+            "# HybridCache\n\n## Overview\n\nHybridCache stores async results in a two-level cache.");
+
+        foreach (var mode in new[] { "Keyword", "Vector", "Hybrid" })
+        {
+            async Task<List<JsonElement>> Search(string filter) =>
+                (await client.GetFromJsonAsync<JsonElement>($"/api/knowledge/search?query=async%20class%20names%20task%20cache&mode={mode}&topK=20&{filter}"))
+                .GetProperty("results").EnumerateArray().ToList();
+
+            var strong = await Search("strength=DoNot");
+            Assert.Equal(["DoNot"], strong.Select(r => r.GetProperty("strength").GetString()).Distinct());
+
+            var rule = await Search("ruleId=ca2007");
+            Assert.NotEmpty(rule);
+            Assert.All(rule, r => Assert.Equal(("CA2007", "AnalyzerRule", "Async"), (r.GetProperty("ruleId").GetString(), r.GetProperty("kind").GetString(), r.GetProperty("category").GetString())));
+
+            var guidance = await Search("kind=DesignGuideline&targetFramework=net8.0");
+            Assert.NotEmpty(guidance);
+            Assert.DoesNotContain(guidance, r => r.GetProperty("sourceUrl").GetString()!.Contains("hybrid", StringComparison.Ordinal));
+            Assert.Contains(await Search("kind=DesignGuideline&targetFramework=net9.0"), r => r.GetProperty("targetFramework").GetString() == "net9.0");
+
+            Assert.Empty(await Search("category=Security"));
+        }
+    }
+
+    [PostgresFact]
+    public async Task Reimport_AfterMetadataColumnsWereEmpty_FillsStrength()
+    {
+        await using var factory = new PostgresApiFactory();
+        var client = factory.CreateClient();
+        const string path = "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md";
+        const string url = "https://learn.microsoft.com/dotnet/standard/design-guidelines/names-of-classes-structs-and-interfaces";
+        const string content = "# Names of Classes\n\n## Classes\n\n✔️ DO name classes with nouns.";
+        await ImportAsync(client, path, url, content);
+
+        // 模擬遷移前匯入的資料：規範強度是空的。內容相同也要重新匯入，把強度補上。
+        await using (var db = PostgresDatabaseFixture.CreateDbContext())
+        {
+            await db.Database.ExecuteSqlRawAsync("UPDATE knowledge_chunks SET strength = NULL");
+        }
+
+        var again = await ImportAsync(client, path, url, content);
+
+        Assert.Equal("Updated", again.GetProperty("outcome").GetString());
+        await using var check = PostgresDatabaseFixture.CreateDbContext();
+        Assert.Equal(
+            [ReviewLens.Domain.Knowledge.GuidelineStrength.Do],
+            await check.KnowledgeChunks.Select(c => c.Strength).Where(s => s != null).Select(s => s!.Value).ToListAsync());
+    }
+
+    private static async Task<JsonElement> ImportAsync(HttpClient client, string sourcePath, string sourceUrl, string content)
+    {
+        var response = await client.PostAsJsonAsync("/api/knowledge/import", new
+        {
+            title = sourcePath,
+            sourceUrl,
+            content,
+            sourcePath,
+            sourceRevision = "rev-1",
+        });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
     private static async Task<JsonElement> ImportAsync(HttpClient client, string revision, string content)
     {
         var response = await client.PostAsJsonAsync("/api/knowledge/import", new

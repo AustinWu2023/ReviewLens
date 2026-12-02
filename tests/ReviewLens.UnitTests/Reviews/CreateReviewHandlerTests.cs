@@ -9,8 +9,7 @@ namespace ReviewLens.UnitTests.Reviews;
 
 public sealed class CreateReviewHandlerTests
 {
-    private static readonly KnowledgeSource Guideline = new("docs/naming.md", "https://learn.microsoft.com/dotnet/naming", "Naming", null);
-    private static readonly KnowledgeSource Ca2000 = new("docs/ca2000.md", "https://learn.microsoft.com/dotnet/ca2000", "Reliability", "CA2000");
+    private const string Ca2000Url = "https://learn.microsoft.com/dotnet/ca2000";
     private static readonly CreateReviewCommand Command = new("A.cs", "line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8\nline9", null);
 
     [Fact]
@@ -24,14 +23,15 @@ public sealed class CreateReviewHandlerTests
         Assert.Equal(ReviewStatus.Completed, review.Status);
         Assert.Equal(3, review.Findings.Count);
         Assert.All(review.Findings, f => Assert.Equal(EvidenceLevel.RoslynConfirmed, f.Evidence));
-        Assert.All(review.Findings.Where(f => f.DiagnosticId == "CA2000"), f => Assert.Equal(Ca2000.LearnUrl, Assert.Single(f.References).Url));
+        Assert.All(review.Findings.Where(f => f.DiagnosticId == "CA2000"), f => Assert.Equal(Ca2000Url, Assert.Single(f.References).Url));
         Assert.Empty(review.Findings.Single(f => f.DiagnosticId == "CS0168").References);
         Assert.Null(review.ModelName);
         Assert.EndsWith("未設定 LLM，因此沒有 AI 建議。", review.Summary);
 
-        // 同一個規則只查詢一次，且只在白名單對應的文件內查詢。
+        // 同一個規則只查詢一次，且只在規則編號相同的規則頁內查詢；編譯器錯誤（CS0168）沒有規則頁，不查詢。
         var search = Assert.Single(retriever.Filters);
-        Assert.Equal(["docs/ca2000.md"], search!.SourcePaths);
+        Assert.Equal(["CA2000"], search!.RuleIds);
+        Assert.Null(search.SourcePaths);
     }
 
     [Fact]
@@ -274,7 +274,7 @@ public sealed class CreateReviewHandlerTests
     private static CreateReviewHandler Handler(IReadOnlyList<CodeDiagnostic> diagnostics, FakeRetriever retriever, IReviewAdvisor? advisor = null) => new(
         new InMemoryReviewRepository(),
         new FakeAnalyzer(diagnostics),
-        new GuidelineReferenceFinder(retriever, new FakeCatalog()),
+        new GuidelineReferenceFinder(retriever),
         new CitationVerifier(),
         TimeProvider.System,
         advisor);
@@ -306,17 +306,6 @@ public sealed class CreateReviewHandlerTests
         }
     }
 
-    private sealed class FakeCatalog : IKnowledgeSourceCatalog
-    {
-        public IReadOnlyList<KnowledgeRepository> Repositories => [];
-
-        public IReadOnlyCollection<KnowledgeSource> Sources => [Ca2000, Guideline];
-
-        public KnowledgeSource? Find(string sourcePath) => sourcePath == Ca2000.Path ? Ca2000 : null;
-
-        public IReadOnlyList<KnowledgeSource> FindByRuleId(string ruleId) => ruleId == "CA2000" ? [Ca2000] : [];
-    }
-
     private sealed class FakeRetriever(bool fail = false, bool related = false) : IKnowledgeRetriever
     {
         public List<KnowledgeSearchFilter?> Filters { get; } = [];
@@ -324,8 +313,8 @@ public sealed class CreateReviewHandlerTests
         public Task<SearchKnowledgeResult> SearchAsync(
             string query, int topK, RetrievalStrategy? strategy, KnowledgeSearchFilter? filter, CancellationToken cancellationToken)
         {
-            // 診斷引用只在規則對應的文件內查詢；相關規範只在一般規範文件內查詢（不含 CA 規則頁）。
-            var forDiagnostic = filter?.SourcePaths?.Contains(Ca2000.Path) == true;
+            // 診斷引用只在規則編號相同的規則頁內查詢；相關規範只在官方建議與風格文件內查詢（不含 Analyzer 規則頁）。
+            var forDiagnostic = filter?.RuleIds?.Contains("CA2000") == true;
             if (forDiagnostic)
             {
                 Filters.Add(filter);
@@ -336,7 +325,7 @@ public sealed class CreateReviewHandlerTests
                 throw new HttpRequestException("Ollama 未啟動");
             }
 
-            var hit = new KnowledgeSearchHit(Guid.NewGuid(), Guid.NewGuid(), "CA2000", "Rule description", "...", Ca2000.LearnUrl, "CA2000", 0.8);
+            var hit = new KnowledgeSearchHit(Guid.NewGuid(), Guid.NewGuid(), "CA2000", "Rule description", "...", Ca2000Url, "CA2000", 0.8, Kind: GuidelineKind.AnalyzerRule);
             var relatedHit = new KnowledgeSearchHit(Guid.NewGuid(), Guid.NewGuid(), "Coding conventions", "String data", "...", "https://learn.microsoft.com/x", null, 0.6);
             return Task.FromResult(new SearchKnowledgeResult("Vector", forDiagnostic ? [hit] : related ? [relatedHit] : []));
         }

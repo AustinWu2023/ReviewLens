@@ -12,7 +12,8 @@ public static class ImportDocumentMapper
         req.SourceRevision,
         req.Category,
         req.RuleId,
-        req.TargetFramework);
+        string.IsNullOrWhiteSpace(req.TargetFramework) ? null : req.TargetFramework,
+        req.Kind is { } kind ? KnowledgeContractMapper.ToApplication(kind) : null);
 
     public static ImportDocumentResponse ToResponse(AppKnowledge.ImportDocumentResult result) => new(
         result.DocumentId,

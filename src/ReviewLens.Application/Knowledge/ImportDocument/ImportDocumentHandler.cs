@@ -14,7 +14,14 @@ public sealed class ImportDocumentHandler(
 {
     public async Task<ImportDocumentResult> HandleAsync(ImportDocumentCommand command, CancellationToken cancellationToken)
     {
-        EnsureAllowed(command);
+        var source = EnsureAllowed(command);
+        var ruleId = string.IsNullOrEmpty(command.RuleId) ? source.RuleId : command.RuleId;
+        var kind = command.Kind ?? source.Kind;
+        if ((kind == GuidelineKind.AnalyzerRule) != (ruleId is not null))
+        {
+            throw new KnowledgeSourceNotAllowedException(
+                nameof(command.Kind), $"規則類型 {kind} 與規則編號（{ruleId ?? "無"}）不一致：AnalyzerRule 必須有規則編號，其他類型不能有。");
+        }
 
         var hash = ContentHash.Compute(command.Content);
         var document = KnowledgeDocument.Create(
@@ -24,15 +31,16 @@ public sealed class ImportDocumentHandler(
             timeProvider.GetUtcNow(),
             command.SourcePath,
             command.SourceRevision,
-            command.Category,
-            string.IsNullOrEmpty(command.RuleId) ? null : RuleId.Create(command.RuleId),
-            command.TargetFramework);
+            command.Category ?? source.Category,
+            ruleId is null ? null : RuleId.Create(ruleId),
+            command.TargetFramework ?? source.TargetFramework,
+            KnowledgeMetadataMapper.ToDomain(kind));
 
-        // 以 SourceKey（路徑優先）判斷是否為同一份文件；版本不同但內容相同、且切塊結果相同時視為未變更。
-        // 切塊方式改變時（例如改以規範條目切塊），內容相同也要重新切塊並產生向量。
+        // 以 SourceKey（路徑優先）判斷是否為同一份文件；版本不同但內容相同、切塊結果與 metadata 都相同時視為未變更。
+        // 切塊方式或 metadata 改變時（例如白名單調整分類、新增片段的規範強度），內容相同也要重新匯入。
         var chunks = chunker.Chunk(command.Content);
         var existing = await repository.FindBySourceKeyAsync(document.SourceKey, cancellationToken);
-        if (existing is not null && existing.ContentHash == hash && SameChunks(existing, chunks))
+        if (existing is not null && existing.ContentHash == hash && SameMetadata(existing, document) && SameChunks(existing, chunks))
         {
             return new ImportDocumentResult(existing.Id.Value, ImportOutcome.Unchanged, existing.Chunks.Count, hash.Value);
         }
@@ -49,9 +57,18 @@ public sealed class ImportDocumentHandler(
         return new ImportDocumentResult(document.Id.Value, outcome, document.Chunks.Count, hash.Value);
     }
 
+    private static bool SameMetadata(KnowledgeDocument existing, KnowledgeDocument document) =>
+        existing.Category == document.Category &&
+        existing.RuleId == document.RuleId &&
+        existing.TargetFramework == document.TargetFramework &&
+        existing.Kind == document.Kind;
+
     private static bool SameChunks(KnowledgeDocument existing, IReadOnlyList<DocumentChunk> chunks) =>
         existing.Chunks.Count == chunks.Count &&
-        existing.Chunks.OrderBy(c => c.ChunkIndex).Zip(chunks).All(pair => pair.First.Heading == pair.Second.Heading && pair.First.Content == pair.Second.Content);
+        existing.Chunks.OrderBy(c => c.ChunkIndex).Zip(chunks).All(pair =>
+            pair.First.Heading == pair.Second.Heading &&
+            pair.First.Content == pair.Second.Content &&
+            pair.First.Strength == GuidelineStrengths.Detect(pair.Second.Content));
 
     private async Task<ChunkEmbeddings?> EmbedChunksAsync(KnowledgeDocument document, CancellationToken cancellationToken)
     {
@@ -67,7 +84,7 @@ public sealed class ImportDocumentHandler(
     }
 
     /// <summary>只接受白名單內的文件，且引用網址必須與白名單記錄一致（計畫書 6.4）。</summary>
-    private void EnsureAllowed(ImportDocumentCommand command)
+    private KnowledgeSource EnsureAllowed(ImportDocumentCommand command)
     {
         var source = catalog.Find(command.SourcePath)
             ?? throw new KnowledgeSourceNotAllowedException(
@@ -78,6 +95,8 @@ public sealed class ImportDocumentHandler(
             throw new KnowledgeSourceNotAllowedException(
                 nameof(command.SourceUrl), $"sourceUrl 必須是白名單記錄的網址：{source.LearnUrl}");
         }
+
+        return source;
     }
 
     internal static string EmbeddingText(string title, string? heading, string content) =>

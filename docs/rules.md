@@ -123,6 +123,6 @@ ReviewLens 的 Finding 都來自 Roslyn 可以確認的診斷（`source: RoslynC
 
 ## 官方文件引用
 
-1. 由規則編號決定文件：CA／IDE 規則依白名單（[`sources.json`](../datasets/microsoft-docs/sources.json)）的 `ruleId`，RL 規則依規則本身指定的設計指南或慣例文件。
+1. 由規則編號決定文件：CA／IDE 規則找知識庫中 `ruleId` 相同的規則頁（來自白名單 [`sources.json`](../datasets/microsoft-docs/sources.json)，匯入時存進資料庫），RL 規則依規則本身指定的設計指南或慣例文件。
 2. 在這幾份文件內檢索最相關的段落，作為 Finding 的 `references`。
 3. 沒有對應文件的診斷（例如 CS 編譯器警告）不附引用。

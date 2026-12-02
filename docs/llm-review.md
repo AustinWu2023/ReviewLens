@@ -47,7 +47,7 @@
    - 實作 `IDictionary` 或 `IEnumerable`／`ICollection`／`IList` 的型別，另外查詢 `Dictionary`／`Collection` 尾碼。
    - 列舉只在名稱有對應特徵時（例如以 `Flags` 或 `Enum` 結尾），才查詢尾碼與列舉值前置詞。
 4. 每個查詢只取第 1 名（取前 2 名時，第 2 名常是同一章節中相鄰但無關的條目，造成誤報），以 RRF 合併（最多 10 個查詢），同一章節最多保留 2 個片段。
-5. 只在一般規範文件內檢索：CA／IDE 規則頁由分析器檢查、引用已隨診斷提供，不放進相關規範。
+5. 只在規則類型為 `DesignGuideline`、`CodingStyle` 的文件內檢索：`AnalyzerRule`（CA／IDE 規則頁）由分析器檢查、引用已隨診斷提供，不放進相關規範。Review 指定 `targetFramework` 時，排除最低適用版本比它新的文件（例如 net8.0 不參考 HybridCache）。
 6. 找不到可辨識的結構時，才以程式碼內容檢索。
 
 用 `POST /api/reviews?debug=true` 可以看到實際送出的片段，見 [README](../README.md#除錯資訊debugtrue)。

@@ -59,11 +59,13 @@ public sealed class InMemoryKnowledgeStore : IKnowledgeRepository, IKnowledgeRet
         List<KnowledgeDocument> snapshot;
         lock (_gate)
         {
-            snapshot = [.. _documents.Values.Where(d => filter?.SourcePaths is null || (d.SourcePath is not null && filter.SourcePaths.Contains(d.SourcePath)))];
+            snapshot = [.. _documents.Values.Where(d =>
+                filter is null || filter.MatchesDocument(d.SourcePath, d.Category, d.RuleId?.Value, KnowledgeMetadataMapper.ToKind(d.Kind), d.TargetFramework))];
         }
 
         var hits = snapshot
             .SelectMany(document => document.Chunks.Select(chunk => (document, chunk)))
+            .Where(x => filter is null || filter.MatchesChunk(KnowledgeMetadataMapper.ToStrength(x.chunk.Strength)))
             .Select(x =>
             {
                 var chunkTokens = Tokenize($"{x.document.Title} {x.chunk.Heading} {x.chunk.Content}");
@@ -77,7 +79,11 @@ public sealed class InMemoryKnowledgeStore : IKnowledgeRepository, IKnowledgeRet
                     x.chunk.Content,
                     x.document.SourceUrl.OriginalString,
                     x.document.RuleId?.Value,
-                    score);
+                    score,
+                    x.document.Category,
+                    KnowledgeMetadataMapper.ToKind(x.document.Kind),
+                    KnowledgeMetadataMapper.ToStrength(x.chunk.Strength),
+                    x.document.TargetFramework);
             })
             .Where(hit => hit.Score > 0)
             .OrderByDescending(hit => hit.Score)

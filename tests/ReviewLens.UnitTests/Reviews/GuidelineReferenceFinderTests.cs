@@ -5,11 +5,9 @@ using ReviewLens.Application.Reviews.CreateReview;
 
 namespace ReviewLens.UnitTests.Reviews;
 
-/// <summary>以程式碼結構產生的規範查詢檢索相關片段：RRF 合併、同章節只留一個、不含 CA 規則頁。</summary>
+/// <summary>以程式碼結構產生的規範查詢檢索相關片段：RRF 合併、同章節只留一個、不含 Analyzer 規則頁；診斷引用的檢索範圍。</summary>
 public sealed class GuidelineReferenceFinderTests
 {
-    private static readonly KnowledgeSource Naming = new("docs/naming.md", "https://learn.microsoft.com/dotnet/naming", "Naming", null);
-    private static readonly KnowledgeSource Ca1031 = new("docs/ca1031.md", "https://learn.microsoft.com/dotnet/ca1031", "Design", "CA1031");
 
     private static readonly Guid NamingDocument = Guid.NewGuid();
     private static readonly KnowledgeSearchHit Methods = Hit(NamingDocument, "Names of Methods");
@@ -31,14 +29,19 @@ public sealed class GuidelineReferenceFinderTests
             ["methods again"] = [Methods],
         });
         var finder = new GuidelineReferenceFinder(
-            retriever, new Catalog(), new FixedQueries("exceptions", "methods", "more methods", "even more methods", "properties", "methods again"));
+            retriever, new FixedQueries("exceptions", "methods", "more methods", "even more methods", "properties", "methods again"));
 
-        var hits = await finder.FindRelatedAsync("class A { }", topK: 6, CancellationToken.None);
+        var hits = await finder.FindRelatedAsync("class A { }", topK: 6, "net8.0", CancellationToken.None);
 
         // 每個查詢只取第一名；Methods 是兩個查詢的第一名，分數最高；分數相同時依查詢的優先順序；同章節的第三個片段被略過。
         Assert.Equal([Methods, Exceptions, MethodsSecondChunk, Properties], hits);
         Assert.Equal(["exceptions", "methods", "more methods", "even more methods", "properties", "methods again"], retriever.Queries);
-        Assert.All(retriever.Filters, f => Assert.Equal([Naming.Path], f!.SourcePaths));
+        Assert.All(retriever.Filters, f =>
+        {
+            Assert.Equal([GuidelineKind.DesignGuideline, GuidelineKind.CodingStyle], f!.Kinds);
+            Assert.Equal("net8.0", f.TargetFramework);
+            Assert.Null(f.SourcePaths);
+        });
     }
 
     [Fact]
@@ -48,9 +51,9 @@ public sealed class GuidelineReferenceFinderTests
         {
             ["int x = 1;"] = [Methods, MethodsSecondChunk, MethodsThirdChunk, Properties],
         });
-        var finder = new GuidelineReferenceFinder(retriever, new Catalog(), new FixedQueries());
+        var finder = new GuidelineReferenceFinder(retriever, new FixedQueries());
 
-        var hits = await finder.FindRelatedAsync("int x = 1;", topK: 6, CancellationToken.None);
+        var hits = await finder.FindRelatedAsync("int x = 1;", topK: 6, targetFramework: null, CancellationToken.None);
 
         Assert.Equal([Methods, MethodsSecondChunk, Properties], hits);
         Assert.Equal(["int x = 1;"], retriever.Queries);
@@ -62,10 +65,39 @@ public sealed class GuidelineReferenceFinderTests
         var retriever = new ScriptedRetriever([]);
         var queries = Enumerable.Range(1, 12).Select(i => $"q{i}").ToArray();
 
-        await new GuidelineReferenceFinder(retriever, new Catalog(), new FixedQueries(queries)).FindRelatedAsync("x", 6, CancellationToken.None);
+        await new GuidelineReferenceFinder(retriever, new FixedQueries(queries)).FindRelatedAsync("x", 6, null, CancellationToken.None);
 
         Assert.Equal(GuidelineReferenceFinder.MaxGuidelineQueries, retriever.Queries.Count);
     }
+
+    [Theory]
+    [InlineData("CA2000", "CA2000")]
+    [InlineData("IDE1006", "IDE1006")]
+    public void DiagnosticFilter_UsesRuleId_ForAnalyzerRules(string id, string expected)
+    {
+        var filter = GuidelineReferenceFinder.FilterFor(Diagnostic(id));
+
+        Assert.Equal([expected], filter!.RuleIds);
+        Assert.Null(filter.SourcePaths);
+    }
+
+    [Fact]
+    public void DiagnosticFilter_PrefersTheRulesOwnDocuments()
+    {
+        var filter = GuidelineReferenceFinder.FilterFor(Diagnostic("RL1001", "docs/naming.md", "docs/naming.md", "docs/general.md"));
+
+        Assert.Equal(["docs/naming.md", "docs/general.md"], filter!.SourcePaths);
+        Assert.Null(filter.RuleIds);
+    }
+
+    [Theory]
+    [InlineData("CS0168")]
+    [InlineData("RL0001")]
+    public void DiagnosticFilter_IsNull_WithoutRulePageOrOwnDocuments(string id) =>
+        Assert.Null(GuidelineReferenceFinder.FilterFor(Diagnostic(id)));
+
+    private static CodeDiagnostic Diagnostic(string id, params string[] guidelinePaths) =>
+        new(id, "title", "message", ReviewLens.Domain.Reviews.FindingSeverity.Warning, 1, 1, "Test", guidelinePaths);
 
     private static KnowledgeSearchHit Hit(Guid document, string heading) =>
         new(Guid.NewGuid(), document, "Doc", heading, "...", "https://learn.microsoft.com/x", null, 0.5);
@@ -73,17 +105,6 @@ public sealed class GuidelineReferenceFinderTests
     private sealed class FixedQueries(params string[] queries) : IGuidelineQueryBuilder
     {
         public IReadOnlyList<string> BuildQueries(string code) => queries;
-    }
-
-    private sealed class Catalog : IKnowledgeSourceCatalog
-    {
-        public IReadOnlyList<KnowledgeRepository> Repositories => [];
-
-        public IReadOnlyCollection<KnowledgeSource> Sources => [Naming, Ca1031];
-
-        public KnowledgeSource? Find(string sourcePath) => Sources.FirstOrDefault(s => s.Path == sourcePath);
-
-        public IReadOnlyList<KnowledgeSource> FindByRuleId(string ruleId) => Sources.Where(s => s.RuleId == ruleId).ToList();
     }
 
     private sealed class ScriptedRetriever(Dictionary<string, IReadOnlyList<KnowledgeSearchHit>> results) : IKnowledgeRetriever

@@ -105,6 +105,48 @@ public sealed class ImportDocumentHandlerTests
         Assert.False(repository.Saved);
     }
 
+    [Fact]
+    public async Task Import_WithoutMetadata_UsesTheWhitelist()
+    {
+        var store = new InMemoryKnowledgeStore();
+        var catalog = new FakeCatalog(new KnowledgeSource(
+            "docs/async.md", Url, "Async", "CA2007", Kind: ReviewLens.Application.Knowledge.GuidelineKind.AnalyzerRule, TargetFramework: "net9.0"));
+
+        await new ImportDocumentHandler(store, new MarkdownHeadingChunker(), catalog, TimeProvider.System)
+            .HandleAsync(Command("a", Markdown), CancellationToken.None);
+
+        var stored = await store.FindBySourceKeyAsync("docs/async.md", CancellationToken.None);
+        Assert.Equal(("Async", "CA2007", "net9.0", ReviewLens.Domain.Knowledge.GuidelineKind.AnalyzerRule), (stored!.Category, stored.RuleId?.Value, stored.TargetFramework, stored.Kind));
+    }
+
+    [Fact]
+    public async Task Reimport_SameContentWithChangedWhitelistMetadata_IsUpdated()
+    {
+        var store = new InMemoryKnowledgeStore();
+        await new ImportDocumentHandler(store, new MarkdownHeadingChunker(), Catalog, TimeProvider.System)
+            .HandleAsync(Command("a", Markdown), CancellationToken.None);
+        var restyled = new FakeCatalog(new KnowledgeSource("docs/async.md", Url, "Async", null, Kind: ReviewLens.Application.Knowledge.GuidelineKind.CodingStyle));
+
+        var second = await new ImportDocumentHandler(store, new MarkdownHeadingChunker(), restyled, TimeProvider.System)
+            .HandleAsync(Command("a", Markdown), CancellationToken.None);
+
+        Assert.Equal(ImportOutcome.Updated, second.Outcome);
+        Assert.Equal(ReviewLens.Domain.Knowledge.GuidelineKind.CodingStyle, (await store.FindBySourceKeyAsync("docs/async.md", CancellationToken.None))!.Kind);
+    }
+
+    [Fact]
+    public async Task Import_WithKindInconsistentWithRuleId_IsRejected()
+    {
+        var repository = new RecordingRepository();
+        var handler = new ImportDocumentHandler(repository, new MarkdownHeadingChunker(), Catalog, TimeProvider.System);
+
+        var ex = await Assert.ThrowsAsync<KnowledgeSourceNotAllowedException>(() =>
+            handler.HandleAsync(Command("a", Markdown) with { Kind = ReviewLens.Application.Knowledge.GuidelineKind.AnalyzerRule }, CancellationToken.None));
+
+        Assert.Equal(nameof(ImportDocumentCommand.Kind), ex.Field);
+        Assert.False(repository.Saved);
+    }
+
     private static ImportDocumentCommand Command(string revision, string content) =>
         new("Async", Url, content, "docs/async.md", revision, null, null, null);
 
@@ -120,8 +162,6 @@ public sealed class ImportDocumentHandlerTests
         public IReadOnlyCollection<KnowledgeSource> Sources => sources;
 
         public KnowledgeSource? Find(string sourcePath) => sources.FirstOrDefault(s => s.Path == sourcePath);
-
-        public IReadOnlyList<KnowledgeSource> FindByRuleId(string ruleId) => sources.Where(s => s.RuleId == ruleId).ToList();
     }
 
     private sealed class RecordingRepository : IKnowledgeRepository

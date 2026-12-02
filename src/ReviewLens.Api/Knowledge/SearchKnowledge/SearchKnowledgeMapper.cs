@@ -5,8 +5,18 @@ namespace ReviewLens.Api.Knowledge.SearchKnowledge;
 
 public static class SearchKnowledgeMapper
 {
-    public static SearchKnowledgeQuery ToQuery(SearchKnowledgeRequest req) =>
-        new(req.Query, req.TopK, req.Mode is { } mode ? ToStrategy(mode) : null, req.SourcePath is { Length: > 0 } paths ? paths : null);
+    public static SearchKnowledgeQuery ToQuery(SearchKnowledgeRequest req) => new(
+        req.Query,
+        req.TopK,
+        req.Mode is { } mode ? ToStrategy(mode) : null,
+        NullIfEmpty(req.SourcePath),
+        NullIfEmpty(req.Category),
+        NullIfEmpty(req.RuleId),
+        NullIfEmpty(req.Kind?.Select(KnowledgeContractMapper.ToApplication).ToArray()),
+        NullIfEmpty(req.Strength?.Select(KnowledgeContractMapper.ToApplication).ToArray()),
+        string.IsNullOrWhiteSpace(req.TargetFramework) ? null : req.TargetFramework);
+
+    private static T[]? NullIfEmpty<T>(T[]? values) => values is { Length: > 0 } ? values : null;
 
     public static AppKnowledge.RetrievalStrategy ToStrategy(RetrievalStrategy mode) => mode switch
     {
@@ -28,6 +38,10 @@ public static class SearchKnowledgeMapper
                 h.Content,
                 h.SourceUrl,
                 h.RuleId,
-                h.Score))
+                h.Score,
+                h.Category,
+                KnowledgeContractMapper.ToContract(h.Kind),
+                h.Strength is { } strength ? KnowledgeContractMapper.ToContract(strength) : null,
+                h.TargetFramework))
             .ToList());
 }

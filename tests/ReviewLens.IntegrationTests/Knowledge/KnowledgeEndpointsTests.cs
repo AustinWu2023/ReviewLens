@@ -161,6 +161,61 @@ public sealed class KnowledgeEndpointsTests(ApiFactory factory) : IClassFixture<
         Assert.Contains("sourcePath", await response.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task Search_WithMetadataFilters_ReturnsMatchingChunksWithMetadata()
+    {
+        await _client.PostAsJsonAsync("/api/knowledge/import", new
+        {
+            title = "Names of Classes, Structs, and Interfaces",
+            sourceUrl = "https://learn.microsoft.com/dotnet/standard/design-guidelines/names-of-classes-structs-and-interfaces",
+            content = "# Names\n\n## Classes\n\n✔️ DO name classes with nouns.\n\n❌ DO NOT give class names a prefix.",
+            sourcePath = "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
+            sourceRevision = "8d8e9f14169b9095e87ef443889c4b66b158e94e",
+        });
+
+        var search = await _client.GetFromJsonAsync<JsonElement>(
+            "/api/knowledge/search?query=class%20names%20nouns%20prefix&topK=10&category=naming&kind=DesignGuideline&strength=DoNot");
+
+        var result = Assert.Single(search.GetProperty("results").EnumerateArray());
+        Assert.Equal("❌ DO NOT give class names a prefix.", result.GetProperty("content").GetString());
+        Assert.Equal("Naming", result.GetProperty("category").GetString());
+        Assert.Equal("DesignGuideline", result.GetProperty("kind").GetString());
+        Assert.Equal("DoNot", result.GetProperty("strength").GetString());
+
+        var analyzerRules = await _client.GetFromJsonAsync<JsonElement>("/api/knowledge/search?query=class%20names&kind=AnalyzerRule");
+        Assert.Empty(analyzerRules.GetProperty("results").EnumerateArray());
+    }
+
+    [Theory]
+    [InlineData("ruleId=CA20", "ruleId")]
+    [InlineData("targetFramework=net48", "targetFramework")]
+    [InlineData("kind=Unknown", "kind")]
+    [InlineData("strength=Must", "strength")]
+    public async Task Search_WithInvalidMetadataFilter_Returns400(string parameter, string field)
+    {
+        var response = await _client.GetAsync($"/api/knowledge/search?query=async&{parameter}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(field, await response.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ImportDocument_WithKindInconsistentWithRuleId_Returns400()
+    {
+        var response = await _client.PostAsJsonAsync("/api/knowledge/import", new
+        {
+            title = "CA2007",
+            sourceUrl = "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2007",
+            content = "# CA2007\n\n## Cause\n\nAn asynchronous method awaits a Task directly.",
+            sourcePath = "docs/fundamentals/code-analysis/quality-rules/ca2007.md",
+            sourceRevision = "8d8e9f14169b9095e87ef443889c4b66b158e94e",
+            kind = "CodingStyle",
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("kind", await response.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+    }
+
     private static IEnumerable<string?> SourceUrls(JsonElement search) =>
         search.GetProperty("results").EnumerateArray().Select(r => r.GetProperty("sourceUrl").GetString());
 

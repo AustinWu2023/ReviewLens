@@ -28,5 +28,21 @@ public sealed class ImportDocumentValidator : Validator<ImportDocumentRequest>
             .Matches(@"^(CA|IDE)\d{4}$")
             .When(x => !string.IsNullOrEmpty(x.RuleId))
             .WithMessage("規則編號格式應為 CAxxxx 或 IDExxxx。");
+
+        RuleFor(x => x.TargetFramework)
+            .Matches(@"^net\d+\.\d+$")
+            .When(x => !string.IsNullOrEmpty(x.TargetFramework))
+            .WithMessage("目標框架格式應為 netX.Y，例如 net9.0。");
+
+        RuleFor(x => x.Kind).IsInEnum();
+
+        RuleFor(x => x.RuleId)
+            .NotEmpty()
+            .When(x => x.Kind == GuidelineKind.AnalyzerRule)
+            .WithMessage("AnalyzerRule 必須有規則編號。");
+        RuleFor(x => x.RuleId)
+            .Empty()
+            .When(x => x.Kind is GuidelineKind.DesignGuideline or GuidelineKind.CodingStyle)
+            .WithMessage("只有 AnalyzerRule 可以有規則編號。");
     }
 }
