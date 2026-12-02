@@ -61,10 +61,22 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
     /// </summary>
     private static readonly string[] SuffixBaseTypes = ["Attribute", "EventArgs", "Exception", "Stream"];
 
-    /// <summary>實作這些介面的型別應加上 Dictionary 或 Collection 尾碼（Names of Common Types；IDictionary 優先於一般集合）。</summary>
-    private static readonly HashSet<string> DictionaryInterfaces = new(StringComparer.Ordinal) { "IDictionary" };
+    /// <summary>
+    /// 實作這些介面的型別應加上 Dictionary 或 Collection 尾碼（Names of Common Types；Dictionary 優先於一般集合）。
+    /// 只看語法、看不到繼承鏈，因此除了設計指南列出的介面，也列入本身就實作這些介面的常見 BCL 集合基底類別
+    /// （例如繼承 Collection&lt;T&gt; 的型別也實作了 IList&lt;T&gt;）。Queue、Stack、HashSet 等不列入：
+    /// 以它們為基底時，名稱用 Queue、Stack、Set 結尾也是慣用寫法。名稱比對不含泛型參數（IList&lt;T&gt; → IList）。
+    /// </summary>
+    private static readonly HashSet<string> DictionaryInterfaces = new(StringComparer.Ordinal)
+    {
+        "IDictionary", "IReadOnlyDictionary", "Dictionary", "SortedDictionary", "ConcurrentDictionary", "ReadOnlyDictionary", "DictionaryBase",
+    };
 
-    private static readonly HashSet<string> CollectionInterfaces = new(StringComparer.Ordinal) { "IEnumerable", "ICollection", "IList" };
+    private static readonly HashSet<string> CollectionInterfaces = new(StringComparer.Ordinal)
+    {
+        "IEnumerable", "ICollection", "IList", "IReadOnlyCollection", "IReadOnlyList",
+        "Collection", "ReadOnlyCollection", "ObservableCollection", "KeyedCollection", "CollectionBase", "ReadOnlyCollectionBase", "List",
+    };
 
     /// <summary>Collection、Dictionary 尾碼的查詢，放在基底型別尾碼之後。</summary>
     private static readonly string[] InterfaceSuffixes = ["Dictionary", "Collection"];

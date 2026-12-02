@@ -2835,11 +2835,17 @@
     },
     {
       "id": "event-args-shipped-info",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Names of Common Types",
-        "item": "suffix \"EventArgs."
+        "item": "suffix \"EventArgs.",
+        "alsoAccepted": [
+          {
+            "path": "docs/standard/design-guidelines/names-of-type-members.md",
+            "section": "Names of Events",
+            "item": "event argument classes with the \"EventArgs\" suffix"
+          }
+        ]
       },
       "code": [
         "public sealed class OrderShippedInfo : EventArgs",
@@ -2934,7 +2940,6 @@
     },
     {
       "id": "collection-voucher-suffix",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Names of Common Types",
@@ -3095,7 +3100,6 @@
     },
     {
       "id": "clean-voucher-collection",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-classes-structs-and-interfaces.md",
         "section": "Names of Common Types"

@@ -38,8 +38,8 @@
 | 類別 | 數量 | 說明 |
 | --- | --- | --- |
 | 違規程式碼：Roslyn 確定性檢查（`roslynRule`） | 23 段 | 驗證 Roslyn 在預期行號回報該規則，不計入 LLM 的指標 |
-| 違規程式碼：需要語意判斷 | 71 段 | 其中 9 段是驗證案例（`holdout`） |
-| 乾淨程式碼 | 91 段 | 其中 10 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
+| 違規程式碼：需要語意判斷 | 71 段 | 其中 7 段是驗證案例（`holdout`） |
+| 乾淨程式碼 | 91 段 | 其中 9 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
 | 改善建議（`suggestionCases`） | 9 個 | Roslyn 診斷（RL0001、RL1001～RL1006）的建議是否包含預期內容，其中 1 個以只審查異動的方式送出 |
 
 - **驗證案例**：調整完成、查詢與 Prompt 固定之後才撰寫的案例，另外統計，用來檢查是否只針對調整用的案例最佳化。驗證案例一旦用於調整，就改為一般案例，再撰寫新的一批。
@@ -52,7 +52,7 @@
 | 找到 | AI 問題與預期行號重疊，且問題或建議提到預期的關鍵字（關鍵字刻意選用只有理由正確時才會出現的詞，例如 `StringBuilder`、`&&`、`FormatException`） |
 | 只有行號對 | 行號重疊，但沒有提到關鍵字 |
 | 誤報 | 乾淨程式碼出現 AI 問題（不含有爭議），或違規程式碼出現與預期行號不重疊的問題 |
-| 預期條目送出（Retrieval Recall@K） | 以 `debug=true` 取得送給 LLM 的片段，片段包含案例標註的規範條目原文才算送出 |
+| 預期條目送出（Retrieval Recall@K） | 以 `debug=true` 取得送給 LLM 的片段，片段包含案例標註的規範條目原文才算送出；同一條規範也寫在其他文件或章節時，案例以 `guideline.alsoAccepted` 列出，送出其中任一處都算 |
 | 送出預期條目後的找到率 | 預期條目已送出時，AI 找到問題的比例，用來區分瓶頸在檢索還是模型 |
 | 中文 | 文字含有漢字（`\p{Han}`） |
 
@@ -368,6 +368,25 @@ RUNS=3 scripts/evaluate-review.sh http://localhost:5080
 - **剩下的誤報**（兩輪共 6 次）：驗證案例 `EventArgs` 的 `Args`（5 次，不針對它調整），以及 `clean-download` 的類別名稱 `Download` 被說成動詞（1 次）。
 - **找到率**：#62 只改了驗證層排除「名稱太通用」的條件與一段乾淨案例，找到率由 91.3% 回到 94.2%，主要是模型本身的變動（兩次評估的程式除此之外相同），不是修正的效果。仍不穩定的是 `abbreviated-property`（1 / 6）、`dictionary-base-suffix`（3 / 6）、`language-specific-method-name`（0 / 6，行號都對，但沒有說出應使用語意名稱）。
 - **評估的限制**：`options`、`min`／`max` 與建構子參數的規則是看過評估的誤報後才加入的；`clean-limiter` 的修改是更正案例，不是調整模型。
+
+### 修正驗證案例的檢索漏抓（2026-12-02）
+
+驗證案例的 Retrieval Recall 為 77.8%（9 段中 2 段沒有送出預期條目）。逐一重現後，兩段的原因都不是切塊或向量：
+
+- `event-args-shipped-info`：送出的是 Names of Type Members › Names of Events 的「DO name event argument classes with the "EventArgs" suffix」，與預期的 Names of Common Types 表格列是同一條規範、寫在兩份文件。模型 6 / 6 找到問題，是案例只接受一個出處。案例加入 `alsoAccepted`，計分改為送出任一處都算。
+- `collection-voucher-suffix`（`Vouchers : Collection<string>`）：查詢產生器只看語法，只在直接寫出 `IEnumerable`／`ICollection`／`IList` 時才查詢 `Collection` 尾碼，繼承 `Collection<T>` 沒有查詢。手動送出這個查詢時，第一名就是預期條目。修正：常見的 BCL 集合基底類別也對應到尾碼查詢——`Collection`、`ReadOnlyCollection`、`ObservableCollection`、`KeyedCollection`、`List`、`CollectionBase` 等對應 `Collection`，`Dictionary`、`SortedDictionary`、`ConcurrentDictionary`、`DictionaryBase` 等對應 `Dictionary`。`Queue`、`Stack`、`HashSet` 不列入（以它們為基底時，名稱以 Queue、Stack、Set 結尾也是慣用寫法）。
+
+依驗證案例的規則，參與這次調整的 `event-args-shipped-info`、`collection-voucher-suffix` 與成對的乾淨案例 `clean-voucher-collection` 改為一般案例，驗證案例剩下違規 7 段、乾淨 9 段。
+
+這次沒有執行完整評估。以 pr65 兩輪的原始回應依新標註重新計分：預期條目送出比例 90.1% → 91.5%，剩下 7 段驗證案例的條目都有送出（100%）；這個數字不能當作未看過資料的結果。受查詢產生器影響的 4 段案例各跑 3 次：
+
+| 案例 | 修正前（pr65 兩輪） | 修正後 |
+| --- | --- | --- |
+| `collection-voucher-suffix` | 條目沒有送出 | 條目送出 3 / 3、找到 3 / 3 |
+| `dictionary-base-suffix`（`PriceTable : Dictionary<string, decimal>`） | 3 / 6 | 條目送出 3 / 3、找到 3 / 3 |
+| `clean-voucher-collection`、`clean-price-dictionary` | 通過 | 通過 3 / 3 |
+
+`dictionary-base-suffix` 原本只直接寫出 `IDictionary` 時才查詢 `Dictionary` 尾碼，繼承 `Dictionary<TKey, TValue>` 同樣沒有查詢，是同一個問題。
 
 ## 語言問題與更正
 
