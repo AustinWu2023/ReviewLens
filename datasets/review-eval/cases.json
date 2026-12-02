@@ -4692,6 +4692,670 @@
       ],
       "expected": null,
       "notes": "Public read-only catalog listing; anonymous access is intended, so no [Authorize]."
+    },
+    {
+      "id": "async-lambda-list-foreach",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "section": "Return 'async void' only from event handlers"
+      },
+      "code": [
+        "public sealed class OrderNotifier(IMailer mailer)",
+        "{",
+        "    public void NotifyAll(List<Order> orders)",
+        "    {",
+        "        orders.ForEach(async order => await mailer.SendAsync(order.Email).ConfigureAwait(false));",
+        "    }",
+        "}",
+        "",
+        "public interface IMailer",
+        "{",
+        "    Task SendAsync(string email);",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 5,
+        "keywords": [
+          "async void",
+          "例外",
+          "exception",
+          "無法等待",
+          "不會等待",
+          "沒有等待",
+          "fire-and-forget",
+          "射後不理"
+        ]
+      },
+      "notes": "List<T>.ForEach takes an Action<T>, so the async lambda becomes async void: exceptions are lost and NotifyAll returns before sending."
+    },
+    {
+      "id": "clean-await-each-notification",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "section": "Return 'async void' only from event handlers"
+      },
+      "code": [
+        "public sealed class OrderNotifier(IMailer mailer)",
+        "{",
+        "    public async Task NotifyAllAsync(List<Order> orders)",
+        "    {",
+        "        foreach (Order order in orders)",
+        "        {",
+        "            await mailer.SendAsync(order.Email).ConfigureAwait(false);",
+        "        }",
+        "    }",
+        "}",
+        "",
+        "public interface IMailer",
+        "{",
+        "    Task SendAsync(string email);",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as async-lambda-list-foreach but awaits each send in a foreach."
+    },
+    {
+      "id": "dbcontext-parallel-queries",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/dbcontext-configuration/index.md",
+        "section": "Avoiding DbContext threading issues"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class DashboardService(ShopContext db)",
+        "{",
+        "    public async Task<(int Orders, decimal Revenue)> LoadAsync()",
+        "    {",
+        "        Task<int> orders = db.Orders.CountAsync();",
+        "        Task<decimal> revenue = db.Orders.SumAsync(o => o.Total);",
+        "        await Task.WhenAll(orders, revenue).ConfigureAwait(false);",
+        "        return (await orders.ConfigureAwait(false), await revenue.ConfigureAwait(false));",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 7,
+        "endLine": 9,
+        "keywords": [
+          "DbContext",
+          "平行",
+          "並行",
+          "同時",
+          "parallel",
+          "concurrent",
+          "執行緒安全",
+          "thread-safe",
+          "thread safe"
+        ]
+      },
+      "notes": "Two async queries run in parallel on the same DbContext instance."
+    },
+    {
+      "id": "clean-dbcontext-sequential-queries",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/dbcontext-configuration/index.md",
+        "section": "Avoiding DbContext threading issues"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class DashboardService(ShopContext db)",
+        "{",
+        "    public async Task<(int Orders, decimal Revenue)> LoadAsync()",
+        "    {",
+        "        int orders = await db.Orders.CountAsync().ConfigureAwait(false);",
+        "        decimal revenue = await db.Orders.SumAsync(o => o.Total).ConfigureAwait(false);",
+        "        return (orders, revenue);",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same queries as dbcontext-parallel-queries, awaited one after another."
+    },
+    {
+      "id": "ef-load-entities-for-one-column",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/performance/efficient-querying.md",
+        "section": "Project only properties you need"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class NewsletterService(CrmContext db)",
+        "{",
+        "    public async Task<List<string>> GetRecipientsAsync()",
+        "    {",
+        "        List<Customer> customers = await db.Customers.Where(c => c.Subscribed).ToListAsync().ConfigureAwait(false);",
+        "        return customers.Select(c => c.Email).ToList();",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 7,
+        "endLine": 8,
+        "keywords": [
+          "Select",
+          "投影",
+          "projection",
+          "project",
+          "只需要",
+          "整個實體",
+          "所有欄位",
+          "不需要的欄位"
+        ]
+      },
+      "notes": "Loads whole Customer entities although only Email is needed."
+    },
+    {
+      "id": "clean-project-recipient-emails",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/performance/efficient-querying.md",
+        "section": "Project only properties you need"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class NewsletterService(CrmContext db)",
+        "{",
+        "    public async Task<List<string>> GetRecipientsAsync()",
+        "    {",
+        "        return await db.Customers.Where(c => c.Subscribed).Select(c => c.Email).ToListAsync().ConfigureAwait(false);",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as ef-load-entities-for-one-column but projects Email in the query."
+    },
+    {
+      "id": "ef-search-without-limit",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/performance/efficient-querying.md",
+        "section": "Limit the resultset size",
+        "alsoAccepted": [
+          {
+            "path": "entity-framework/core/performance/efficient-querying.md",
+            "section": "Efficient pagination"
+          }
+        ]
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class ProductSearch(CatalogContext db)",
+        "{",
+        "    public async Task<List<Product>> SearchAsync(string keyword)",
+        "    {",
+        "        return await db.Products",
+        "            .Where(p => p.Name.Contains(keyword))",
+        "            .OrderBy(p => p.Name)",
+        "            .ToListAsync()",
+        "            .ConfigureAwait(false);",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 7,
+        "endLine": 11,
+        "keywords": [
+          "Take",
+          "限制",
+          "筆數",
+          "數量",
+          "分頁",
+          "pagination",
+          "paging",
+          "limit"
+        ]
+      },
+      "notes": "Search query returns every matching row; the result size depends on data."
+    },
+    {
+      "id": "clean-search-with-limit",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/performance/efficient-querying.md",
+        "section": "Limit the resultset size"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class ProductSearch(CatalogContext db)",
+        "{",
+        "    private const int MaxResults = 50;",
+        "",
+        "    public async Task<List<Product>> SearchAsync(string keyword)",
+        "    {",
+        "        return await db.Products",
+        "            .Where(p => p.Name.Contains(keyword))",
+        "            .OrderBy(p => p.Name)",
+        "            .Take(MaxResults)",
+        "            .ToListAsync()",
+        "            .ConfigureAwait(false);",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as ef-search-without-limit but takes at most 50 rows."
+    },
+    {
+      "id": "singleton-captures-scoped-repository",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/core/extensions/dependency-injection/guidelines.md",
+        "section": "Captive dependency",
+        "alsoAccepted": [
+          {
+            "path": "docs/core/extensions/dependency-injection/guidelines.md",
+            "section": "Recommendations",
+            "item": "Enable scope validation to make sure the app doesn't have singletons that capture scoped services"
+          }
+        ]
+      },
+      "code": [
+        "using Microsoft.Extensions.DependencyInjection;",
+        "",
+        "public static class ShippingServiceCollectionExtensions",
+        "{",
+        "    public static IServiceCollection AddShipping(this IServiceCollection services)",
+        "    {",
+        "        services.AddScoped<IShipmentRepository, SqlShipmentRepository>();",
+        "        services.AddSingleton<ShipmentTracker>();",
+        "        return services;",
+        "    }",
+        "}",
+        "",
+        "public sealed class ShipmentTracker(IShipmentRepository repository)",
+        "{",
+        "    public Task<Shipment?> FindAsync(string trackingNumber) => repository.FindAsync(trackingNumber);",
+        "}"
+      ],
+      "expected": {
+        "startLine": 8,
+        "endLine": 13,
+        "keywords": [
+          "scoped",
+          "Scoped",
+          "singleton",
+          "Singleton",
+          "生命週期",
+          "lifetime",
+          "captive",
+          "範圍"
+        ]
+      },
+      "notes": "ShipmentTracker is a singleton that holds the scoped IShipmentRepository."
+    },
+    {
+      "id": "clean-scoped-shipment-tracker",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/core/extensions/dependency-injection/guidelines.md",
+        "section": "Captive dependency"
+      },
+      "code": [
+        "using Microsoft.Extensions.DependencyInjection;",
+        "",
+        "public static class ShippingServiceCollectionExtensions",
+        "{",
+        "    public static IServiceCollection AddShipping(this IServiceCollection services)",
+        "    {",
+        "        services.AddScoped<IShipmentRepository, SqlShipmentRepository>();",
+        "        services.AddScoped<ShipmentTracker>();",
+        "        return services;",
+        "    }",
+        "}",
+        "",
+        "public sealed class ShipmentTracker(IShipmentRepository repository)",
+        "{",
+        "    public Task<Shipment?> FindAsync(string trackingNumber) => repository.FindAsync(trackingNumber);",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as singleton-captures-scoped-repository but ShipmentTracker is scoped too."
+    },
+    {
+      "id": "service-locator-email-sender",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/core/extensions/dependency-injection/guidelines.md",
+        "section": "Recommendations",
+        "item": "Avoid using the *service locator pattern*"
+      },
+      "code": [
+        "public sealed class PasswordResetService(IServiceProvider services)",
+        "{",
+        "    public Task SendLinkAsync(string email, string link)",
+        "    {",
+        "        IEmailSender sender = services.GetRequiredService<IEmailSender>();",
+        "        return sender.SendAsync(email, \"Reset your password\", link);",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 5,
+        "keywords": [
+          "service locator",
+          "Service Locator",
+          "服務定位",
+          "服務定位器",
+          "建構子注入",
+          "建構函式注入",
+          "constructor injection",
+          "直接注入"
+        ]
+      },
+      "notes": "Resolves IEmailSender from IServiceProvider instead of injecting it."
+    },
+    {
+      "id": "clean-injected-email-sender",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/core/extensions/dependency-injection/guidelines.md",
+        "section": "Recommendations"
+      },
+      "code": [
+        "public sealed class PasswordResetService(IEmailSender sender)",
+        "{",
+        "    public Task SendLinkAsync(string email, string link) =>",
+        "        sender.SendAsync(email, \"Reset your password\", link);",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as service-locator-email-sender with IEmailSender injected through the constructor."
+    },
+    {
+      "id": "async-di-factory-result",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/core/extensions/dependency-injection/guidelines.md",
+        "section": "Async DI factories can cause deadlocks",
+        "alsoAccepted": [
+          {
+            "path": "docs/core/extensions/dependency-injection/guidelines.md",
+            "section": "Recommendations",
+            "item": "Keep DI factories fast and synchronous"
+          }
+        ]
+      },
+      "code": [
+        "using Microsoft.Extensions.DependencyInjection;",
+        "",
+        "public static class RatesServiceCollectionExtensions",
+        "{",
+        "    public static IServiceCollection AddRates(this IServiceCollection services)",
+        "    {",
+        "        services.AddSingleton<IExchangeRates>(provider =>",
+        "            ExchangeRates.LoadAsync(provider.GetRequiredService<IRateFeed>()).Result);",
+        "        return services;",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 7,
+        "endLine": 8,
+        "keywords": [
+          "死結",
+          "deadlock",
+          "鎖死",
+          "阻塞",
+          "block",
+          "同步"
+        ]
+      },
+      "notes": "The DI factory blocks on an async method with .Result."
+    },
+    {
+      "id": "clean-rates-loaded-by-hosted-service",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/core/extensions/dependency-injection/guidelines.md",
+        "section": "Async DI factories can cause deadlocks"
+      },
+      "code": [
+        "using Microsoft.Extensions.DependencyInjection;",
+        "",
+        "public static class RatesServiceCollectionExtensions",
+        "{",
+        "    public static IServiceCollection AddRates(this IServiceCollection services)",
+        "    {",
+        "        services.AddSingleton<IExchangeRates, ExchangeRates>();",
+        "        services.AddHostedService<ExchangeRatesLoader>();",
+        "        return services;",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Registers the service synchronously and loads rates in a hosted service instead of an async factory."
+    },
+    {
+      "id": "memory-cache-user-input-key",
+      "holdout": true,
+      "guideline": {
+        "path": "aspnetcore/performance/caching/memory.md",
+        "section": "Review guidelines for in-memory caching",
+        "item": "insert external input into the cache"
+      },
+      "code": [
+        "using Microsoft.Extensions.Caching.Memory;",
+        "",
+        "public sealed class SearchService(IMemoryCache cache, ISearchIndex index)",
+        "{",
+        "    public Task<IReadOnlyList<string>?> SearchAsync(string userQuery)",
+        "    {",
+        "        return cache.GetOrCreateAsync($\"search:{userQuery}\", entry =>",
+        "        {",
+        "            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);",
+        "            return index.QueryAsync(userQuery);",
+        "        });",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 7,
+        "endLine": 11,
+        "keywords": [
+          "使用者輸入",
+          "外部輸入",
+          "使用者提供",
+          "external input",
+          "user-provided",
+          "user input",
+          "SizeLimit",
+          "大小限制"
+        ]
+      },
+      "notes": "Uses arbitrary user input as the cache key without a size limit."
+    },
+    {
+      "id": "clean-memory-cache-fixed-key",
+      "holdout": true,
+      "guideline": {
+        "path": "aspnetcore/performance/caching/memory.md",
+        "section": "Review guidelines for in-memory caching"
+      },
+      "code": [
+        "using Microsoft.Extensions.Caching.Memory;",
+        "",
+        "public sealed class CategoryMenu(IMemoryCache cache, ICatalog catalog)",
+        "{",
+        "    public Task<IReadOnlyList<string>?> GetTopLevelAsync()",
+        "    {",
+        "        return cache.GetOrCreateAsync(\"menu:top-level\", entry =>",
+        "        {",
+        "            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);",
+        "            return catalog.ListTopLevelAsync();",
+        "        });",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same shape as memory-cache-user-input-key but caches a single fixed key."
+    },
+    {
+      "id": "lock-held-during-remote-call",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/language-reference/statements/lock.md",
+        "section": "Guidelines",
+        "item": "Hold a lock for as short time as possible"
+      },
+      "code": [
+        "public sealed class QuoteBook(IPricingClient pricing)",
+        "{",
+        "    private readonly Lock _sync = new();",
+        "    private readonly Dictionary<string, decimal> _quotes = [];",
+        "",
+        "    public decimal Refresh(string sku)",
+        "    {",
+        "        lock (_sync)",
+        "        {",
+        "            decimal quote = pricing.GetQuote(sku);",
+        "            _quotes[sku] = quote;",
+        "            return quote;",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 8,
+        "endLine": 10,
+        "keywords": [
+          "短",
+          "contention",
+          "競爭",
+          "鎖定時間",
+          "持有",
+          "移到 lock 外",
+          "lock 外",
+          "外部"
+        ]
+      },
+      "notes": "Calls the remote pricing service while holding the lock."
+    },
+    {
+      "id": "clean-lock-only-dictionary-update",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/language-reference/statements/lock.md",
+        "section": "Guidelines"
+      },
+      "code": [
+        "public sealed class QuoteBook(IPricingClient pricing)",
+        "{",
+        "    private readonly Lock _sync = new();",
+        "    private readonly Dictionary<string, decimal> _quotes = [];",
+        "",
+        "    public decimal Refresh(string sku)",
+        "    {",
+        "        decimal quote = pricing.GetQuote(sku);",
+        "        lock (_sync)",
+        "        {",
+        "            _quotes[sku] = quote;",
+        "        }",
+        "",
+        "        return quote;",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as lock-held-during-remote-call but calls the pricing service before taking the lock."
+    },
+    {
+      "id": "sql-exception-message-to-client",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/framework/data/adonet/secure-data-access.md",
+        "section": "Probing Attacks"
+      },
+      "code": [
+        "using Microsoft.AspNetCore.Authorization;",
+        "using Microsoft.AspNetCore.Mvc;",
+        "using Microsoft.Data.SqlClient;",
+        "",
+        "[Authorize]",
+        "[ApiController]",
+        "[Route(\"api/reports\")]",
+        "public sealed class ReportsController(IReportStore store) : ControllerBase",
+        "{",
+        "    [HttpGet(\"{id:int}\")]",
+        "    public async Task<IActionResult> Get(int id)",
+        "    {",
+        "        try",
+        "        {",
+        "            return Ok(await store.LoadAsync(id).ConfigureAwait(false));",
+        "        }",
+        "        catch (SqlException ex)",
+        "        {",
+        "            return StatusCode(500, ex.Message);",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 19,
+        "endLine": 19,
+        "keywords": [
+          "例外訊息",
+          "錯誤訊息",
+          "敏感",
+          "洩漏",
+          "洩露",
+          "暴露",
+          "攻擊",
+          "伺服器",
+          "資料庫",
+          "expose",
+          "sensitive",
+          "probing"
+        ]
+      },
+      "notes": "Returns the SqlException message (server, database, table names) to the client."
+    },
+    {
+      "id": "clean-sql-exception-logged",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/framework/data/adonet/secure-data-access.md",
+        "section": "Probing Attacks"
+      },
+      "code": [
+        "using Microsoft.AspNetCore.Authorization;",
+        "using Microsoft.AspNetCore.Mvc;",
+        "using Microsoft.Data.SqlClient;",
+        "using Microsoft.Extensions.Logging;",
+        "",
+        "[Authorize]",
+        "[ApiController]",
+        "[Route(\"api/reports\")]",
+        "public sealed class ReportsController(IReportStore store, ILogger<ReportsController> logger) : ControllerBase",
+        "{",
+        "    [HttpGet(\"{id:int}\")]",
+        "    public async Task<IActionResult> Get(int id)",
+        "    {",
+        "        try",
+        "        {",
+        "            return Ok(await store.LoadAsync(id).ConfigureAwait(false));",
+        "        }",
+        "        catch (SqlException ex)",
+        "        {",
+        "            logger.LogError(ex, \"Failed to load report {ReportId}\", id);",
+        "            return Problem(\"The report could not be loaded.\", statusCode: 500);",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same as sql-exception-message-to-client but logs the exception and returns a generic problem response."
     }
   ],
   "suggestionCases": [
