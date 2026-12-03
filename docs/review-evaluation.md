@@ -41,8 +41,8 @@
 | 類別 | 數量 | 說明 |
 | --- | --- | --- |
 | 違規程式碼：Roslyn 確定性檢查（`roslynRule`） | 23 段 | 驗證 Roslyn 在預期行號回報該規則，不計入 LLM 的指標 |
-| 違規程式碼：需要語意判斷 | 101 段 | 其中 8 段是驗證案例（`holdout`） |
-| 乾淨程式碼 | 121 段 | 其中 32 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
+| 違規程式碼：需要語意判斷 | 111 段 | 其中 18 段是驗證案例（`holdout`） |
+| 乾淨程式碼 | 131 段 | 其中 42 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
 | 改善建議（`suggestionCases`） | 9 個 | Roslyn 診斷（RL0001、RL1001～RL1006）的建議是否包含預期內容，其中 1 個以只審查異動的方式送出。RL1001～RL1006 的 7 個案例自 2026-12-02 起由規則直接產生新名稱，只有 RL0001 的 2 個案例由 LLM 撰寫 |
 
 - **驗證案例**：調整完成、查詢與 Prompt 固定之後才撰寫的案例，另外統計，用來檢查是否只針對調整用的案例最佳化。驗證案例一旦用於調整，就改為一般案例，再撰寫新的一批。
@@ -587,6 +587,26 @@ RL1001～RL1006 的新名稱是機械式轉換（大小寫、底線、前置詞�
 LLM 挑選規範的穩定性：`Temperature` 為 0，章節目錄的順序固定，但挑出的片段在同一輪的 3 次中仍有 34～46 段不同，兩輪之間有 69 段不同。多數只是換成同樣有用（或同樣無關）的片段，找到次數因此改變的約 5 段，變動 2 次以上的只有 `connection-string-hardcoded-password` 與 `sql-exception-message-to-client`，對找到率的影響約 1～2 個百分點。
 
 剩下的誤報（兩輪共 6 次）：`clean-cache-read-through` 4 次（建議改用 `GetOrCreateAsync` 的無狀態多載）、`clean-order-shipped-event-args` 4 次（`Args` 被說成縮寫，凍結的驗證案例）、`clean-error-catalog` 3 次（`Dictionary` 被說成共用狀態），其餘都是 1～2 次。
+
+### 第四批驗證案例（2026-12-03）
+
+第三批的 `ef-include-two-collections`、`ef-read-only-report-tracking` 與 4 段乾淨案例已用於調整（#86～#88），改為一般案例。在 develop `5f6ed06` 新增違規 10 段、乾淨 10 段，涵蓋之前沒有案例的規範：
+
+| 主題 | 違規案例 | 乾淨案例 |
+| --- | --- | --- |
+| 平行迴圈 | `parallel-nested-loops`：外層與內層都用 `Parallel.For`（Avoid Over-Parallelization） | `clean-parallel-outer-loop-only`：只平行化外層 |
+| 平行迴圈與 UI | `parallel-loop-updates-ui`：在 UI 執行緒執行平行迴圈並更新控制項 | `clean-parallel-loop-off-ui-thread`：`Task.Run` 執行後再回到 UI 執行緒 |
+| 執行緒安全集合 | `synchronized-arraylist`：以 `ArrayList.Synchronized` 保存共用資料 | `clean-concurrent-audit-trail`：`ConcurrentQueue` |
+| 死結 | `lock-order-deadlock`：兩個方法以相反順序取得兩個鎖 | `clean-lock-order-consistent`：固定的鎖定順序 |
+| 靜態建構函式 | `static-constructor-waits-for-task`：靜態建構函式等待工作完成 | `clean-static-constructor-inline`：直接初始化 |
+| DI 生命週期 | `transient-disposable-from-root`：從根容器取得可處置的 transient 服務 | `clean-transient-disposable-in-scope`：在 scope 中取得 |
+| DI 生命週期 | `scoped-service-from-root-provider`：`BackgroundService` 從根容器取得 scoped 服務 | `clean-scoped-service-in-worker-scope`：每次工作建立 scope |
+| EF Core 非同步 | `ef-save-changes-not-awaited`：`SaveChangesAsync` 還沒完成就在同一個 DbContext 執行另一個查詢 | `clean-ef-save-changes-awaited` |
+| static 成員 | `static-member-via-derived-class`：以衍生類別名稱呼叫基底類別的 static 成員 | `clean-static-member-via-declaring-class` |
+| 非同步 LINQ | `async-linq-tasks-enumerated-twice`：`Select` 產生工作的延遲序列被列舉兩次 | `clean-async-linq-tasks-materialized`：先具體化成陣列 |
+
+- 和第三批相同：標註的章節都確認存在於知識庫，沒有對照查詢產生器與 LLM 挑選的結果，也沒有先跑過；評估之後不針對它們調整。
+- 乾淨案例都通過「沒有任何 Roslyn 診斷」的單元測試；違規案例也沒有任何 Roslyn 診斷，只由 AI 判斷。
 
 ## 語言問題與更正
 
