@@ -5979,6 +5979,710 @@
       ],
       "expected": null,
       "notes": "Same export streaming rows with AsAsyncEnumerable."
+    },
+    {
+      "id": "parallel-nested-loops",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
+        "section": "Avoid Over-Parallelization"
+      },
+      "code": [
+        "public sealed class PriceMatrix",
+        "{",
+        "    public decimal[,] Build(decimal[] basePrices, decimal[] multipliers)",
+        "    {",
+        "        var result = new decimal[basePrices.Length, multipliers.Length];",
+        "        Parallel.For(0, basePrices.Length, i =>",
+        "        {",
+        "            Parallel.For(0, multipliers.Length, j =>",
+        "            {",
+        "                result[i, j] = basePrices[i] * multipliers[j];",
+        "            });",
+        "        });",
+        "        return result;",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 8,
+        "endLine": 11,
+        "keywords": [
+          "巢狀",
+          "nested",
+          "內層",
+          "inner",
+          "外層",
+          "outer",
+          "過度",
+          "over-parallel"
+        ]
+      },
+      "notes": "Nested Parallel.For over a cheap multiplication: parallelizing the inner loop only adds overhead."
+    },
+    {
+      "id": "clean-parallel-outer-loop-only",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
+        "section": "Avoid Over-Parallelization"
+      },
+      "code": [
+        "public sealed class PriceMatrix",
+        "{",
+        "    public decimal[,] Build(decimal[] basePrices, decimal[] multipliers)",
+        "    {",
+        "        var result = new decimal[basePrices.Length, multipliers.Length];",
+        "        Parallel.For(0, basePrices.Length, i =>",
+        "        {",
+        "            for (int j = 0; j < multipliers.Length; j++)",
+        "            {",
+        "                result[i, j] = basePrices[i] * multipliers[j];",
+        "            }",
+        "        });",
+        "        return result;",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same matrix, only the outer loop runs in parallel."
+    },
+    {
+      "id": "parallel-loop-updates-ui",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
+        "section": "Avoid Executing Parallel Loops on the UI Thread"
+      },
+      "code": [
+        "public sealed partial class ImportForm : Form",
+        "{",
+        "    private void OnImportClicked(object sender, EventArgs e)",
+        "    {",
+        "        string[] files = Directory.GetFiles(_folderTextBox.Text, \"*.csv\");",
+        "        Parallel.ForEach(files, file =>",
+        "        {",
+        "            int rows = File.ReadLines(file).Count();",
+        "            _logListBox.Invoke(() => _logListBox.Items.Add($\"{Path.GetFileName(file)}: {rows}\"));",
+        "        });",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 6,
+        "endLine": 10,
+        "keywords": [
+          "UI 執行緒",
+          "UI thread",
+          "使用者介面",
+          "Task.Run",
+          "背景",
+          "background",
+          "死結",
+          "deadlock",
+          "Invoke"
+        ]
+      },
+      "notes": "A WinForms click handler runs Parallel.ForEach on the UI thread and updates a control from inside the loop with Invoke, which can deadlock."
+    },
+    {
+      "id": "clean-parallel-loop-off-ui-thread",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
+        "section": "Avoid Executing Parallel Loops on the UI Thread"
+      },
+      "code": [
+        "public sealed partial class ImportForm : Form",
+        "{",
+        "    private async void OnImportClicked(object sender, EventArgs e)",
+        "    {",
+        "        string[] files = Directory.GetFiles(_folderTextBox.Text, \"*.csv\");",
+        "        int total = await Task.Run(() => files.AsParallel().Sum(file => File.ReadLines(file).Count())).ConfigureAwait(true);",
+        "        _logListBox.Items.Add($\"{files.Length} files, {total} rows\");",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same import, the parallel work runs on a background task and the UI is updated after it completes."
+    },
+    {
+      "id": "synchronized-arraylist",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/collections/thread-safe/index.md",
+        "section": "System.Collections and System.Collections.Generic",
+        "item": "We recommend using the concurrent collections classes"
+      },
+      "code": [
+        "using System.Collections;",
+        "",
+        "public sealed class AuditTrail",
+        "{",
+        "    private readonly ArrayList _entries = ArrayList.Synchronized(new ArrayList());",
+        "",
+        "    public void Record(string entry) => _entries.Add(entry);",
+        "",
+        "    public int Count => _entries.Count;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 5,
+        "keywords": [
+          "Concurrent",
+          "並行集合",
+          "ConcurrentQueue",
+          "ConcurrentBag",
+          "型別安全",
+          "type safety",
+          "泛型",
+          "generic"
+        ]
+      },
+      "notes": "Shared audit list uses the non-generic ArrayList.Synchronized wrapper instead of a concurrent collection."
+    },
+    {
+      "id": "clean-concurrent-audit-trail",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/collections/thread-safe/index.md",
+        "section": "System.Collections and System.Collections.Generic"
+      },
+      "code": [
+        "using System.Collections.Concurrent;",
+        "",
+        "public sealed class AuditTrail",
+        "{",
+        "    private readonly ConcurrentQueue<string> _entries = new();",
+        "",
+        "    public void Record(string entry) => _entries.Enqueue(entry);",
+        "",
+        "    public int Count => _entries.Count;",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same audit trail with ConcurrentQueue."
+    },
+    {
+      "id": "lock-order-deadlock",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/threading/managed-threading-best-practices.md",
+        "section": "Deadlocks"
+      },
+      "code": [
+        "public sealed class Ledger",
+        "{",
+        "    private readonly Lock _balanceLock = new();",
+        "    private readonly Lock _historyLock = new();",
+        "    private readonly List<string> _history = [];",
+        "    private decimal _balance;",
+        "",
+        "    public void Deposit(decimal amount)",
+        "    {",
+        "        lock (_balanceLock)",
+        "        {",
+        "            lock (_historyLock)",
+        "            {",
+        "                _balance += amount;",
+        "                _history.Add($\"+{amount}\");",
+        "            }",
+        "        }",
+        "    }",
+        "",
+        "    public string[] Snapshot()",
+        "    {",
+        "        lock (_historyLock)",
+        "        {",
+        "            lock (_balanceLock)",
+        "            {",
+        "                return [.. _history, $\"={_balance}\"];",
+        "            }",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 22,
+        "endLine": 24,
+        "keywords": [
+          "順序",
+          "order",
+          "死結",
+          "deadlock"
+        ]
+      },
+      "notes": "Deposit takes the balance lock then the history lock; Snapshot takes them in the opposite order, so two threads can deadlock."
+    },
+    {
+      "id": "clean-lock-order-consistent",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/threading/managed-threading-best-practices.md",
+        "section": "Deadlocks"
+      },
+      "code": [
+        "public sealed class Ledger",
+        "{",
+        "    private readonly Lock _balanceLock = new();",
+        "    private readonly Lock _historyLock = new();",
+        "    private readonly List<string> _history = [];",
+        "    private decimal _balance;",
+        "",
+        "    public void Deposit(decimal amount)",
+        "    {",
+        "        lock (_balanceLock)",
+        "        {",
+        "            lock (_historyLock)",
+        "            {",
+        "                _balance += amount;",
+        "                _history.Add($\"+{amount}\");",
+        "            }",
+        "        }",
+        "    }",
+        "",
+        "    public string[] Snapshot()",
+        "    {",
+        "        lock (_balanceLock)",
+        "        {",
+        "            lock (_historyLock)",
+        "            {",
+        "                return [.. _history, $\"={_balance}\"];",
+        "            }",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same ledger, both methods take the locks in the same order."
+    },
+    {
+      "id": "static-constructor-waits-for-task",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/threading/managed-threading-best-practices.md",
+        "section": "Static members and static constructors"
+      },
+      "code": [
+        "public static class RateTable",
+        "{",
+        "    private static readonly Dictionary<string, decimal> s_rates;",
+        "",
+        "    static RateTable()",
+        "    {",
+        "        s_rates = new Dictionary<string, decimal>();",
+        "        Task loading = Task.Run(() => Load(\"USD\"));",
+        "        loading.Wait();",
+        "    }",
+        "",
+        "    public static decimal Get(string currency) => s_rates[currency];",
+        "",
+        "    private static void Load(string currency) => s_rates[currency] = 1m;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 8,
+        "endLine": 9,
+        "keywords": [
+          "靜態建構",
+          "static constructor",
+          "類別建構",
+          "class constructor",
+          "型別初始化",
+          "initializ",
+          "死結",
+          "deadlock"
+        ]
+      },
+      "notes": "The static constructor starts a task that calls a static member of the same class and waits for it: the task blocks until the constructor finishes, so it deadlocks."
+    },
+    {
+      "id": "clean-static-constructor-inline",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/threading/managed-threading-best-practices.md",
+        "section": "Static members and static constructors"
+      },
+      "code": [
+        "public static class RateTable",
+        "{",
+        "    private static readonly Dictionary<string, decimal> s_rates;",
+        "",
+        "    static RateTable()",
+        "    {",
+        "        s_rates = new Dictionary<string, decimal> { [\"USD\"] = 1m };",
+        "    }",
+        "",
+        "    public static decimal Get(string currency) => s_rates[currency];",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same table, initialized directly in the static constructor without starting a thread."
+    },
+    {
+      "id": "transient-disposable-from-root",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/core/extensions/dependency-injection/guidelines.md",
+        "section": "Disposable transient services captured by container"
+      },
+      "code": [
+        "using Microsoft.Extensions.DependencyInjection;",
+        "",
+        "public static class ReportJob",
+        "{",
+        "    public static void RunAll(IReadOnlyList<int> customerIds)",
+        "    {",
+        "        using ServiceProvider provider = new ServiceCollection().AddTransient<ReportWriter>().BuildServiceProvider();",
+        "        foreach (int customerId in customerIds)",
+        "        {",
+        "            ReportWriter writer = provider.GetRequiredService<ReportWriter>();",
+        "            writer.Write(customerId);",
+        "        }",
+        "    }",
+        "}",
+        "",
+        "public sealed class ReportWriter : IDisposable",
+        "{",
+        "    private readonly MemoryStream _buffer = new();",
+        "",
+        "    public void Write(int customerId) => _buffer.WriteByte((byte)customerId);",
+        "",
+        "    public void Dispose() => _buffer.Dispose();",
+        "}"
+      ],
+      "expected": {
+        "startLine": 10,
+        "endLine": 10,
+        "keywords": [
+          "CreateScope",
+          "scope",
+          "範圍",
+          "記憶體",
+          "memory",
+          "洩漏",
+          "leak",
+          "容器",
+          "container"
+        ]
+      },
+      "notes": "Each iteration resolves a disposable transient from the root provider; the container keeps every instance until the provider is disposed."
+    },
+    {
+      "id": "clean-transient-disposable-in-scope",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/core/extensions/dependency-injection/guidelines.md",
+        "section": "Disposable transient services captured by container"
+      },
+      "code": [
+        "using Microsoft.Extensions.DependencyInjection;",
+        "",
+        "public static class ReportJob",
+        "{",
+        "    public static void RunAll(IReadOnlyList<int> customerIds)",
+        "    {",
+        "        using ServiceProvider provider = new ServiceCollection().AddTransient<ReportWriter>().BuildServiceProvider();",
+        "        foreach (int customerId in customerIds)",
+        "        {",
+        "            using IServiceScope scope = provider.CreateScope();",
+        "            ReportWriter writer = scope.ServiceProvider.GetRequiredService<ReportWriter>();",
+        "            writer.Write(customerId);",
+        "        }",
+        "    }",
+        "}",
+        "",
+        "public sealed class ReportWriter : IDisposable",
+        "{",
+        "    private readonly MemoryStream _buffer = new();",
+        "",
+        "    public void Write(int customerId) => _buffer.WriteByte((byte)customerId);",
+        "",
+        "    public void Dispose() => _buffer.Dispose();",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same job, each writer is resolved in its own scope and disposed with it."
+    },
+    {
+      "id": "scoped-service-from-root-provider",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/core/extensions/dependency-injection/guidelines.md",
+        "section": "Scoped service as singleton"
+      },
+      "code": [
+        "using Microsoft.Extensions.DependencyInjection;",
+        "using Microsoft.Extensions.Hosting;",
+        "",
+        "public sealed class CartCleanupWorker(IServiceProvider services) : BackgroundService",
+        "{",
+        "    protected override async Task ExecuteAsync(CancellationToken stoppingToken)",
+        "    {",
+        "        CartRepository carts = services.GetRequiredService<CartRepository>();",
+        "        while (!stoppingToken.IsCancellationRequested)",
+        "        {",
+        "            await carts.PurgeExpiredAsync(stoppingToken).ConfigureAwait(false);",
+        "            await Task.Delay(TimeSpan.FromHours(1), stoppingToken).ConfigureAwait(false);",
+        "        }",
+        "    }",
+        "}",
+        "",
+        "public static class CartServices",
+        "{",
+        "    public static IServiceCollection AddCartServices(this IServiceCollection services) =>",
+        "        services.AddScoped<CartRepository>().AddHostedService<CartCleanupWorker>();",
+        "}"
+      ],
+      "expected": {
+        "startLine": 8,
+        "endLine": 8,
+        "keywords": [
+          "CreateScope",
+          "scope",
+          "範圍",
+          "singleton",
+          "單例",
+          "IServiceScopeFactory"
+        ]
+      },
+      "notes": "A hosted service resolves a scoped repository from the root provider outside any scope, so it lives as a singleton."
+    },
+    {
+      "id": "clean-scoped-service-in-worker-scope",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/core/extensions/dependency-injection/guidelines.md",
+        "section": "Scoped service as singleton"
+      },
+      "code": [
+        "using Microsoft.Extensions.DependencyInjection;",
+        "using Microsoft.Extensions.Hosting;",
+        "",
+        "public sealed class CartCleanupWorker(IServiceScopeFactory scopeFactory) : BackgroundService",
+        "{",
+        "    protected override async Task ExecuteAsync(CancellationToken stoppingToken)",
+        "    {",
+        "        while (!stoppingToken.IsCancellationRequested)",
+        "        {",
+        "            using (IServiceScope scope = scopeFactory.CreateScope())",
+        "            {",
+        "                CartRepository carts = scope.ServiceProvider.GetRequiredService<CartRepository>();",
+        "                await carts.PurgeExpiredAsync(stoppingToken).ConfigureAwait(false);",
+        "            }",
+        "",
+        "            await Task.Delay(TimeSpan.FromHours(1), stoppingToken).ConfigureAwait(false);",
+        "        }",
+        "    }",
+        "}",
+        "",
+        "public static class CartServices",
+        "{",
+        "    public static IServiceCollection AddCartServices(this IServiceCollection services) =>",
+        "        services.AddScoped<CartRepository>().AddHostedService<CartCleanupWorker>();",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same worker, the repository is resolved in a new scope on every run."
+    },
+    {
+      "id": "ef-save-changes-not-awaited",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/dbcontext-configuration/index.md",
+        "section": "Asynchronous operation pitfalls"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class OrderService(ShopContext db)",
+        "{",
+        "    public async Task<int> PlaceAsync(Order order)",
+        "    {",
+        "        db.Orders.Add(order);",
+        "        Task<int> saving = db.SaveChangesAsync();",
+        "        int pending = await db.Orders.CountAsync(o => o.Status == OrderStatus.Pending).ConfigureAwait(false);",
+        "        await saving.ConfigureAwait(false);",
+        "        return pending;",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 8,
+        "endLine": 9,
+        "keywords": [
+          "立即",
+          "immediately",
+          "尚未完成",
+          "並行",
+          "concurrent",
+          "同時",
+          "second operation",
+          "第二個"
+        ]
+      },
+      "notes": "SaveChangesAsync is started but not awaited before the next query runs on the same DbContext."
+    },
+    {
+      "id": "clean-ef-save-changes-awaited",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/dbcontext-configuration/index.md",
+        "section": "Asynchronous operation pitfalls"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class OrderService(ShopContext db)",
+        "{",
+        "    public async Task<int> PlaceAsync(Order order)",
+        "    {",
+        "        db.Orders.Add(order);",
+        "        await db.SaveChangesAsync().ConfigureAwait(false);",
+        "        return await db.Orders.CountAsync(o => o.Status == OrderStatus.Pending).ConfigureAwait(false);",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same service, each EF Core call is awaited before the next one."
+    },
+    {
+      "id": "static-member-via-derived-class",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "Static members"
+      },
+      "code": [
+        "public class Shipping",
+        "{",
+        "    public static readonly TimeSpan DefaultCutoff = TimeSpan.FromHours(15);",
+        "}",
+        "",
+        "public sealed class ExpressShipping : Shipping",
+        "{",
+        "}",
+        "",
+        "public sealed class DispatchPlanner",
+        "{",
+        "    public bool MissedCutoff(DateTime placedAt) => placedAt.TimeOfDay > ExpressShipping.DefaultCutoff;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 12,
+        "endLine": 12,
+        "keywords": [
+          "Shipping.DefaultCutoff",
+          "基底",
+          "base",
+          "衍生",
+          "derived"
+        ]
+      },
+      "notes": "A static field defined in Shipping is accessed through the derived class name ExpressShipping."
+    },
+    {
+      "id": "clean-static-member-via-declaring-class",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
+        "section": "Static members"
+      },
+      "code": [
+        "public class Shipping",
+        "{",
+        "    public static readonly TimeSpan DefaultCutoff = TimeSpan.FromHours(15);",
+        "}",
+        "",
+        "public sealed class ExpressShipping : Shipping",
+        "{",
+        "}",
+        "",
+        "public sealed class DispatchPlanner",
+        "{",
+        "    public bool MissedCutoff(DateTime placedAt) => placedAt.TimeOfDay > Shipping.DefaultCutoff;",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same planner, the static field is accessed through the class that declares it."
+    },
+    {
+      "id": "async-linq-tasks-enumerated-twice",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "section": "Use caution with asynchronous lambdas in LINQ"
+      },
+      "code": [
+        "using System.Globalization;",
+        "",
+        "public sealed class PriceChecker(HttpClient client)",
+        "{",
+        "    public async Task<decimal[]> GetPricesAsync(IReadOnlyList<string> skus)",
+        "    {",
+        "        IEnumerable<Task<decimal>> requests = skus.Select(sku => FetchAsync(sku));",
+        "        await Task.WhenAll(requests).ConfigureAwait(false);",
+        "",
+        "        var prices = new List<decimal>();",
+        "        foreach (Task<decimal> request in requests)",
+        "        {",
+        "            prices.Add(await request.ConfigureAwait(false));",
+        "        }",
+        "",
+        "        return [.. prices];",
+        "    }",
+        "",
+        "    private async Task<decimal> FetchAsync(string sku)",
+        "    {",
+        "        string text = await client.GetStringAsync(new Uri($\"prices/{sku}\", UriKind.Relative)).ConfigureAwait(false);",
+        "        return decimal.Parse(text, CultureInfo.InvariantCulture);",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 7,
+        "endLine": 11,
+        "keywords": [
+          "延遲",
+          "deferred",
+          "ToList",
+          "ToArray",
+          "兩次",
+          "twice",
+          "重複",
+          "again"
+        ]
+      },
+      "notes": "The Select of async calls is deferred and enumerated twice (Task.WhenAll and the foreach), so every price is requested twice."
+    },
+    {
+      "id": "clean-async-linq-tasks-materialized",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "section": "Use caution with asynchronous lambdas in LINQ"
+      },
+      "code": [
+        "using System.Globalization;",
+        "",
+        "public sealed class PriceChecker(HttpClient client)",
+        "{",
+        "    public async Task<decimal[]> GetPricesAsync(IReadOnlyList<string> skus)",
+        "    {",
+        "        Task<decimal>[] requests = [.. skus.Select(sku => FetchAsync(sku))];",
+        "        return await Task.WhenAll(requests).ConfigureAwait(false);",
+        "    }",
+        "",
+        "    private async Task<decimal> FetchAsync(string sku)",
+        "    {",
+        "        string text = await client.GetStringAsync(new Uri($\"prices/{sku}\", UriKind.Relative)).ConfigureAwait(false);",
+        "        return decimal.Parse(text, CultureInfo.InvariantCulture);",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same checker, the tasks are materialized into an array once."
     }
   ],
   "suggestionCases": [
