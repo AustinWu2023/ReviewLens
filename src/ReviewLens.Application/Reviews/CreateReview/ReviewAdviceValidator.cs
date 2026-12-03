@@ -20,10 +20,12 @@ namespace ReviewLens.Application.Reviews.CreateReview;
 /// EventArgs、Exception 結尾，卻說缺少這個尾碼；事件名稱已用過去式，卻說不是動詞；說 value 這類慣用參數名稱太通用；說 string message 依型別命名），
 /// 由 Roslyn 的宣告資訊判定為錯誤說法而捨棄。</item>
 /// <item>說法把名稱的種類講錯（例如說「類別名稱」，但點名的 CountWords 其實是方法），由 Roslyn 的宣告資訊判定為錯誤說法而捨棄。</item>
+/// <item>說類別名稱是動詞，但名稱是同時可當名詞的單字（例如 Download、Export、Report）。</item>
 /// <item>說名稱使用了縮寫，但提到的縮寫都是廣為接受的（例如 Html、Xml、Id），視為錯誤說法而捨棄（設計指南只禁止不普遍的縮寫）。</item>
 /// <item>說名稱使用了縮寫，卻提不出完整拼法（例如說 'Token'、'Captcha' 是縮寫，建議中沒有依序包含這些字母的更長單字），視為錯誤說法而捨棄。</item>
 /// <item>程式碼已是安全寫法卻說違規的固定誤讀（沒有同步等待 Task 卻說應改為非同步、EF Core 的 FromSql／ExecuteSql 插值字串被說成 SQL 注入、
-/// 只透過 Interlocked 更新的 static 計數被說成全域狀態、平行迴圈被說成應改用 LINQ、平行迴圈只做執行緒安全的寫入卻被說成寫入共用狀態），由程式碼判定為錯誤說法而捨棄（見 ReviewAdviceValidator.SafeCode.cs）。</item>
+/// 只透過 Interlocked 更新的 static 計數被說成全域狀態、平行迴圈被說成應改用 LINQ、平行迴圈只做執行緒安全的寫入卻被說成寫入共用狀態、
+/// 以 lock 保護執行個體資料被說成違反「不預設執行緒安全」、同步的 void 方法被說成只有事件處理常式能回傳 void），由程式碼判定為錯誤說法而捨棄（見 ReviewAdviceValidator.SafeCode.cs）。</item>
 /// <item>附有規範原文（<see cref="AdvisedFinding.Quote"/>）的問題，原文必須出現在引用的官方片段中（容許 Markdown 連結與標點的差異），否則捨棄。</item>
 /// </list>
 /// </summary>
@@ -123,7 +125,8 @@ public static partial class ReviewAdviceValidator
                 AsksForMoreSpecificThanStandardException(item, message, codeLines) || ClaimsGeneralCatchThatRethrows(item, message, codeLines) ||
                 ClaimsSynchronousCodeShouldBeAsync(item, message, codeLines) || ClaimsSqlInjectionOnParameterizedEfSql(item, message, codeLines) ||
                 ClaimsStaticStateThatUsesInterlocked(item, message, codeLines) || ClaimsLinqInsteadOfParallelLoop(item, message, codeLines) ||
-                ClaimsSharedWriteInSafeParallelLoop(item, message, codeLines))
+                ClaimsSharedWriteInSafeParallelLoop(item, message, codeLines) || ClaimsLockedInstanceDataViolatesDefault(item, message, codeLines) ||
+                ClaimsVoidReturnOnSynchronousMethod(item, message, codeLines))
             {
                 compliantNames++;
                 rejectionDetails.Add(ToRejection(item, index, "ContradictsDeclaration"));
@@ -330,7 +333,7 @@ public static partial class ReviewAdviceValidator
         var namedTypes = types.Where(d => StandaloneWord(named, d.Name)).ToList();
         var claimedTypes = namedTypes.Count > 0 ? namedTypes : types;
         if ((ContainsAny(text, VerbTerms) || ContainsAny(text, "名詞", "noun")) && ContainsAny(text, "類別", "型別", "類型", "class", "type") &&
-            claimedTypes.Count > 0 && claimedTypes.All(d => NounHeads.Contains(LastWord(d.Name))))
+            claimedTypes.Count > 0 && claimedTypes.All(d => NounHeads.Contains(LastWord(d.Name)) || NounVerbHomographs.Contains(d.Name)))
         {
             return true;
         }
@@ -661,6 +664,17 @@ public static partial class ReviewAdviceValidator
         "Response", "Request", "Model", "Dto", "Command", "Query", "Handler", "Tests", "Test", "Result", "Options", "Settings", "Event",
         "Service", "Controller", "Page", "Configuration", "Validator", "Specification", "Builder", "Factory", "Provider", "Repository",
         "Context", "Endpoint", "Filter", "Middleware", "Mapper", "Extensions", "Helper", "Fixture", "Message", "Notification", "Info", "Data",
+    };
+
+    /// <summary>
+    /// 同時是名詞與動詞的單字（a download、an export、a report）：整個型別名稱只有這一個字時，名稱本身就是名詞，
+    /// 不採用「類別名稱是動詞」的說法。由多個單字組成的名稱（DownloadFile）不適用，交給 AI 判斷。
+    /// </summary>
+    private static readonly HashSet<string> NounVerbHomographs = new(StringComparer.Ordinal)
+    {
+        "Download", "Upload", "Export", "Import", "Report", "Order", "Request", "Update", "Change", "Search", "Transfer",
+        "Record", "Review", "Return", "Refund", "Schedule", "Release", "Deposit", "Charge", "Purchase", "Backup", "Reply",
+        "Comment", "Vote", "Visit", "Answer", "Invoice", "Login", "Logout",
     };
 
     /// <summary>

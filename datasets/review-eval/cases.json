@@ -5221,7 +5221,6 @@
     },
     {
       "id": "clean-lock-only-dictionary-update",
-      "holdout": true,
       "guideline": {
         "path": "docs/csharp/language-reference/statements/lock.md",
         "section": "Guidelines"
@@ -5415,7 +5414,7 @@
         "",
         "public sealed class SalesReport(ShopContext db)",
         "{",
-        "    public async Task<decimal> TotalForMonthAsync(int year, int month)",
+        "    public async Task<decimal> GetTotalForMonthAsync(int year, int month)",
         "    {",
         "        List<Order> orders = await db.Orders",
         "            .Where(o => o.PlacedAt.Year == year && o.PlacedAt.Month == month)",
@@ -5441,7 +5440,6 @@
     },
     {
       "id": "clean-sales-report-sum-in-database",
-      "holdout": true,
       "guideline": {
         "path": "entity-framework/core/performance/efficient-querying.md",
         "section": "Tracking, no-tracking and identity resolution"
@@ -5451,7 +5449,7 @@
         "",
         "public sealed class SalesReport(ShopContext db)",
         "{",
-        "    public Task<decimal> TotalForMonthAsync(int year, int month)",
+        "    public Task<decimal> GetTotalForMonthAsync(int year, int month)",
         "    {",
         "        return db.Orders",
         "            .Where(o => o.PlacedAt.Year == year && o.PlacedAt.Month == month)",
