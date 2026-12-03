@@ -1226,6 +1226,25 @@ public sealed class ReviewAdviceValidatorTests
         Assert.Equal([2], result.Findings.Select(f => f.Lines.Start).ToList());
     }
 
+    [Theory]
+    [InlineData("public sealed class NewsletterService(CrmContext db)\n{\n    public Task<int> CountAsync() => db.Customers.CountAsync();\n}", 0)]
+    [InlineData("public sealed class NewsletterService\n{\n    public NewsletterService(CrmContext db) => _db = db;\n}", 0)]
+    [InlineData("public sealed class NewsletterService\n{\n    public int Count() { var db = new CrmContext(); return db.Customers.Count(); }\n}", 1)]
+    [InlineData("public sealed class NewsletterService(IDbContextFactory<CrmContext> factory)\n{\n    public int Count() { var db = factory.CreateDbContext(); return db.Customers.Count(); }\n}", 1)]
+    public void DisposalClaims_OnInjectedDbContext_AreRejected(string code, int kept)
+    {
+        var request = Request with { Code = code };
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], end: 3, message: "NewsletterService 類別持有 CrmContext 的參考，但未實作 IDisposable 或在適當時機處置該 Context，這違反了必須在用完後處置 DbContext 的規範。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+
+        Assert.Equal(kept, result.Findings.Count);
+    }
+
     private static AdvisedFinding Finding(int start, IReadOnlyList<string> evidence, int? end = null, string message = "訊息") =>
         new(start, end ?? start, "Warning", "Design", message, "建議", evidence);
 }
