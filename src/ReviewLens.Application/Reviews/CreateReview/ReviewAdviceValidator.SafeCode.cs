@@ -185,6 +185,72 @@ public static partial class ReviewAdviceValidator
         return InjectedContext().IsMatch(code) && !CreatedContext().IsMatch(code);
     }
 
+    /// <summary>
+    /// 建議改用 GetOrCreateAsync 的「無狀態多載」，但標示範圍內的 GetOrCreateAsync 已經是無狀態多載：
+    /// 工廠 lambda 只有一個參數（取消權杖或快取項目），沒有另外傳入 state。HybridCache 文件推薦的正是這個多載，
+    /// 另一個帶 state 的多載只為了減少擷取變數的負擔，代價是程式碼較複雜。
+    /// </summary>
+    internal static bool ClaimsStatelessOverloadAlreadyUsed(AdvisedFinding item, string message, IReadOnlyList<string> codeLines)
+    {
+        var text = $"{message} {item.Suggestion}";
+        if (!ContainsAny(text, "無狀態", "stateless") || !ContainsAny(text, "GetOrCreate"))
+        {
+            return false;
+        }
+
+        var lines = string.Join('\n', LinesOf(item, codeLines));
+        return lines.Contains("GetOrCreate", StringComparison.Ordinal) && !StatefulFactory().IsMatch(lines);
+    }
+
+    /// <summary>帶 state 的工廠 lambda：(state, cancel) =&gt;。</summary>
+    [GeneratedRegex(@"\(\s*\w+\s*,\s*\w+\s*\)\s*=>")]
+    private static partial Regex StatefulFactory();
+
+    /// <summary>
+    /// 說類別持有可變的共用狀態、需要同步（lock、ConcurrentDictionary），但程式碼中每個欄位都是 readonly（或 const），
+    /// 而且建立之後沒有任何寫入：沒有指定、索引子指定、遞增遞減、ref/out 傳遞或 Add、Remove 這類修改呼叫，也沒有直接把欄位回傳出去。
+    /// 只讀取的集合可以安全地由多個執行緒同時讀取，不需要同步。有可寫入的屬性（set;）時照常回報。
+    /// </summary>
+    internal static bool ClaimsUnsynchronizedStateThatIsNeverWritten(AdvisedFinding item, string message, IReadOnlyList<string> codeLines)
+    {
+        var text = $"{message} {item.Suggestion}";
+        if (!ContainsAny(text, "狀態", "state", "可變", "mutable", "共享", "共用", "shared", "競爭", "race") ||
+            !ContainsAny(text, "執行緒", "thread", "同步", "lock", "鎖", "Concurrent", "競爭", "race"))
+        {
+            return false;
+        }
+
+        var code = string.Join('\n', codeLines);
+        var fields = codeLines.Select(line => FieldDeclaration().Match(line)).Where(m => m.Success).ToList();
+        if (fields.Count == 0 || AutoPropertySetter().IsMatch(code) ||
+            fields.Any(f => !Regex.IsMatch(f.Groups["modifiers"].Value, @"\b(readonly|const)\b")))
+        {
+            return false;
+        }
+
+        return fields.Select(f => f.Groups["name"].Value).All(name =>
+        {
+            var field = Regex.Escape(name);
+            var usages = codeLines.Where(line => !FieldDeclaration().IsMatch(line) && Regex.IsMatch(line, $@"\b{field}\b")).ToList();
+            return !usages.Any(line =>
+                Regex.IsMatch(line, $@"\b{field}\b[^;=]*?(?<![=!<>])=(?![=>])") ||
+                Regex.IsMatch(line, $@"\b{field}\b[^;]*?(\+\+|--)|(\+\+|--)\s*{field}\b|\b(ref|out)\s+{field}\b") ||
+                Regex.IsMatch(line, $@"\b{field}\b(\s*\[[^\]]*\])?(\.\w+)*\.{CollectionMutation}\s*\(") ||
+                Regex.IsMatch(line, $@"(=>|\breturn)\s*{field}\s*;"));
+        });
+    }
+
+    private const string CollectionMutation =
+        "(Add|AddRange|AddFirst|AddLast|Remove|RemoveAt|RemoveAll|RemoveRange|Insert|InsertRange|Clear|Enqueue|Dequeue|TryDequeue|Push|Pop|TryPop|" +
+        "TryAdd|TryRemove|TryUpdate|TryTake|AddOrUpdate|GetOrAdd|Sort|Reverse|Set|SetValue|Update|TrimExcess|EnsureCapacity|Write)";
+
+    /// <summary>欄位宣告（至少一個存取或 static/readonly/const 修飾詞），取出修飾詞與名稱。</summary>
+    [GeneratedRegex(@"^\s*(?<modifiers>(?:(?:private|public|protected|internal|static|readonly|const|volatile)\s+)+)[\w.]+(<[^;=]*>)?[\[\]?]*\s+(?<name>\w+)\s*(=[^;]*)?;\s*$")]
+    private static partial Regex FieldDeclaration();
+
+    [GeneratedRegex(@"\b(set|init)\s*;")]
+    private static partial Regex AutoPropertySetter();
+
     /// <summary>型別名稱以 Context 結尾的參數（建構函式、主要建構函式或方法的參數）。</summary>
     [GeneratedRegex(@"[(,]\s*(\w+\.)*\w*Context\??\s+\w+\s*(?=[,)=])")]
     private static partial Regex InjectedContext();

@@ -1245,6 +1245,43 @@ public sealed class ReviewAdviceValidatorTests
         Assert.Equal(kept, result.Findings.Count);
     }
 
+    [Theory]
+    [InlineData("var price = await cache.GetOrCreateAsync(\n    $\"price:{id}\",\n    async cancel => await repository.LoadAsync(id, cancel));", 0)]
+    [InlineData("var price = await cache.GetOrCreateAsync(\n    $\"price:{id}\", (id, repository),\n    static async (state, cancel) => await state.repository.LoadAsync(state.id, cancel));", 1)]
+    [InlineData("var price = await cache.GetAsync<decimal>($\"price:{id}\");\n\n", 1)]
+    public void StatelessOverloadClaims_OnStatelessGetOrCreate_AreRejected(string code, int kept)
+    {
+        var request = Request with { Code = code };
+        AdvisedFinding[] findings = [Finding(1, [], end: 3, message: "建議使用 GetOrCreateAsync 的無狀態多載。")];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+
+        Assert.Equal(kept, result.Findings.Count);
+    }
+
+    [Theory]
+    [InlineData("private readonly Dictionary<int, string> _messages = new() { [404] = \"Not found\" };\n\npublic string Get(int code) => _messages.GetValueOrDefault(code, \"Unknown\");", 0)]
+    [InlineData("private static readonly string[] s_names = [\"a\", \"b\"];\n\npublic bool Has(string name) => s_names.Contains(name);", 0)]
+    [InlineData("private readonly Dictionary<int, string> _messages = [];\n\npublic void Set(int code, string text) => _messages[code] = text;", 1)]
+    [InlineData("private readonly List<string> _messages = [];\n\npublic void Log(string text) => _messages.Add(text);", 1)]
+    [InlineData("private readonly List<string> _messages = [];\n\npublic List<string> Messages => _messages;", 1)]
+    [InlineData("private Dictionary<int, string> _messages = [];\n\npublic string Get(int code) => _messages[code];", 1)]
+    [InlineData("private readonly int _limit = 3;\npublic List<string> Messages { get; set; } = [];\npublic int Limit => _limit;", 1)]
+    public void SharedStateClaims_OnFieldsThatAreNeverWritten_AreRejected(string code, int kept)
+    {
+        var request = Request with { Code = code };
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], end: 3, message: "ErrorCatalog 持有可變的共享狀態 (_messages)，但未實作任何同步邏輯以確保執行緒安全。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+
+        Assert.Equal(kept, result.Findings.Count);
+    }
+
     private static AdvisedFinding Finding(int start, IReadOnlyList<string> evidence, int? end = null, string message = "訊息") =>
         new(start, end ?? start, "Warning", "Design", message, "建議", evidence);
 }

@@ -4548,7 +4548,6 @@
     },
     {
       "id": "clean-error-catalog",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-type-members.md",
         "section": "Names of Methods"
