@@ -551,6 +551,7 @@ public static partial class ReviewAdviceValidator
     /// 第一個字母相同、更長、且依序包含縮寫每個字母的單字（Ttl → Total、Pwd → Password、Auth → Authentication）。
     /// 這表示點名的是完整的單字或公認的縮寫，不是縮寫。點名的是複合名稱時（例如 'GetCustAddr'），改比對建議中的完整名稱
     /// （GetCustomerAddress）。沒有建議或沒有點名時不處理。
+    /// C# 型別名稱（string、object、Int32 等）也算完整拼法：'str'、'obj' 是型別名稱的縮寫（匈牙利命名），建議通常只寫新名稱。
     /// </summary>
     internal static bool ClaimsAbbreviationWithoutExpansion(AdvisedFinding item, string message)
     {
@@ -573,7 +574,8 @@ public static partial class ReviewAdviceValidator
 
         var text = $"{message} {item.Suggestion}";
         var names = AsciiToken().Matches(text).Select(m => m.Value).ToList();
-        var words = names.SelectMany(SplitWords).ToList();
+        // C# 型別名稱也算完整拼法：str、int、obj 是 string、integer、object 的縮寫（常見於匈牙利命名），建議不一定會寫出型別名稱。
+        var words = names.SelectMany(SplitWords).Concat(TypeAliases.Keys).Concat(TypeAliases.Values).ToList();
         return !claimed.Any(abbreviation => (IsCompound(abbreviation) ? names : words).Any(word => IsExpansionOf(abbreviation, word)));
     }
 

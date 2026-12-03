@@ -779,6 +779,9 @@ public sealed class ReviewAdviceValidatorTests
     [InlineData("參數名稱 'amt' 使用了縮寫。", "請將 'amt' 改為完整的單字 'amount'。", false)]
     [InlineData("型別名稱 'GuestAuthController' 使用了縮寫 'Auth'。", "將 'Auth' 替換為完整的 'Authentication'。", false)]
     [InlineData("識別符名稱 'GetCustAddr' 使用了縮寫。", "請將 'GetCustAddr' 改為 'GetCustomerAddress'。", false)]
+    // 型別名稱的縮寫（str → string、obj → object）：建議只寫新名稱，仍保留。
+    [InlineData("變數名稱 'strName' 使用了縮寫 'str'。", "請將 'strName' 改為 'name' 或 'fullName'。", false)]
+    [InlineData("參數名稱使用了縮寫 'obj'。", "請改為 'customer'。", false)]
     // 沒有建議或沒有點名縮寫：無從判斷，保留。
     [InlineData("識別字名稱中使用了縮寫 'Token'。", null, false)]
     [InlineData("識別符名稱使用了縮寫。", "請使用完整的單字。", false)]

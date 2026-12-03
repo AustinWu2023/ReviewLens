@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <None Include="..\..\datasets\review-eval\cases.json" Link="ReviewEval\cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\datasets\review-eval\advice-regression.json" Link="ReviewEval\advice-regression.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

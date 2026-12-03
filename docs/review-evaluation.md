@@ -41,7 +41,7 @@
 | --- | --- | --- |
 | 違規程式碼：Roslyn 確定性檢查（`roslynRule`） | 23 段 | 驗證 Roslyn 在預期行號回報該規則，不計入 LLM 的指標 |
 | 違規程式碼：需要語意判斷 | 101 段 | 其中 10 段是驗證案例（`holdout`） |
-| 乾淨程式碼 | 121 段 | 其中 36 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
+| 乾淨程式碼 | 121 段 | 其中 34 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
 | 改善建議（`suggestionCases`） | 9 個 | Roslyn 診斷（RL0001、RL1001～RL1006）的建議是否包含預期內容，其中 1 個以只審查異動的方式送出。RL1001～RL1006 的 7 個案例自 2026-12-02 起由規則直接產生新名稱，只有 RL0001 的 2 個案例由 LLM 撰寫 |
 
 - **驗證案例**：調整完成、查詢與 Prompt 固定之後才撰寫的案例，另外統計，用來檢查是否只針對調整用的案例最佳化。驗證案例一旦用於調整，就改為一般案例，再撰寫新的一批。
@@ -66,6 +66,27 @@ RUNS=3 scripts/evaluate-review.sh http://localhost:5080
 ```
 
 `RESULTS=<路徑>` 可保存原始回應；檔案已存在時只重新計分，不呼叫 API。
+
+### 驗證器回歸測試（CI）
+
+完整評估需要本機的 Ollama，一次約 5 小時，無法在每個 PR 執行。驗證器（`ReviewAdviceValidator`）擋誤報的規則則可以不呼叫模型就確認：
+[`datasets/review-eval/advice-regression.json`](../datasets/review-eval/advice-regression.json) 收錄過去完整評估中 AI 實際提出的問題與當時的程式碼，
+單元測試 `AdviceRegressionTests` 以 Roslyn 解析宣告後逐筆重放，隨 CI 的單元測試執行（約 4 秒）。
+
+| 標記 | 意義 | 測試 |
+| --- | --- | --- |
+| `reject` | 乾淨案例上的誤報，驗證器已能捨棄 | 必須捨棄 |
+| `keep` | 違規案例上命中預期違規的問題（與「找到」相同判定，每個案例最多 5 筆） | 必須保留 |
+| `knownFalsePositive` | 驗證器目前還擋不住的誤報 | 只記錄；修好後改為 `reject` |
+
+只檢查 AI 說法本身：不提供 Roslyn 診斷與文件片段，「與 Roslyn 重複」與引用相關的檢查不在範圍內。案例的程式碼後來修改過時，違規案例的舊程式碼仍有同一個違規，命中的問題照樣收錄；乾淨案例的舊程式碼不收（改程式碼通常是因為原本其實有問題，舊的誤報可能是對的）。完整評估後以新結果更新：
+
+```bash
+ls -t <結果檔...> | xargs scripts/build-advice-regression.py --keep-labels datasets/review-eval/advice-regression.json \
+  > /tmp/advice-regression.json && mv /tmp/advice-regression.json datasets/review-eval/advice-regression.json
+```
+
+新收錄的誤報預設為 `reject`；測試失敗的那幾筆若是驗證器還擋不住的，改為 `knownFalsePositive`。
 
 ## 調整歷程
 
