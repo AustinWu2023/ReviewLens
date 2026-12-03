@@ -18,7 +18,7 @@
 | AI 規範檢查：誤報率 | **6.8%**（目標 ≤ 5%） | 131 段乾淨程式碼（原有的 121 段為 3.3%）；AI 額外問題仍預設關閉 |
 | Roslyn 確定性分析 | **23 / 23** | 都在預期行號回報；不依賴 LLM |
 | Review 建議正確率 | **94.4%** | Roslyn 診斷的改善建議包含預期內容 |
-| Review 效能 | **1.39 秒平均／2.37 秒 P95** | 預設設定；開啟 AI 額外問題約 11 秒 |
+| Review 效能 | **0.84 秒平均／1.45 秒 P95** | 預設設定；開啟 AI 額外問題約 15 秒 |
 
 ## 先看這裡
 
@@ -479,17 +479,18 @@ JUDGE_URL=http://localhost:11434 JUDGE_MODEL=qwen3.6:35b-a3b \
 
 | 項目 | 平均 | P95 |
 | --- | --- | --- |
-| 文件匯入（33 份、569 個片段） | 約 11 秒 | — |
-| 檢索 Vector（預設） | 17 ms | 21 ms |
-| Code Review（預設設定，Demo 7 個案例） | 1.39 秒 | 2.37 秒 |
-| Code Review（開啟額外問題） | 11.3 秒 | 16.9 秒 |
+| 文件匯入（33 份、569 個片段，2026-11-29） | 約 11 秒 | — |
+| 檢索 Vector（預設，940 個片段） | 19 ms | 24 ms |
+| Code Review（預設設定，Demo 7 個案例） | 0.84 秒 | 1.45 秒 |
+| Code Review（開啟額外問題） | 15.2 秒 | 23.7 秒 |
 
-- Review 的耗時大多花在 LLM（預設設定約 87%），Roslyn 分析、Embedding 與資料庫合計約 0.2 秒；開啟額外問題時，每次 Review 要多呼叫最多 8 次規範檢查，以及 3 次挑選規範的呼叫。
-- 模型閒置 5 分鐘後 Ollama 會卸載模型，之後的第一次 Review 約 5 秒、開啟額外問題約 16 秒（載入模型）。
+- Review 的耗時大多花在 LLM，Roslyn 分析、Embedding 與資料庫合計約 0.1 秒；改善建議全部由規則產生的檔案不呼叫 LLM（約 50～80 ms）。開啟額外問題時，每次 Review 要多呼叫最多 8 次規範檢查，以及挑選規範的呼叫（平均共約 10.5 次）。
+- 模型端一次只處理一個請求，提高 `OLLAMA_NUM_PARALLEL` 沒有明顯幫助（4 時只快 2.5%）。
+- 模型閒置 5 分鐘後 Ollama 會卸載模型，之後的第一次 Review 約 5 秒、開啟額外問題約 24 秒（載入模型）。
 - 量測方式見 [`docs/performance.md`](docs/performance.md)：
 
   ```bash
-  ROUNDS=10 scripts/measure-performance.sh http://localhost:5080
+  ROUNDS=5 scripts/measure-performance.sh http://localhost:5080
   ```
 
 ### 公開 Demo 範例
