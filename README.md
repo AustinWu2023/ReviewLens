@@ -472,6 +472,7 @@ JUDGE_URL=http://localhost:11434 JUDGE_MODEL=qwen3.6:35b-a3b \
 - 新驗證案例有 5 段 6 次都沒找到：EF Core 迴圈中的延遲載入、static `List` 沒有同步（沒有檢索到規範）、`Task.WaitAll`（只送到同一份文件）、管理 API 沒有 `[Authorize]`、刪除後沒有移除快取（規範有送出，模型沒有指出）。依驗證案例的規則不針對它們調整。
 - 多條驗證規則是看過評估的誤報後才加入的，整體數字可能偏樂觀；乾淨驗證案例的誤報率平均為 7.9%。
 - 只有最近三次完整評估低於目標，因此 AI 額外問題維持預設關閉。各次調整的過程與結果見[調整歷程](docs/review-evaluation.md#調整歷程)。
+- 完整評估需要本機 Ollama、一次約 5 小時，不在 CI 執行。CI 改以[驗證器回歸測試](docs/review-evaluation.md#驗證器回歸測試ci)重放過去評估中 AI 實際提出的問題（[`advice-regression.json`](datasets/review-eval/advice-regression.json)），確認擋誤報的規則沒有被改壞、命中的違規沒有被誤刪，不需要呼叫模型。
 
 ### 效能
 
@@ -588,6 +589,7 @@ flowchart TB
 | `review-changes.sh` | 只審查 Git 異動的行 |
 | `run-review-demo.sh` | 執行公開 Demo 並比對預期結果 |
 | `evaluate-retrieval.sh`、`evaluate-retrieval-ranking.sh`、`evaluate-review.sh` | 文件命中、排序品質、Review 評估 |
+| `build-advice-regression.py` | 從完整評估的結果產生驗證器回歸資料 |
 | `measure-performance.sh` | 效能量測 |
 | `smoke-test.sh` | Smoke Test |
 
@@ -597,12 +599,12 @@ flowchart TB
 dotnet test
 ```
 
-目前共 628 個測試：
+目前共 804 個測試：
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 555 | Domain 不變條件、Value Object、Mapper；文件白名單、DocFX 語法清除與切塊；檢索查詢與 RRF 合併；Roslyn 分析與 RL 規則的正反例（含 Review 評估案例）；SQL 字串的判斷與注入類規則；N+1、授權、執行緒與快取的規範查詢；DbContext 生命週期與 DI 規則；快取期限規則；多個 repo 的白名單；LLM 的 Prompt、JSON Schema、回應驗證與 rejection telemetry；台灣用語轉換 |
-| `ReviewLens.IntegrationTests` | 73 | 所有 API 與驗證錯誤、只審查異動行、除錯資訊、健康檢查、Swagger、架構規則、資料庫儲存與三種檢索模式、連不上 Ollama 時的 Review、Controller 參數流入 SQL 與檔案路徑、匯入其他官方 repo 的文件 |
+| `ReviewLens.UnitTests` | 707 | Domain 不變條件、Value Object、Mapper；文件白名單、DocFX 語法清除與切塊；檢索查詢與 RRF 合併；Roslyn 分析與 RL 規則的正反例（含 Review 評估案例）；SQL 字串的判斷與注入類規則；N+1、授權、執行緒與快取的規範查詢；DbContext 生命週期與 DI 規則；快取期限規則；多個 repo 的白名單；LLM 的 Prompt、JSON Schema、回應驗證與 rejection telemetry；重放過去評估的 AI 問題（驗證器回歸測試）；台灣用語轉換 |
+| `ReviewLens.IntegrationTests` | 97 | 所有 API 與驗證錯誤、只審查異動行、除錯資訊、健康檢查、Swagger、架構規則、資料庫儲存與三種檢索模式、連不上 Ollama 時的 Review、Controller 參數流入 SQL 與檔案路徑、匯入其他官方 repo 的文件 |
 
 有些測試需要外部服務，偵測不到時會自動略過：
 
@@ -626,7 +628,7 @@ scripts/smoke-test.sh http://localhost:5080
 
 ```mermaid
 flowchart LR
-    F[功能分支<br/>feature/* · refactor/* · docs/*] -->|Pull Request + CI| D[develop<br/>預設分支]
+    F[功能分支<br/>feature/* · fix/* · test/* · refactor/* · docs/*] -->|Pull Request + CI| D[develop<br/>預設分支]
     D -->|Release PR| M[main<br/>正式版本]
 ```
 
