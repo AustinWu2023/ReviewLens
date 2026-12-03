@@ -43,7 +43,7 @@
 | 違規程式碼：Roslyn 確定性檢查（`roslynRule`） | 23 段 | 驗證 Roslyn 在預期行號回報該規則，不計入 LLM 的指標 |
 | 違規程式碼：需要語意判斷 | 111 段 | 其中 18 段是驗證案例（`holdout`） |
 | 乾淨程式碼 | 131 段 | 其中 41 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
-| 改善建議（`suggestionCases`） | 9 個 | Roslyn 診斷（RL0001、RL1001～RL1006）的建議是否包含預期內容，其中 1 個以只審查異動的方式送出。RL1001～RL1006 的 7 個案例自 2026-12-02 起由規則直接產生新名稱，只有 RL0001 的 2 個案例由 LLM 撰寫 |
+| 改善建議（`suggestionCases`） | 15 個 | Roslyn 診斷的建議是否包含預期內容，其中 1 個以只審查異動的方式送出。RL1001～RL1006 的 7 個案例自 2026-12-02 起由規則直接產生新名稱；由 LLM 撰寫的有 RL0001 的 2 個與 CA 規則的 6 個（CA2007、CA1849、CA2000、CA2100、CA1816、CA1031，2026-12-03 加入） |
 
 - **驗證案例**：調整完成、查詢與 Prompt 固定之後才撰寫的案例，另外統計，用來檢查是否只針對調整用的案例最佳化。驗證案例一旦用於調整，就改為一般案例，再撰寫新的一批。
 - **有爭議**：程式碼依規範字面可以說是違反，但 .NET 官方 API 或更具體的規範採用同樣的寫法（例如布林屬性 `Expires` 符合 .NET 的 `Cookie.Expires`）。AI 的問題都落在標註範圍內時記為「有爭議」，不計入誤報。
@@ -608,6 +608,22 @@ LLM 挑選規範的穩定性：`Temperature` 為 0，章節目錄的順序固定
 
 - 和第三批相同：標註的章節都確認存在於知識庫，沒有對照查詢產生器與 LLM 挑選的結果，也沒有先跑過；評估之後不針對它們調整。
 - 乾淨案例都通過「沒有任何 Roslyn 診斷」的單元測試；違規案例也沒有任何 Roslyn 診斷，只由 AI 判斷。
+
+### 由 LLM 撰寫的改善建議案例（2026-12-03）
+
+#79 之後 RL1001～RL1006 的新名稱改由規則產生，9 個改善建議案例只剩 RL0001 的 2 個由 LLM 撰寫，「改善建議正確率 100%」主要反映的是規則。新增 6 個 CA 規則的案例，每個只有一個診斷，預期內容是可以客觀判斷的修正寫法：
+
+| 案例 | 診斷 | 預期內容（任一） |
+| --- | --- | --- |
+| `configure-await-missing` | CA2007 | `ConfigureAwait(false)` |
+| `blocking-file-write-in-async` | CA1849 | `WriteAllLinesAsync(path, lines` |
+| `file-stream-not-disposed` | CA2000 | `using` |
+| `command-text-concatenation` | CA2100 | `Parameters`、`CreateParameter`、`SqlParameter`、`DbParameter` |
+| `dispose-without-suppress-finalize` | CA1816 | `SuppressFinalize` |
+| `catch-general-exception-file-read` | CA1031 | `IOException` 等 `File.ReadAllText` 會擲回的例外 |
+
+- 新增單元測試：每個改善建議案例的診斷都在指定的行回報，CA 規則的診斷沒有規則產生的建議（評估的確實是 LLM）。
+- 試跑 3 次（18 次建議）全部包含預期內容，但 CA1849 有 2 次寫成 `File.WriteAllLinesAsync(lines, token)`，漏掉 `path`。診斷訊息本身就寫了 `WriteAllLinesAsync`，因此這個案例改為要求保留原本的引數；以此計算，試跑為 16/18。
 
 ## 語言問題與更正
 
