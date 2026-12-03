@@ -4781,7 +4781,6 @@
     },
     {
       "id": "clean-dbcontext-sequential-queries",
-      "holdout": true,
       "guideline": {
         "path": "entity-framework/core/dbcontext-configuration/index.md",
         "section": "Avoiding DbContext threading issues"
@@ -4838,7 +4837,6 @@
     },
     {
       "id": "clean-project-recipient-emails",
-      "holdout": true,
       "guideline": {
         "path": "entity-framework/core/performance/efficient-querying.md",
         "section": "Project only properties you need"

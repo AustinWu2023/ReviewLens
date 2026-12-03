@@ -168,6 +168,31 @@ public static partial class ReviewAdviceValidator
         StandaloneWord(message, "void") && ContainsAny(message, "事件處理常式", "事件處理程序", "event handler") &&
         !LinesOf(item, codeLines).Any(line => AsyncKeyword().IsMatch(line));
 
+    /// <summary>
+    /// 說 DbContext 沒有處置（類別應實作 IDisposable、用完後要處置），但程式碼中的 DbContext 都是由參數傳入（建構函式或主要建構函式注入），
+    /// 沒有自己 new 或由 IDbContextFactory 建立：注入的 DbContext 由 DI 容器建立並在範圍結束時處置，
+    /// 依賴注入指引也指出由容器解析的服務不應由開發人員處置。自己建立的 DbContext 沒有 using 時照常回報。
+    /// </summary>
+    internal static bool ClaimsInjectedDbContextNotDisposed(AdvisedFinding item, string message, IReadOnlyList<string> codeLines)
+    {
+        var text = $"{message} {item.Suggestion}";
+        if (!ContainsAny(text, "處置", "釋放", "dispose", "IDisposable") || !ContainsAny(text, "DbContext", "Context", "上下文", "內容"))
+        {
+            return false;
+        }
+
+        var code = string.Join('\n', codeLines);
+        return InjectedContext().IsMatch(code) && !CreatedContext().IsMatch(code);
+    }
+
+    /// <summary>型別名稱以 Context 結尾的參數（建構函式、主要建構函式或方法的參數）。</summary>
+    [GeneratedRegex(@"[(,]\s*(\w+\.)*\w*Context\??\s+\w+\s*(?=[,)=])")]
+    private static partial Regex InjectedContext();
+
+    /// <summary>自己建立 DbContext：new XxxContext(...)、IDbContextFactory.CreateDbContext(Async)。</summary>
+    [GeneratedRegex(@"\bnew\s+\w*Context\s*\(|\bCreateDbContext(Async)?\s*\(")]
+    private static partial Regex CreatedContext();
+
     [GeneratedRegex(@"\block\s*\(|\bMonitor\.(Enter|TryEnter)\b|\bSemaphoreSlim\b|\bReaderWriterLock(Slim)?\b")]
     private static partial Regex Synchronization();
 

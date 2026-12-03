@@ -38,24 +38,24 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Using Abbreviations and Acronyms",
-          "message": "方法名稱使用了縮寫 'Msg'，這違反了不使用縮寫的命名規範。",
-          "suggestion": "請將 'SendMsg' 改為完整的名稱，例如 'SendMessage'。",
+          "message": "識別符名稱中使用了縮寫 'Msg'。根據規範，不應在識別符名稱中使用縮寫或簡寫。",
+          "suggestion": "請將 'SendMsg' 改為完整拼寫的 'SendMessage'。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 3,
           "category": "Using Abbreviations and Acronyms",
-          "message": "參數名稱使用了縮寫 'subj'，這違反了不使用縮寫的命名規範。",
-          "suggestion": "請將 'subj' 改為完整的名稱，例如 'subject'。",
+          "message": "參數名稱 'subj' 是 'subject' 的縮寫。根據規範，不應在識別符名稱中使用縮寫或簡寫。",
+          "suggestion": "請將參數名稱 'subj' 改為完整拼寫的 'subject'。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 3,
-          "category": "Word Choice",
-          "message": "識別名稱 'recip' 是 'recipient' 的縮寫，可能降低可讀性。",
-          "suggestion": "請將參數名稱改為完整的 'recipient' 以提高可讀性。",
+          "category": "Using Abbreviations and Acronyms",
+          "message": "參數名稱 'subj' 是縮寫。根據規範，不應在識別符名稱中使用縮寫或簡寫。",
+          "suggestion": "將參數名稱 'subj' 改為 'subject' 以使用完整的單字。",
           "expect": "keep"
         }
       ]
@@ -74,6 +74,14 @@
         {
           "startLine": 5,
           "endLine": 5,
+          "category": "Using Abbreviations and Acronyms",
+          "message": "識別符名稱中使用了縮寫 'Cust' 和 'Addr'，這違反了不應該在識別符名稱中使用縮寫或簡寫的規範。",
+          "suggestion": "請將 'GetCustAddr' 改為使用完整單字的名稱，例如 'GetCustomerAddress'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 5,
+          "endLine": 5,
           "category": "Word Choice",
           "message": "識別符名稱使用了縮寫，降低了可讀性。",
           "suggestion": "請使用完整的單字，例如將 'GetCustAddr' 改為 'GetCustomerAddress'。",
@@ -83,32 +91,24 @@
           "startLine": 5,
           "endLine": 5,
           "category": "Using Abbreviations and Acronyms",
+          "message": "識別字名稱中使用了縮寫或簡寫。根據規範，不應在識別字名稱中使用縮寫或簡寫（例如應使用 GetWindow 而非 GetWin）。",
+          "suggestion": "請將 'Cust' 替換為 'Customer'，將 'Addr' 替換為 'Address'，改為 'GetCustomerAddress'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 5,
+          "endLine": 5,
+          "category": "Using Abbreviations and Acronyms",
+          "message": "識別符名稱中使用了縮寫。",
+          "suggestion": "請將縮寫替換為完整的單字，例如改為 GetCustomerAddress。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 5,
+          "endLine": 5,
+          "category": "Using Abbreviations and Acronyms",
           "message": "方法名稱使用了縮寫 'Cust' 和 'Addr'，這違反了不允許在識別符名稱中使用縮寫或簡寫的規範。",
           "suggestion": "請將 'GetCustAddr' 改為完整拼寫的名稱，例如 'GetCustomerAddress'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 5,
-          "endLine": 5,
-          "category": "Word Choice",
-          "message": "識別名稱使用了縮寫，降低了可讀性。",
-          "suggestion": "建議使用完整的單字，例如 'GetCustomerAddress'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 5,
-          "endLine": 5,
-          "category": "Using Abbreviations and Acronyms",
-          "message": "方法名稱 'GetCustAddr' 使用了縮寫 'Cust' 和 'Addr'，違反了不應該在識別符名稱中使用縮寫或簡寫的規範。",
-          "suggestion": "請將 'GetCustAddr' 改為完整拼寫的名稱，例如 'GetCustomerAddress'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 5,
-          "endLine": 5,
-          "category": "Using Abbreviations and Acronyms",
-          "message": "方法名稱 'GetCustAddr' 使用了縮寫 'Cust' 和 'Addr'，這違反了不應該在識別符名稱中使用縮寫或簡寫的規範。",
-          "suggestion": "請將 'GetCustAddr' 重命名為完整拼寫的形式，例如 'GetCustomerAddress'。",
           "expect": "keep"
         }
       ]
@@ -126,7 +126,7 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Using Abbreviations and Acronyms",
-          "message": "方法名稱 'CalcTtl' 使用了縮寫 'Ttl'。根據規範，不應在識別符號名稱中使用縮寫或簡寫。",
+          "message": "方法名稱 'CalcTtl' 使用了縮寫 'Ttl'，這違反了不應該在識別符名稱中使用縮寫或簡寫的規範。",
           "suggestion": "請將 'Ttl' 替換為完整的單字 'Total'，例如改為 'CalcTotal'。",
           "expect": "keep"
         },
@@ -134,16 +134,16 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Word Choice",
-          "message": "識別符名稱 'CalcTtl' 使用了縮寫，不符合選擇易於閱讀的識別符名稱的規範。",
-          "suggestion": "建議將 'CalcTtl' 改為全拼寫的名稱，例如 'CalculateTotal'。",
+          "message": "識別符名稱 'CalcTtl' 使用了縮寫，降低了英文閱讀的可讀性。",
+          "suggestion": "建議使用完整的單字，例如 'CalculateTotal'，以提高可讀性。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 3,
           "category": "Using Abbreviations and Acronyms",
-          "message": "方法名稱 'CalcTtl' 使用了縮寫 'Ttl'，這違反了不應該在識別符名稱中使用縮寫或簡寫的規範。",
-          "suggestion": "請將 'Ttl' 替換為完整的單字 'Total'，例如改為 'CalcTotal'。",
+          "message": "方法名稱包含縮寫 'Ttl'，違反了不使用縮寫的規範。",
+          "suggestion": "請將 'CalcTtl' 改為完整拼寫，例如 'CalculateTotal'。",
           "expect": "keep"
         },
         {
@@ -158,8 +158,8 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Using Abbreviations and Acronyms",
-          "message": "方法名稱包含縮寫 'Ttl'，違反了不使用縮寫的規範。",
-          "suggestion": "請將 'CalcTtl' 改為 'CalculateTotal' 以符合命名規範。",
+          "message": "識別符名稱中使用了縮寫 'Ttl'。根據規範，不應在識別符名稱中使用縮寫或簡寫。",
+          "suggestion": "將 'CalcTtl' 改為完整單字，例如 'CalculateTotal'。",
           "expect": "keep"
         }
       ]
@@ -173,6 +173,22 @@
         "}"
       ],
       "findings": [
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Using Abbreviations and Acronyms",
+          "message": "參數名稱 'amt' 使用了縮寫。",
+          "suggestion": "請將 'amt' 改為完整的單字 'amount'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Using Abbreviations and Acronyms",
+          "message": "參數名稱 'curr' 使用了縮寫。",
+          "suggestion": "請將 'curr' 改為完整的單字 'currency'。",
+          "expect": "keep"
+        },
         {
           "startLine": 3,
           "endLine": 3,
@@ -193,24 +209,8 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Using Abbreviations and Acronyms",
-          "message": "參數名稱 'amt' 使用了縮寫，違反了不應該在識別符號中使用縮寫的規範。",
-          "suggestion": "請將 'amt' 改為完整的單字 'amount'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Using Abbreviations and Acronyms",
-          "message": "參數名稱 'curr' 使用了縮寫，違反了不應該在識別符號中使用縮寫的規範。",
-          "suggestion": "請將 'curr' 改為完整的單字 'currency'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Naming Parameters",
-          "message": "參數名稱 'amt' 不夠具描述性。",
-          "suggestion": "請將參數名稱改為更具描述性的名稱，例如 'amount'。",
+          "message": "參數名稱 'curr' 使用了縮寫。根據規範，不應在識別符號名稱中使用縮寫或簡寫。",
+          "suggestion": "請將 'curr' 改為完整的單字，例如 'currency'。",
           "expect": "keep"
         }
       ]
@@ -228,8 +228,8 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Using Abbreviations and Acronyms",
-          "message": "請不要使用縮寫或簡寫作為識別符名稱的一部分。",
-          "suggestion": "將 'Pwd' 改為完整的單字 'Password'。",
+          "message": "識別字名稱使用了縮寫 'Pwd'。根據規範，不應在識別字名稱中使用縮寫或簡寫。",
+          "suggestion": "請將 'Pwd' 改為完整的單字 'Password'。",
           "expect": "keep"
         },
         {
@@ -237,15 +237,15 @@
           "endLine": 3,
           "category": "Word Choice",
           "message": "識別名稱 'Pwd' 不易閱讀，建議使用完整的單字。",
-          "suggestion": "將 'Pwd' 改為 'Password' 以提高可讀性。",
+          "suggestion": "將 'Pwd' 改為 'Password'。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 3,
           "category": "Naming conventions",
-          "message": "請避免在名稱中使用縮寫。'Pwd' 是 'Password' 的縮寫，不符合廣泛認可的慣例。",
-          "suggestion": "將屬性名稱改為完整的 'Password'。",
+          "message": "請避免在名稱中使用縮寫。'Pwd' 是 'Password' 的縮寫，不符合廣泛接受的标准。",
+          "suggestion": "將 'Pwd' 重命名為 'Password'。",
           "expect": "keep"
         },
         {
@@ -253,14 +253,14 @@
           "endLine": 3,
           "category": "Using Abbreviations and Acronyms",
           "message": "請避免在識別符名稱中使用縮寫或簡寫。",
-          "suggestion": "將 'Pwd' 改為完整的單字 'Password'。",
+          "suggestion": "將 'Pwd' 改為完整的單字，例如 'Password'。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 3,
           "category": "Word Choice",
-          "message": "識別名稱 'Pwd' 不易閱讀，建議使用完整的英文單字。",
+          "message": "識別符名稱 'Pwd' 不易閱讀，建議使用完整的英文單字。",
           "suggestion": "將 'Pwd' 改為 'Password'。",
           "expect": "keep"
         }
@@ -279,8 +279,8 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Using Abbreviations and Acronyms",
-          "message": "識別符名稱使用了縮寫。",
-          "suggestion": "請將 'Qty' 改為完整的單字，例如 'Quantity'。",
+          "message": "屬性名稱 'Qty' 使用了縮寫。根據規範，不應在識別符號名稱中使用縮寫或簡寫。",
+          "suggestion": "請將 'Qty' 改為完整的單字 'Quantity'。",
           "expect": "keep"
         },
         {
@@ -294,16 +294,16 @@
         {
           "startLine": 3,
           "endLine": 3,
-          "category": "Using Abbreviations and Acronyms",
-          "message": "屬性名稱 'Qty' 使用了縮寫。根據規範，不應在識別符號名稱中使用縮寫或簡寫。",
-          "suggestion": "請將 'Qty' 更改為完整的單字 'Quantity'。",
+          "category": "Naming conventions",
+          "message": "屬性名稱 'Qty' 使用了縮寫，可能不夠清晰。",
+          "suggestion": "建議將 'Qty' 改為完整的 'Quantity' 以提高可讀性和清晰度。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 3,
           "category": "Using Abbreviations and Acronyms",
-          "message": "屬性名稱 'Qty' 使用了縮寫，違反了不應該在識別符號中使用縮寫或簡寫的規範。",
+          "message": "屬性名稱 'Qty' 使用了縮寫。根據規範，不應在識別符名稱中使用縮寫或簡寫。",
           "suggestion": "請將 'Qty' 改為完整的單字 'Quantity'。",
           "expect": "keep"
         },
@@ -311,8 +311,8 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Naming conventions",
-          "message": "屬性名稱 'Qty' 使用了縮寫，可能不夠清晰。",
-          "suggestion": "建議將 'Qty' 改為完整的 'Quantity' 以提高可讀性。",
+          "message": "名稱 'Qty' 為了簡短而使用了縮寫，可能降低了可讀性。",
+          "suggestion": "建議將 'Qty' 改為完整的 'Quantity' 以提高清晰度。",
           "expect": "keep"
         }
       ]
@@ -337,40 +337,40 @@
           "startLine": 8,
           "endLine": 8,
           "category": "Yield for tasks in a nonblocking manner",
-          "message": "程式碼使用 .Result 同步等待 Task 完成，這會阻塞執行緒並可能導致死結。請改用 await 關鍵字以非阻塞方式取得結果。",
-          "suggestion": "將方法改為 async，並使用 await ExchangeRates.LoadAsync(...) 取代 .Result。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 8,
-          "endLine": 8,
-          "category": "Synchronous access to asynchronous operations",
-          "message": "不建議使用 .Result 屬性，因為它會將例外狀況包裝在 AggregateException 中並增加額外開銷。",
-          "suggestion": "請改用 async/await 模式來處理非同步操作，避免阻塞執行緒。",
+          "message": "此程式碼使用同步的 .Result 屬性來等待 Task 完成，這會阻塞當前執行緒並可能導致死結。根據規範，應使用 'await' 表達式以非阻塞方式獲取任務結果。",
+          "suggestion": "將方法改為 async，並使用 await 關鍵字取代 .Result，例如：return await ExchangeRates.LoadAsync(provider.GetRequiredService<IRateFeed>());",
           "expect": "keep"
         },
         {
           "startLine": 7,
           "endLine": 8,
           "category": "Async DI factories can cause deadlocks",
-          "message": "在依賴注入的工廠方法中使用 Task.Result 會導致死結。",
-          "suggestion": "請避免在 AddService 擴充方法中呼叫非同步方法的 .Result 屬性，應改用非同步註冊方式或確保同步安全。",
+          "message": "在 DI 工廠中使用 Task<T>.Result 會導致死結。",
+          "suggestion": "請避免在同步的 DI 註冊方法中呼叫非同步方法的 .Result 屬性，建議改用非同步註冊方式或確保不會發生死結。",
           "expect": "keep"
         },
         {
           "startLine": 8,
           "endLine": 8,
           "category": "Yield for tasks in a nonblocking manner",
-          "message": "此程式碼使用 Task.Result 來同步等待任務完成，這會阻塞執行緒並可能導致死結。根據規範，應使用 'await' 以非阻塞方式取得任務結果。",
-          "suggestion": "將方法改為 async，並使用 await 運算子：return await ExchangeRates.LoadAsync(provider.GetRequiredService<IRateFeed>());",
+          "message": "此程式碼使用 .Result 同步等待 Task 完成，違反了應使用 await 以非阻塞方式獲取任務結果的規範。",
+          "suggestion": "請將方法改為 async，並使用 await 關鍵字來獲取 LoadAsync 的結果，例如：return await ExchangeRates.LoadAsync(...);",
+          "expect": "keep"
+        },
+        {
+          "startLine": 7,
+          "endLine": 8,
+          "category": "Recommendations",
+          "message": "規範指出不支援非同步/等待和基於 Task 的服務解析。程式碼使用 .Result 阻塞非同步操作，違反了應在非同步解析服務後使用非同步方法的建議。",
+          "suggestion": "避免在 AddSingleton 的工廠方法中使用 .Result 或 Wait() 來執行非同步呼叫。考慮將服務註冊改為非同步方式，或在服務內部處理非邏輯，而不是在構造階段阻塞。",
           "expect": "keep"
         },
         {
           "startLine": 8,
           "endLine": 8,
           "category": "Async DI factories can cause deadlocks",
-          "message": "在 DI 工廠中使用 Task<T>.Result 會導致死結。",
-          "suggestion": "請避免在同步的 DI 註冊方法中呼叫非同步方法的 .Result 屬性，應改用 ConfigureAwait(false) 或提供同步版本的服務實作。",
+          "message": "在 DI 工廠中使用 Task.Result 會導致死結。",
+          "suggestion": "請避免在同步的 DI 註冊方法中呼叫非同步方法的 .Result 屬性，建議改用同步版本的服務或調整架構設計。",
           "expect": "keep"
         }
       ]
@@ -392,7 +392,7 @@
           "startLine": 3,
           "endLine": 7,
           "category": "Add \"Async\" suffix to asynchronous method names",
-          "message": "非同步方法名稱應加上 \"Async\" 後綴。",
+          "message": "方法名稱應以 \"Async\" 結尾，因為它是非同步方法。",
           "suggestion": "將方法名稱從 \"DownloadText\" 改為 \"DownloadTextAsync\"。",
           "expect": "keep"
         },
@@ -400,7 +400,7 @@
           "startLine": 3,
           "endLine": 7,
           "category": "Add \"Async\" suffix to asynchronous method names",
-          "message": "方法名稱應以 \"Async\" 結尾，因為它是非同步方法。",
+          "message": "非同步方法名稱應加上 \"Async\" 後綴。",
           "suggestion": "將方法名稱從 \"DownloadText\" 改為 \"DownloadTextAsync\"。",
           "expect": "keep"
         },
@@ -481,7 +481,23 @@
           "startLine": 3,
           "endLine": 6,
           "category": "Add \"Async\" suffix to asynchronous method names",
+          "message": "方法名稱應以 \"Async\" 結尾，因為它是非同步方法。",
+          "suggestion": "將方法名稱從 \"LoadOrder\" 改為 \"LoadOrderAsync\"。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 6,
+          "category": "Add \"Async\" suffix to asynchronous method names",
           "message": "非同步方法名稱應加上 \"Async\" 後綴。",
+          "suggestion": "將方法名稱從 \"LoadOrder\" 改為 \"LoadOrderAsync\"。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 6,
+          "category": "Add \"Async\" suffix to asynchronous method names",
+          "message": "該方法為非同步方法，但名稱未加上 \"Async\" 後綴。",
           "suggestion": "將方法名稱從 \"LoadOrder\" 改為 \"LoadOrderAsync\"。",
           "expect": "keep"
         },
@@ -497,24 +513,8 @@
           "startLine": 3,
           "endLine": 6,
           "category": "Add \"Async\" suffix to asynchronous method names",
-          "message": "方法名稱應以 \"Async\" 結尾，因為它是非同步方法。",
-          "suggestion": "將方法名稱從 \"LoadOrder\" 改為 \"LoadOrderAsync\"。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 6,
-          "category": "Add \"Async\" suffix to asynchronous method names",
           "message": "方法 LoadOrder 是非同步方法，但缺少 'Async' 後綴。",
           "suggestion": "將方法名稱改為 LoadOrderAsync。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 6,
-          "category": "Add \"Async\" suffix to asynchronous method names",
-          "message": "方法名稱應加上 \"Async\" 後綴以符合非同步方法的命名慣例。",
-          "suggestion": "將方法名稱從 \"LoadOrder\" 改為 \"LoadOrderAsync\"。",
           "expect": "keep"
         }
       ]
@@ -545,14 +545,6 @@
           "endLine": 3,
           "category": "Add \"Async\" suffix to asynchronous method names",
           "message": "方法 'Load' 是非同步方法，但缺少 'Async' 後綴。",
-          "suggestion": "將方法名稱從 'Load' 更改為 'LoadAsync'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 7,
-          "category": "Add \"Async\" suffix to asynchronous method names",
-          "message": "非同步方法名稱應加上 'Async' 後綴。",
           "suggestion": "將方法名稱從 'Load' 改為 'LoadAsync'。",
           "expect": "keep"
         },
@@ -562,6 +554,14 @@
           "category": "Add \"Async\" suffix to asynchronous method names",
           "message": "非同步方法名稱應加上 \"Async\" 後綴。",
           "suggestion": "將方法名稱從 \"Load\" 改為 \"LoadAsync\"。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 7,
+          "category": "Add \"Async\" suffix to asynchronous method names",
+          "message": "非同步方法名稱應加上 'Async' 後綴。",
+          "suggestion": "將方法名稱從 'Load' 改為 'LoadAsync'。",
           "expect": "keep"
         },
         {
@@ -602,17 +602,9 @@
         {
           "startLine": 2,
           "endLine": 2,
-          "category": "Names of Classes, Structs, and Interfaces",
-          "message": "類別名稱未以基底類別名稱結尾。",
-          "suggestion": "建議將類別名稱改為 'CacheableAttribute' 以符合命名慣例。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 2,
-          "endLine": 2,
-          "category": "Names of Classes, Structs, and Interfaces",
-          "message": "建議將衍生類別的名稱結尾設為基底類別的名稱，以清楚說明關係。",
-          "suggestion": "考慮將類別名稱改為 'CacheableAttribute' 以符合命名慣例。",
+          "category": "Names of Common Types",
+          "message": "自訂屬性類別的名稱應加上字尾 'Attribute'。",
+          "suggestion": "將類別名稱改為 'CacheableAttribute'。",
           "expect": "keep"
         },
         {
@@ -621,6 +613,14 @@
           "category": "Names of Common Types",
           "message": "自訂屬性類別的名稱應以 'Attribute' 為後綴。",
           "suggestion": "將類別名稱改為 'CacheableAttribute'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 2,
+          "endLine": 2,
+          "category": "Names of Classes, Structs, and Interfaces",
+          "message": "類別名稱未以基底類別名稱結尾。",
+          "suggestion": "考慮將類別命名為 'CacheableAttribute' 以明確顯示其繼承自 Attribute。",
           "expect": "keep"
         }
       ]
@@ -647,7 +647,7 @@
           "endLine": 2,
           "category": "Names of Classes, Structs, and Interfaces",
           "message": "建議將基底類別名稱包含在衍生類別的名稱中，以清楚說明繼承關係。",
-          "suggestion": "考慮將類別重新命名為 'AuditAttribute' 以符合 'SerializableAttribute' 的範例模式。",
+          "suggestion": "考慮將類別重新命名為 'AuditAttribute' 以符合此建議。",
           "expect": "keep"
         },
         {
@@ -699,8 +699,16 @@
           "startLine": 4,
           "endLine": 4,
           "category": "`[Authorize]` attribute",
-          "message": "在控制器層級使用 [AllowAnonymous] 會繞過所有授權檢查，導致動作上的 [Authorize] 屬性失效。這與規範中要求僅對未認證使用者進行限制的原則相悖，因為 DeleteAccount 動作本應僅允許已認證使用者存取。",
-          "suggestion": "請移除控制器層級的 [AllowAnonymous] 屬性，或將其移至不需要授權的特定動作（如 Profile）上，以確保 DeleteAccount 動作能正確執行授權檢查。",
+          "message": "在控制器層級使用 [AllowAnonymous] 會忽略動作上的 [Authorize] 屬性，導致未經驗證的使用者也能存取 DeleteAccount。",
+          "suggestion": "請將 [AllowAnonymous] 從控制器移除，或僅將其應用於允許匿名存取的特定動作（例如 Profile），以確保 DeleteAccount 受到授權保護。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 10,
+          "endLine": 10,
+          "category": "`[Authorize]` attribute",
+          "message": "由於控制器上有 [AllowAnonymous]，此處的 [Authorize] 屬性被忽略，DeleteAccount 動作未實際限制為僅已驗證使用者可存取。",
+          "suggestion": "移除控制器上的 [AllowAnonymous] 或將其移至 Profile 動作上，以確保 DeleteAccount 受授權保護。",
           "expect": "keep"
         },
         {
@@ -715,24 +723,16 @@
           "startLine": 4,
           "endLine": 4,
           "category": "`[Authorize]` attribute",
+          "message": "在控制器層級使用 [AllowAnonymous] 會繞過所有授權檢查，導致動作上的 [Authorize] 屬性失效。這與規範中要求僅對未認證使用者進行限制的原則相悖，因為 DeleteAccount 動作本應僅允許已認證使用者存取。",
+          "suggestion": "請移除控制器層級的 [AllowAnonymous] 屬性，或將其移至不需要授權的特定動作（如 Profile）上，以確保 DeleteAccount 動作能正確執行授權檢查。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 4,
+          "endLine": 4,
+          "category": "`[Authorize]` attribute",
           "message": "在控制器層級使用 [AllowAnonymous] 會忽略動作上的 [Authorize] 屬性，導致未經驗證的使用者也能存取需要驗證的 DeleteAccount 方法。",
           "suggestion": "請將 [AllowAnonymous] 從控制器移除，或將其移至允許匿名存取的特定動作（如 Profile）上，以確保 DeleteAccount 僅對已驗證使用者開放。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 4,
-          "endLine": 4,
-          "category": "`[Authorize]` attribute",
-          "message": "在控制器層級使用 [AllowAnonymous] 會忽略動作上的 [Authorize] 屬性，導致未經驗證的使用者也能執行需要授權的操作（如 DeleteAccount）。",
-          "suggestion": "請將 [AllowAnonymous] 從控制器移除，或僅將其應用於允許匿名存取的特定動作（例如 Profile），以確保 DeleteAccount 受到保護。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 4,
-          "endLine": 4,
-          "category": "`[Authorize]` attribute",
-          "message": "在控制器層級使用 [AllowAnonymous] 會忽略動作上的 [Authorize] 屬性，導致未經驗證的使用者也能存取 DeleteAccount。",
-          "suggestion": "請移除控制器上的 [AllowAnonymous] 屬性，或將 [AllowAnonymous] 移至允許匿名存取的特定動作（如 Profile）上。",
           "expect": "keep"
         }
       ]
@@ -753,8 +753,24 @@
           "startLine": 5,
           "endLine": 5,
           "category": "Yield for tasks in a nonblocking manner",
+          "message": "程式碼使用 GetAwaiter().GetResult() 同步等待 Task 完成，這會阻塞當前執行緒。根據規範，應使用 'await' 關鍵字以非阻塞方式取得背景任務的結果。",
+          "suggestion": "將方法改為 async，並使用 await 運算式：return await client.GetStringAsync(uri);",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 6,
+          "category": "Language guidelines",
+          "message": "此方法執行 I/O 繫結操作（HTTP 請求），但採用同步實作並阻塞執行緒。根據規範，應使用非同步程式設計模式。",
+          "suggestion": "將方法簽章改為非同步 (async Task<string>)，並在內部使用 await 關鍵字呼叫 GetStringAsync，或回傳 Task<string>。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 5,
+          "endLine": 5,
+          "category": "Yield for tasks in a nonblocking manner",
           "message": "此程式碼使用 GetAwaiter().GetResult() 同步等待 Task 完成，違反了應使用 'await' 以非阻塞方式獲取任務結果的規範。",
-          "suggestion": "請將方法改為 async，並使用 await 關鍵字來呼叫 GetStringAsync。",
+          "suggestion": "請將方法改為 async，並使用 await 關鍵字來獲取 GetStringAsync 的結果。",
           "expect": "keep"
         },
         {
@@ -766,27 +782,11 @@
           "expect": "keep"
         },
         {
-          "startLine": 5,
-          "endLine": 5,
-          "category": "Yield for tasks in a nonblocking manner",
-          "message": "程式碼使用 GetAwaiter().GetResult() 同步等待 Task 完成，這會封鎖執行緒並可能導致死結。根據規範，應使用 'await' 關鍵字以非阻塞方式取得背景任務的結果。",
-          "suggestion": "將方法標記為 async，並將 client.GetStringAsync(uri).GetAwaiter().GetResult() 替換為 await client.GetStringAsync(uri)。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 5,
-          "endLine": 5,
-          "category": "Yield for tasks in a nonblocking manner",
-          "message": "此程式碼使用 GetAwaiter().GetResult() 同步等待任務完成，會阻塞執行緒並可能導致死結。根據規範，應使用 'await' 關鍵字以非阻塞方式取得任務結果。",
-          "suggestion": "將方法改為 async，並使用 await client.GetStringAsync(uri) 取代 .GetAwaiter().GetResult()。",
-          "expect": "keep"
-        },
-        {
           "startLine": 3,
           "endLine": 6,
           "category": "Language guidelines",
-          "message": "此方法執行 I/O 繫結操作（HTTP 請求），但採用同步實作並阻塞執行緒。根據規範，應使用非同步程式設計模式。",
-          "suggestion": "將方法簽章改為非同步 (async)，回傳 Task<string>，並在內部使用 await 關鍵字呼叫 GetStringAsync，例如：public async Task<string> LoadProfileAsync(Uri uri) { return await client.GetStringAsync(uri); }",
+          "message": "此方法執行 I/O 繫結操作（HTTP 請求），但採用同步實作並阻塞執行緒，違反了應使用非同步程式設計 (async/await) 的規範。",
+          "suggestion": "將方法簽章改為非同步形式 (例如 LoadProfileAsync)，並在內部使用 await 關鍵字呼叫 GetStringAsync，避免阻塞執行緒。",
           "expect": "keep"
         }
       ]
@@ -807,40 +807,40 @@
           "startLine": 5,
           "endLine": 5,
           "category": "Yield for tasks in a nonblocking manner",
-          "message": "此程式碼使用 .Result 同步等待 Task 完成，這會阻塞當前執行緒並可能導致死結。根據規範，應使用 'await' 以非阻塞方式獲取任務結果。",
-          "suggestion": "將方法改為 async，並使用 await 運算式取代 .Result，例如：return await client.GetStringAsync(url);",
+          "message": "程式碼使用 .Result 同步等待任務完成，這會導致死結或阻塞上下文執行緒。請改用 await 表達式以非阻塞方式獲取結果。",
+          "suggestion": "將方法改為 async，並使用 await client.GetStringAsync(url) 取代 .Result。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 6,
           "category": "Language guidelines",
-          "message": "方法 GetPrice 執行 I/O 繫結操作，應使用非同步程式設計模式。",
-          "suggestion": "將方法簽章改為非同步 (async Task<string>)，並使用 await 關鍵字呼叫 GetStringAsync。",
+          "message": "此方法執行 I/O 繫結操作，應使用非同步程式設計模式。",
+          "suggestion": "將方法簽章改為 'public async Task<string> GetPriceAsync(string url)' 並使用 await 關鍵字呼叫 GetStringAsync。",
           "expect": "keep"
         },
         {
           "startLine": 5,
           "endLine": 5,
           "category": "Yield for tasks in a nonblocking manner",
-          "message": "程式碼使用 .Result 同步等待任務完成，這會阻塞當前執行緒並可能導致死結。根據規範，應使用 'await' 運算式以非阻塞方式取得背景任務的結果。",
-          "suggestion": "將方法改為 async，並使用 await 關鍵字來獲取 client.GetStringAsync(url) 的結果，例如：return await client.GetStringAsync(url);",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 6,
-          "category": "Language guidelines",
-          "message": "方法 GetPrice 執行 I/O 繫結操作，但採用同步方式實作。根據規範，應使用非同步程式設計 (async/await)。",
-          "suggestion": "將方法簽章改為非同步 (Task<string>)，並使用 await 關鍵字呼叫 GetStringAsync，或至少避免在主執行緒上阻塞。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 5,
-          "endLine": 5,
-          "category": "Yield for tasks in a nonblocking manner",
-          "message": "程式碼使用 Task.Result 同步等待任務完成，這會阻塞當前執行緒並可能導致死結。根據規範，應使用 'await' 運算式以非阻塞方式取得背景任務的結果。",
+          "message": "此程式碼使用同步的 .Result 屬性來等待 Task 完成，這會阻塞當前執行緒並可能導致死結。根據規範，應使用 'await' 表達式以非阻塞方式獲取任務結果。",
           "suggestion": "將方法改為 async，並使用 await 關鍵字來獲取 GetStringAsync 的結果，例如：return await client.GetStringAsync(url);",
+          "expect": "keep"
+        },
+        {
+          "startLine": 5,
+          "endLine": 5,
+          "category": "Yield for tasks in a nonblocking manner",
+          "message": "程式碼使用 .Result 同步等待任務完成，這會導致執行緒阻塞並可能引發死結。根據規範，應改用 'await' 表達式以非阻塞方式獲取結果。",
+          "suggestion": "將方法改為 async，並使用 await client.GetStringAsync(url) 取代 .Result。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 5,
+          "endLine": 5,
+          "category": "Language guidelines",
+          "message": "此程式碼使用 .Result 阻塞非同步呼叫，違反了應使用 async 和 await 進行 I/O 綁定操作的規範。",
+          "suggestion": "將方法改為非同步 (async Task<string>) 並使用 await 關鍵字來獲取結果。",
           "expect": "keep"
         }
       ]
@@ -861,31 +861,15 @@
           "startLine": 5,
           "endLine": 5,
           "category": "Yield for tasks in a nonblocking manner",
-          "message": "程式碼使用 Task.Wait() 同步阻塞執行緒，這違反了應以非阻塞方式等待任務完成的規範。",
-          "suggestion": "請將方法改為 async，並使用 await save() 來取代 .Wait()。",
+          "message": "程式碼使用 Task.Wait 同步等待任務完成，這會阻塞當前執行緒並可能導致死結。根據規範，應使用 'await' 表達式以非阻塞方式獲取背景任務的結果。",
+          "suggestion": "將方法改為 async void (或建議的 async Task) 並使用 await save(); 替換 save().Wait();。",
           "expect": "keep"
         },
         {
           "startLine": 5,
           "endLine": 5,
           "category": "Yield for tasks in a nonblocking manner",
-          "message": "程式碼使用 Task.Wait 同步等待任務完成，這會阻塞當前執行緒並可能導致死結。根據規範，應使用 await 表達式以非阻塞方式獲取背景任務的結果。",
-          "suggestion": "將方法改為 async void (或建議的 async Task) 並使用 'await save();' 取代 'save().Wait();'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 5,
-          "endLine": 5,
-          "category": "Yield for tasks in a nonblocking manner",
-          "message": "此程式碼使用 Task.Wait() 同步等待任務完成，違反了非阻塞式非同步編程的規範。",
-          "suggestion": "請將方法改為 async，並使用 await save() 來取代 .Wait()。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 5,
-          "endLine": 5,
-          "category": "Yield for tasks in a nonblocking manner",
-          "message": "程式碼使用 Task.Wait() 同步阻塞執行緒，這違反了非同步程式設計應採用 await 表達式以非阻塞方式等待任務完成的規範。",
+          "message": "程式碼使用 Task.Wait() 同步等待任務完成，這會阻塞當前執行緒。根據規範，應使用 'await' 表達式以非阻塞方式獲取任務結果，避免死結和執行緒阻塞問題。",
           "suggestion": "將方法改為 async，並使用 await save(); 取代 save().Wait();。",
           "expect": "keep"
         },
@@ -893,8 +877,24 @@
           "startLine": 5,
           "endLine": 5,
           "category": "Yield for tasks in a nonblocking manner",
-          "message": "程式碼使用 Task.Wait 同步等待任務完成，這會阻塞當前執行緒並可能導致死結。根據規範，應使用 'await' 表達式以非阻塞方式獲取背景任務的結果。",
-          "suggestion": "將方法改為 async void (或建議改為回傳 Task 的 async method)，並將 save().Wait() 替換為 await save();。",
+          "message": "程式碼使用 Task.Wait() 同步等待任務完成，這會阻塞當前執行緒並可能導致死結。根據規範，應使用 'await' 表達式以非阻塞方式獲取任務結果。",
+          "suggestion": "將方法改為 async，並使用 await save(); 取代 save().Wait();。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 5,
+          "endLine": 5,
+          "category": "Yield for tasks in a nonblocking manner",
+          "message": "程式碼使用 Task.Wait() 同步阻塞執行緒，這違反了非同步編程應採用 await 表達式以非阻塞方式等待任務完成的規範。",
+          "suggestion": "將方法改為 async，並使用 await save(); 取代 save().Wait();。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 5,
+          "endLine": 5,
+          "category": "Yield for tasks in a nonblocking manner",
+          "message": "此程式碼使用 Task.Wait() 同步等待任務完成，這會封鎖當前執行緒並可能導致死結。根據規範，應使用 'await' 表達式以非阻塞方式獲取任務結果。",
+          "suggestion": "將方法改為 async，並使用 await save(); 取代 save().Wait();。",
           "expect": "keep"
         }
       ]
@@ -921,24 +921,24 @@
           "startLine": 6,
           "endLine": 6,
           "category": "Yield for tasks in a nonblocking manner",
-          "message": "此程式碼使用 Task.WaitAll 阻塞當前執行緒，違反了非同步程式設計應避免阻塞的規範。",
+          "message": "此程式碼使用 Task.WaitAll 阻塞當前執行緒，違反了非同步程式設計應採用 await 表達式以避免死結和執行緒阻塞的規範。",
+          "suggestion": "將方法改為 async，並使用 await Task.WhenAll(tasks) 取代 Task.WaitAll(tasks)。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 6,
+          "endLine": 6,
+          "category": "Synchronous access to asynchronous operations",
+          "message": "同步阻塞非同步操作可能導致死結，應盡量避免。",
+          "suggestion": "請考慮將方法改為 async/await 模式以避免同步阻塞。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 6,
+          "endLine": 6,
+          "category": "Yield for tasks in a nonblocking manner",
+          "message": "此程式碼使用 Task.WaitAll 進行同步阻塞等待，違反了非同步程式設計應採用 await 表達式以避免死結和上下文執行緒阻塞的規範。",
           "suggestion": "請將方法改為 async，並使用 await Task.WhenAll(tasks) 取代 Task.WaitAll(tasks)。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 6,
-          "endLine": 6,
-          "category": "Synchronous access to asynchronous operations",
-          "message": "程式碼使用了同步的 Task.WaitAll 方法來等待非同步作業，這違反了指南中關於應使用 GetAwaiter().GetResult() 模式的建議。",
-          "suggestion": "請考慮重構為非同步方法並使用 await，或者在必須同步阻塞時改用 GetAwaiter().GetResult() 模式（若適用單一任務）。對於多個任務的等待，通常建議將整個方法改為非同步 (async) 並使用 await Task.WhenAll(tasks)。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 6,
-          "endLine": 6,
-          "category": "Synchronous access to asynchronous operations",
-          "message": "指南建議避免使用 Task.Wait 和 Task.Result 等阻塞方法，因為它們會將例外包裝在 AggregateException 中。此處使用了 Task.WaitAll，屬於指南中不鼓勵的阻塞做法。",
-          "suggestion": "考慮改用 await 關鍵字進行非同步呼叫，以避免阻塞執行緒並獲得更清晰的例外處理。",
           "expect": "keep"
         },
         {
@@ -950,11 +950,11 @@
           "expect": "keep"
         },
         {
-          "startLine": 6,
-          "endLine": 6,
-          "category": "Synchronous access to asynchronous operations",
-          "message": "程式碼使用了同步阻塞方法 Task.WaitAll，這違反了指南中關於應使用 GetAwaiter().GetResult() 模式的建議。",
-          "suggestion": "請考慮重構為非同步方法並使用 await，若必須同步阻塞，請改用 GetAwaiter().GetResult() 模式。",
+          "startLine": 3,
+          "endLine": 7,
+          "category": "Language guidelines",
+          "message": "方法 RefreshAll 執行 I/O 繫結操作，但未使用 async/await 模式。",
+          "suggestion": "將方法簽章改為 public async Task RefreshAllAsync()，並使用 await Task.WhenAll(tasks) 取代 Task.WaitAll(tasks)。",
           "expect": "keep"
         }
       ]
@@ -996,7 +996,23 @@
           "endLine": 16,
           "category": "Remove cache entries by key",
           "message": "方法 ChangePriceAsync 更新了資料庫中的價格，但未顯式移除快取中的對應項目。根據規範，當基礎資料變更時，必須呼叫 HybridCache.RemoveAsync 來移除快取項目。",
-          "suggestion": "在執行 command.ExecuteNonQueryAsync() 之後，加入呼叫 cache.RemoveAsync($\"price:{productId}\") 以確保快取與資料庫同步。",
+          "suggestion": "在執行 command.ExecuteNonQueryAsync() 之後，加入 cache.RemoveAsync($\"price:{productId}\") 的呼叫以清除快取。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 9,
+          "endLine": 16,
+          "category": "Remove cache entries by key",
+          "message": "方法 ChangePriceAsync 更新了資料庫，但未顯式移除快取項目。根據規範，當基礎資料變更時，必須呼叫 HybridCache.RemoveAsync 來移除快取項目。",
+          "suggestion": "在執行 command.ExecuteNonQueryAsync() 之後，加入 cache.RemoveAsync($\"price:{productId}\") 以清除對應的快取項目。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 9,
+          "endLine": 16,
+          "category": "Remove cache entries by key",
+          "message": "方法 ChangePriceAsync 更新了資料庫中的價格，但未顯式移除快取中的對應項目。根據規範，當基礎資料發生變化時，必須呼叫 HybridCache.RemoveAsync 來移除快取項目。",
+          "suggestion": "在執行 command.ExecuteNonQueryAsync() 之後，加入 cache.RemoveAsync($\"price:{productId}\") 的呼叫以清除快取。",
           "expect": "keep"
         },
         {
@@ -1004,7 +1020,7 @@
           "endLine": 16,
           "category": "Remove cache entries by key",
           "message": "方法 ChangePriceAsync 更新了資料庫，但未顯式移除快取項目。根據規範，當基礎資料變更時，必須呼叫 HybridCache.RemoveAsync 來移除快取。",
-          "suggestion": "在執行 command.ExecuteNonQueryAsync() 之後，加入 cache.RemoveAsync($\"price:{productId}\") 以清除對應的快取項目。",
+          "suggestion": "在執行 command.ExecuteNonQueryAsync() 之後，加入 cache.RemoveAsync($\"price:{productId}\") 的呼叫以清除快取。",
           "expect": "keep"
         },
         {
@@ -1013,22 +1029,6 @@
           "category": "Remove cache entries by key",
           "message": "方法 ChangePriceAsync 更新了資料庫，但未顯式移除快取項目。根據規範，當基礎資料變更時，應呼叫 HybridCache.RemoveAsync 來移除快取項目。",
           "suggestion": "在更新資料庫後，請加入呼叫 cache.RemoveAsync() 以移除對應的快取金鑰。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 9,
-          "endLine": 16,
-          "category": "Remove cache entries by key",
-          "message": "方法變更了資料卻未明確移除快取項目。根據規範，當快取項目的基礎資料發生變化時，應呼叫 Microsoft.Extensions.Caching.Hybrid.HybridCache.RemoveAsync 來明確移除該項目。",
-          "suggestion": "在執行資料庫更新後，請加入 cache.RemoveAsync($\"price:{productId}\") 的呼叫以清除快取。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 9,
-          "endLine": 16,
-          "category": "Remove cache entries by key",
-          "message": "此方法更新了資料庫中的資料，但未顯式移除快取中的對應項目。根據規範，當快取項目的基礎資料發生變化時，應呼叫 HybridCache.RemoveAsync 來移除該項目。",
-          "suggestion": "在執行 command.ExecuteNonQueryAsync() 之後，加入 cache.RemoveAsync($\"price:{productId}\") 以清除快取。",
           "expect": "keep"
         }
       ]
@@ -1053,43 +1053,43 @@
       ],
       "findings": [
         {
+          "startLine": 8,
+          "endLine": 13,
+          "category": "Remove cache entries by key",
+          "message": "方法 RenameAsync 更新了資料庫中的產品名稱，但未顯式移除或更新快取中的對應項目。根據規範，當快取項目的基礎資料發生變化時，應呼叫 Microsoft.Extensions.Caching.Hybrid.HybridCache.RemoveAsync 來移除該項目。",
+          "suggestion": "在 db.SaveChangesAsync() 之前或之後，注入 HybridCache 服務並呼叫 RemoveAsync 方法，以移除 key 為 'product:{id}:name' 的快取項目。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 8,
+          "endLine": 13,
+          "category": "Remove cache entries by key",
+          "message": "RenameAsync 方法更新了資料，但未明確移除快取項目。",
+          "suggestion": "請呼叫 HybridCache.RemoveAsync 來移除對應的快取金鑰。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 8,
+          "endLine": 13,
+          "category": "Remove cache entries by key",
+          "message": "RenameAsync 方法更新了資料庫中的產品名稱，但未顯式移除或更新快取項目。根據規範，當快取項目的基礎資料發生變化時，必須呼叫 Microsoft.Extensions.Caching.Hybrid.HybridCache.RemoveAsync 來顯式移除該項目。",
+          "suggestion": "在 db.SaveChangesAsync() 之前或之後，注入 HybridCache 服務並呼叫 RemoveAsync 方法，傳入對應的快取金鑰（例如 \"product:{id}:name\"）以確保快取與資料庫同步。",
+          "expect": "keep"
+        },
+        {
           "startLine": 12,
           "endLine": 12,
           "category": "Remove cache entries by key",
-          "message": "當基礎資料變更時，應明確呼叫 Microsoft.Extensions.Caching.Hybrid.HybridCache.RemoveAsync 來移除快取項目。目前的程式碼僅更新了資料庫，未處理快取一致性。",
-          "suggestion": "在 db.SaveChangesAsync() 之後，加入呼叫 cache.RemoveAsync() 或 HybridCache.RemoveAsync() 以移除過期的快取項目。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 12,
-          "endLine": 12,
-          "category": "Remove cache entries by key",
-          "message": "當基礎資料變更時，應明確呼叫 Microsoft.Extensions.Caching.Hybrid.HybridCache.RemoveAsync 來移除快取項目。目前的程式碼僅儲存資料庫變更，未處理快取一致性。",
-          "suggestion": "在 db.SaveChangesAsync() 之前或之後，加入對 HybridCache 的 RemoveAsync 呼叫以清除對應的快取金鑰。",
+          "message": "當基礎資料變更時，應明確移除快取項目。此程式碼僅儲存資料庫變更，未呼叫 HybridCache.RemoveAsync 來移除或更新快取。",
+          "suggestion": "在 db.SaveChangesAsync() 之前或之後，加入 cache.RemoveAsync(\"product:\" + id + \":name\") 以清除過期的快取項目。",
           "expect": "keep"
         },
         {
           "startLine": 8,
           "endLine": 13,
           "category": "Remove cache entries by key",
-          "message": "RenameAsync 方法更新了資料，但未顯式呼叫 HybridCache.RemoveAsync 來移除快取條目。",
-          "suggestion": "在 SaveChangesAsync 之前或之後，呼叫注入的 HybridCache 實例的 RemoveAsync 方法來移除對應的快取鍵。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 8,
-          "endLine": 13,
-          "category": "Remove cache entries by key",
-          "message": "方法 RenameAsync 更新了資料庫中的產品名稱，但未顯式移除或更新快取中的對應項目。根據規範，當快取項目的基礎資料發生變化時，應呼叫 Microsoft.Extensions.Caching.Hybrid.HybridCache.RemoveAsync 來明確移除該項目。",
-          "suggestion": "在 db.SaveChangesAsync() 之前或之後，注入 HybridCache 服務並呼叫 RemoveAsync 方法，以移除 key 為 \"product:{id}:name\" 的快取項目。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 8,
-          "endLine": 13,
-          "category": "Remove cache entries by key",
-          "message": "方法 RenameAsync 更新了資料，但未顯式移除快取項目。根據規範，當基礎資料發生變化時，應呼叫 Microsoft.Extensions.Caching.Hybrid.HybridCache.RemoveAsync 來移除該條目。",
-          "suggestion": "在 db.SaveChangesAsync() 之前或之後，注入 HybridCache 服務並呼叫 RemoveAsync 方法以移除對應的快取金鑰。",
+          "message": "RenameAsync 方法更新了資料，但未顯式移除或更新快取條目。",
+          "suggestion": "在保存更改後，應呼叫 HybridCache.RemoveAsync 來移除對應的快取條目。",
           "expect": "keep"
         }
       ]
@@ -1108,7 +1108,7 @@
           "endLine": 1,
           "category": "Names of Classes, Structs, and Interfaces",
           "message": "類別名稱不應包含前綴（例如 \"C\"）。",
-          "suggestion": "請移除類別名稱中的 'C' 前綴，將其改為 'Customer'。",
+          "suggestion": "請移除類別名稱中的 'C' 前綴，改為 'Customer'。",
           "expect": "keep"
         },
         {
@@ -1116,7 +1116,7 @@
           "endLine": 1,
           "category": "Using Abbreviations and Acronyms",
           "message": "識別符名稱中使用了縮寫 'C'。",
-          "suggestion": "請移除類別名稱前的 'C' 前綴，直接使用 'Customer'。",
+          "suggestion": "請移除前綴 'C'，將類型名稱改為 'Customer'。",
           "expect": "keep"
         },
         {
@@ -1158,16 +1158,16 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Names of Classes, Structs, and Interfaces",
-          "message": "類別名稱應使用名詞或名詞片語，但 'ProcessOrders' 是動詞片語結構。",
-          "suggestion": "將類別名稱改為名詞或名詞片語，例如 'OrderProcessor'。",
+          "message": "類別名稱應使用名詞或名詞片語，但 'ProcessOrders' 被視為動詞片語。",
+          "suggestion": "將類別名稱改為名詞形式，例如 'OrderProcessor' 或 'OrderProcessing'。",
           "expect": "keep"
         },
         {
           "startLine": 1,
           "endLine": 1,
           "category": "Names of Classes, Structs, and Interfaces",
-          "message": "類別名稱應使用名詞或名詞片語，但 'ProcessOrders' 被視為動詞片語。",
-          "suggestion": "將類別名稱改為名詞或名詞片語，例如 'OrderProcessor' 或 'OrderProcessing'。",
+          "message": "類別名稱應使用名詞或名詞片語，而非動詞片語。",
+          "suggestion": "將類別名稱改為名詞形式，例如 'OrderProcessor' 或 'Orders'。",
           "expect": "keep"
         },
         {
@@ -1182,8 +1182,8 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Names of Classes, Structs, and Interfaces",
-          "message": "類別名稱應使用名詞或名詞片語，而非動詞片語。",
-          "suggestion": "將類別名稱改為名詞形式，例如 'OrderProcessor' 或 'Orders'。",
+          "message": "類別名稱應使用名詞或名詞片語，但 'ProcessOrders' 是動詞片語結構。",
+          "suggestion": "將類別名稱改為名詞或名詞片語，例如 'OrderProcessor'。",
           "expect": "keep"
         },
         {
@@ -1209,24 +1209,16 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Names of Classes, Structs, and Interfaces",
-          "message": "類別名稱應使用名詞或名詞片語，但 'ValidateInput' 是動詞片語。",
-          "suggestion": "請將類別名稱改為名詞或名詞片語，例如 'ValidationInput' 或 'InputValidator'（若視為物件）。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Names of Classes, Structs, and Interfaces",
           "message": "類別名稱應使用名詞或名詞片語，而非動詞片語。",
-          "suggestion": "將 'ValidateInput' 改為名詞形式，例如 'ValidationInput' 或 'InputValidator'（若視為實作驗證的類別）。",
+          "suggestion": "將 'ValidateInput' 改為名詞或名詞片語，例如 'ValidationResult' 或 'InputValidator'（若視為實體）或 'ValidatedInput'。",
           "expect": "keep"
         },
         {
           "startLine": 1,
           "endLine": 1,
           "category": "Names of Classes, Structs, and Interfaces",
-          "message": "類別名稱應為名詞或名詞片語，但 ValidateInput 是動詞片語。",
-          "suggestion": "將類別名稱改為名詞或名詞片語，例如 InputValidator。",
+          "message": "類別名稱應使用名詞或名詞片語，但 'ValidateInput' 是動詞片語。",
+          "suggestion": "請將類別名稱改為名詞或名詞片語，例如 'ValidationInput' 或 'InputValidator'。",
           "expect": "keep"
         },
         {
@@ -1235,6 +1227,14 @@
           "category": "Names of Classes, Structs, and Interfaces",
           "message": "類別名稱應為名詞或名詞片語，但 'ValidateInput' 是動詞片語。",
           "suggestion": "請將類別名稱改為名詞或名詞片語，例如 'ValidationInput' 或 'InputValidator'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Names of Classes, Structs, and Interfaces",
+          "message": "類別名稱應為名詞或名詞片語，但 ValidateInput 是動詞片語。",
+          "suggestion": "將類別名稱改為名詞或名詞片語，例如 InputValidator。",
           "expect": "keep"
         },
         {
@@ -1290,6 +1290,14 @@
           "startLine": 1,
           "endLine": 8,
           "category": "Thread safety",
+          "message": "Basket 類別持有共享的可變狀態 (_items)，但未實作同步邏輯以確保執行緒安全。",
+          "suggestion": "請在存取或修改 _items 時加入鎖定機制 (例如 lock 語句) 或使用 ThreadSafe 集合，以確保執行緒安全。",
+          "expect": "knownFalsePositive"
+        },
+        {
+          "startLine": 1,
+          "endLine": 8,
+          "category": "Thread safety",
           "message": "Basket 類別持有共享的可變狀態 (_items)，但未實例化同步邏輯以確保執行緒安全。",
           "suggestion": "請在存取 _items 時加入鎖定機制 (例如 lock) 或使用 ThreadSafe 集合，以確保多執行緒環境下的安全性。",
           "expect": "knownFalsePositive"
@@ -1315,16 +1323,16 @@
           "startLine": 6,
           "endLine": 9,
           "category": "The main `GetOrCreateAsync` overload",
-          "message": "建議使用無狀態的 GetOrCreateAsync 多載。",
-          "suggestion": "請改用符合 guideline 範例的無狀態多載呼叫方式。",
+          "message": "建議使用 GetOrCreateAsync 的無狀態多載。",
+          "suggestion": "請改用符合 guideline 範例的無狀態 GetOrCreateAsync 多載。",
           "expect": "knownFalsePositive"
         },
         {
           "startLine": 6,
           "endLine": 9,
           "category": "The main `GetOrCreateAsync` overload",
-          "message": "建議使用 GetOrCreateAsync 的無狀態多載。",
-          "suggestion": "請改用符合 guideline 範例的無狀態 GetOrCreateAsync 多載。",
+          "message": "建議使用無狀態的 GetOrCreateAsync 多載。",
+          "suggestion": "請改用符合 guideline 範例的無狀態多載呼叫方式。",
           "expect": "knownFalsePositive"
         }
       ]
@@ -1578,9 +1586,17 @@
           "startLine": 3,
           "endLine": 10,
           "category": "The DbContext lifetime",
+          "message": "DashboardService 類別持有 DbContext 的參考，但未實作 IDisposable 或在適當時機處置該上下文，這違反了規範中關於在使用後必須處置 DbContext 以釋放非託管資源和取消註冊事件的規定。",
+          "suggestion": "請讓 DashboardService 實作 IDisposable 介面，並在 Dispose 方法中處置注入的 ShopContext (db)，或者確保在服務的生命週期結束時正確處置上下文。",
+          "expect": "reject"
+        },
+        {
+          "startLine": 3,
+          "endLine": 10,
+          "category": "The DbContext lifetime",
           "message": "DashboardService 類別持有 DbContext 的參考，但未實作 IDisposable 或在適當時機處置該上下文，這違反了必須在用完後處置 DbContext 以釋放非託管資源和取消註冊事件的規範。",
-          "suggestion": "請讓 DashboardService 實作 IDisposable 介面，並在 Dispose 方法中處置 db (ShopContext) 參數或依賴注入容器提供的上下文。",
-          "expect": "knownFalsePositive"
+          "suggestion": "請讓 DashboardService 實作 IDisposable 介面，並在 Dispose 方法中處置注入的 ShopContext (db)，或者確保呼叫端負責處置該服務及其內部的上下文。",
+          "expect": "reject"
         },
         {
           "startLine": 3,
@@ -1588,7 +1604,7 @@
           "category": "The DbContext lifetime",
           "message": "DashboardService 類別持有 DbContext 的參考，但未實作 IDisposable 或在適當時機處置該上下文，這違反了必須在使用的後期處置 DbContext 以釋放非託管資源和取消註冊事件的規範。",
           "suggestion": "請讓 DashboardService 實作 IDisposable 介面，並在 Dispose 方法中處置 db (ShopContext) 參數或依賴注入容器提供的上下文。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 3,
@@ -1596,6 +1612,34 @@
           "category": "The DbContext lifetime",
           "message": "DashboardService 類別持有 DbContext (ShopContext) 的參考，但未實作 IDisposable 或在適當時機處置該上下文。這違反了規範中關於在使用後必須處置 DbContext 以釋放非託管資源和取消註冊事件的規定。",
           "suggestion": "請讓 DashboardService 實作 IDisposable 介面，並在 Dispose 方法中處置 db (ShopContext) 參數或依賴注入容器提供的上下文。",
+          "expect": "reject"
+        }
+      ]
+    },
+    {
+      "id": "clean-dedicated-lock",
+      "code": [
+        "public sealed class Inventory",
+        "{",
+        "    private readonly Lock _sync = new();",
+        "    private int _count;",
+        "",
+        "    public void Add(int quantity)",
+        "    {",
+        "        lock (_sync)",
+        "        {",
+        "            _count += quantity;",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "findings": [
+        {
+          "startLine": 8,
+          "endLine": 11,
+          "category": "General recommendations",
+          "message": "建議使用 System.Threading.Interlocked 類別進行簡單的狀態變更，而不是使用 lock 語句。",
+          "suggestion": "將 lock 區塊內的 _count += quantity 替換為 System.Threading.Interlocked.Add(ref _count, quantity)。",
           "expect": "knownFalsePositive"
         }
       ]
@@ -1735,6 +1779,22 @@
         "}"
       ],
       "findings": [
+        {
+          "startLine": 1,
+          "endLine": 6,
+          "category": "Thread safety",
+          "message": "ErrorCatalog 是一個持有共享可變狀態 (Dictionary) 的類別，但缺乏執行緒安全機制。根據規範，任何持有共享可變狀態的服務（特別是單例）都必須實作自己的同步邏輯，以確保在多個執行緒併發訪問時的安全。",
+          "suggestion": "請為 ErrorCatalog 添加同步機制（例如使用 lock 語句、ConcurrentDictionary 或 ImmutableDictionary），或者確保該服務僅由單一執行緒訪問。",
+          "expect": "knownFalsePositive"
+        },
+        {
+          "startLine": 1,
+          "endLine": 6,
+          "category": "Thread safety",
+          "message": "ErrorCatalog 是一個可能作為單例使用的類別，它持有可變的共享狀態 (_messages)，但未實作任何同步邏輯以確保執行緒安全。",
+          "suggestion": "請在 _messages 欄位上加入 lock 語句或使用 ConcurrentDictionary，或改用不可變的資料結構來確保執行緒安全。",
+          "expect": "knownFalsePositive"
+        },
         {
           "startLine": 1,
           "endLine": 6,
@@ -2107,6 +2167,22 @@
         {
           "startLine": 3,
           "endLine": 14,
+          "category": "The DbContext lifetime",
+          "message": "InvoiceExport 類別持有 BillingContext 的參考，但未實作 IDisposable 或在適當時機處置該 Context，這違反了必須在用完後處置 DbContext 以釋放非受控資源和取消註冊事件的規範。",
+          "suggestion": "讓 InvoiceExport 實作 IDisposable，並在 Dispose 方法中處置 db (BillingContext)。",
+          "expect": "reject"
+        },
+        {
+          "startLine": 3,
+          "endLine": 14,
+          "category": "The DbContext lifetime",
+          "message": "InvoiceExport 類別持有 BillingContext 的參考，但未實作 IDisposable 或在適當時機處置該 Context，這違反了 EF Core 關於 DbContext 生命週期的規範。",
+          "suggestion": "請讓 InvoiceExport 實作 IDisposable 介面，並在 Dispose 方法中呼叫 db.Dispose()，或者確保在使用完後由外部呼叫者負責處置該上下文。",
+          "expect": "reject"
+        },
+        {
+          "startLine": 3,
+          "endLine": 14,
           "category": "Asynchronous programming",
           "message": "此方法為同步實作，且內部呼叫了會阻塞執行緒的 .ToList()。根據規範，為了應用程式的可擴展性，應使用非同步 API 而非同步 API。",
           "suggestion": "將方法改為非同步 (例如回傳 Task<List<string>> 並命名為 BuildLinesAsync)，並使用 EF Core 的非同步查詢方法 (如 ToListAsync)。",
@@ -2203,6 +2279,14 @@
         "}"
       ],
       "findings": [
+        {
+          "startLine": 9,
+          "endLine": 12,
+          "category": "Guidelines",
+          "message": "鎖定區塊內執行了外部 API 呼叫，導致持有鎖定的時間過長。",
+          "suggestion": "請將 GetQuote 呼叫移至鎖定區塊之外，僅在更新共用狀態時才獲取鎖定。",
+          "expect": "knownFalsePositive"
+        },
         {
           "startLine": 9,
           "endLine": 12,
@@ -2345,6 +2429,14 @@
           "startLine": 11,
           "endLine": 11,
           "category": "Language guidelines",
+          "message": "介面中的 'Deliver' 方法代表 I/O 操作，應定義為非同步方法。",
+          "suggestion": "將介面方法簽章改為 'Task DeliverAsync(...)' 以符合非同步 I/O 的最佳做法。",
+          "expect": "knownFalsePositive"
+        },
+        {
+          "startLine": 11,
+          "endLine": 11,
+          "category": "Language guidelines",
           "message": "此介面方法涉及 I/O 操作，應定義為非同步方法。",
           "suggestion": "將介面方法簽章改為 'Task DeliverAsync(...)' 以符合非同步規範。",
           "expect": "knownFalsePositive"
@@ -2422,6 +2514,14 @@
         "}"
       ],
       "findings": [
+        {
+          "startLine": 3,
+          "endLine": 17,
+          "category": "Disposal of services",
+          "message": "根據規範，從容器解析的服務不應由開發人員處置，因為容器會負責清理。此類別實作了 IDisposable 並公開了 Dispose 方法，這暗示它可能被手動處置，違反了「服務不應由開發人員處置」的原則。",
+          "suggestion": "如果此類別是作為服務註冊在容器中，請確保容器管理其生命週期，或者考慮移除公共的 Dispose 實作（若僅依賴容器的自動清理）。",
+          "expect": "knownFalsePositive"
+        },
         {
           "startLine": 3,
           "endLine": 17,
@@ -2514,6 +2614,22 @@
           "startLine": 7,
           "endLine": 11,
           "category": "Review guidelines for in-memory caching",
+          "message": "程式碼未設定快取項目的大小限制。根據規範，開發者有責任使用 SetSize、Size 或 SizeLimit 來限制快取大小，因為 ASP.NET Core 執行階段不會根據記憶體壓力自動限制快取大小。",
+          "suggestion": "請在快取項目中設定大小限制，例如使用 entry.SetSize() 方法指定該項目佔用的記憶體單位數量。",
+          "expect": "knownFalsePositive"
+        },
+        {
+          "startLine": 7,
+          "endLine": 11,
+          "category": "Review guidelines for in-memory caching",
+          "message": "未設定快取大小限制。",
+          "suggestion": "請使用 SetSize 或 SizeLimit 來限制快取的大小，以防止記憶體無限增長。",
+          "expect": "knownFalsePositive"
+        },
+        {
+          "startLine": 7,
+          "endLine": 11,
+          "category": "Review guidelines for in-memory caching",
           "message": "程式碼未設定快取大小限制。根據規範，開發者有責任使用 SetSize、Size 或 SizeLimit 來限制快取大小，因為 ASP.NET Core 執行階段不會根據記憶體壓力自動限制快取大小。",
           "suggestion": "請在快取項目上呼叫 entry.SetSize() 或使用其他機制來限制快取大小，以符合規範要求。",
           "expect": "knownFalsePositive"
@@ -2556,6 +2672,33 @@
           "message": "識別符名稱使用了縮寫 \"Sms\"。",
           "suggestion": "請考慮使用完整單字 \"ShortMessage\" 或確認該縮寫是否為廣泛接受的例外情況。",
           "expect": "reject"
+        }
+      ]
+    },
+    {
+      "id": "clean-operator-left-right",
+      "code": [
+        "public readonly record struct Money(decimal Amount, string Currency)",
+        "{",
+        "    public static Money operator +(Money left, Money right)",
+        "    {",
+        "        if (left.Currency != right.Currency)",
+        "        {",
+        "            throw new InvalidOperationException(\"Currencies differ.\");",
+        "        }",
+        "",
+        "        return new Money(left.Amount + right.Amount, left.Currency);",
+        "    }",
+        "}"
+      ],
+      "findings": [
+        {
+          "startLine": 3,
+          "endLine": 11,
+          "category": "Index",
+          "message": "運算子應使用表達式主體。",
+          "suggestion": "將運算子改寫為表達式主體形式，例如：public static Money operator +(Money left, Money right) => new Money(left.Amount + right.Amount, left.Currency);",
+          "expect": "knownFalsePositive"
         }
       ]
     },
@@ -2656,22 +2799,6 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Using Abbreviations and Acronyms",
-          "message": "識別符名稱中使用了縮寫 'Args'，違反了不得使用縮寫或簡寫的原則。",
-          "suggestion": "請將 'EventArgs' 改為 'EventArguments' 以符合規範。",
-          "expect": "knownFalsePositive"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Using Abbreviations and Acronyms",
-          "message": "識別符名稱中使用了縮寫 'Args'，違反了不使用縮寫或簡寫的原則。",
-          "suggestion": "請將 'EventArgs' 改為完整的 'EventArguments'（例如：OrderShippedEventArguments），以符合不使用縮寫的規範。",
-          "expect": "knownFalsePositive"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Using Abbreviations and Acronyms",
           "message": "識別字名稱中使用了縮寫 'Args'，違反了不使用縮寫或簡寫的原則。",
           "suggestion": "請將 'EventArgs' 改為 'EventArguments' 以符合規範。",
           "expect": "knownFalsePositive"
@@ -2680,7 +2807,15 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Using Abbreviations and Acronyms",
-          "message": "識別字名稱中使用了縮寫 'Args'，違反了不使用縮寫的規範。",
+          "message": "識別符名稱中使用了縮寫 'Args'，違反了不使用縮寫或簡寫的原則。",
+          "suggestion": "請將 'EventArgs' 改為完整的 'EventArguments'（若為標準基類則無法更改，但根據此特定規範應避免使用縮寫）。",
+          "expect": "knownFalsePositive"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Using Abbreviations and Acronyms",
+          "message": "識別符名稱中使用了縮寫 'Args'，違反了不使用縮寫的規範。",
           "suggestion": "請將 'EventArgs' 改為 'EventArguments' 以符合不使用縮寫的規定。",
           "expect": "knownFalsePositive"
         },
@@ -2690,6 +2825,22 @@
           "category": "Using Abbreviations and Acronyms",
           "message": "識別字名稱中使用了縮寫 'Args'，違反了不使用縮寫或簡寫的規範。",
           "suggestion": "請將 'EventArgs' 改為 'EventArguments' 以符合不使用縮寫的規範。",
+          "expect": "knownFalsePositive"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Using Abbreviations and Acronyms",
+          "message": "識別符名稱中使用了縮寫 'Args'，違反了不得使用縮寫或簡寫的原則。",
+          "suggestion": "請將 'EventArgs' 改為 'EventArguments' 以符合規範。",
+          "expect": "knownFalsePositive"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Using Abbreviations and Acronyms",
+          "message": "識別字名稱中使用了縮寫 'Args'，違反了不使用縮寫的規範。",
+          "suggestion": "請將 'EventArgs' 改為 'EventArguments' 以符合不使用縮寫的規定。",
           "expect": "knownFalsePositive"
         },
         {
@@ -2995,6 +3146,14 @@
         {
           "startLine": 6,
           "endLine": 9,
+          "category": "Recommendations for class libraries",
+          "message": "程式碼使用了 Parallel.For 進行並行計算，這引入了執行緒同步的開銷。根據規範，應盡量避免需要同步的情況，因為不必要的同步會降低效能並增加死鎖風險。對於簡單的總和計算，使用單執行緒迴圈即可避免這些問題。",
+          "suggestion": "考慮將 Parallel.For 替換為普通的 for 或 foreach 迴圈，除非資料量非常大且證明並行處理能顯著提升效能。這樣可以避免同步開銷。",
+          "expect": "knownFalsePositive"
+        },
+        {
+          "startLine": 6,
+          "endLine": 9,
           "category": "Avoid Writing to Shared Memory Locations",
           "message": "在平行迴圈中寫入共享記憶體位置可能導致競爭條件，建議使用 ThreadLocal 變數來儲存每個執行緒的狀態。",
           "suggestion": "考慮改用 Parallel.For 的 ThreadLocal 多載，將累加邏輯移至每個執行緒的本機狀態，最後再合併結果。",
@@ -3131,17 +3290,41 @@
           "startLine": 3,
           "endLine": 8,
           "category": "The DbContext lifetime",
-          "message": "NewsletterService 類別持有 CrmContext (DbContext) 的參考，但未實作 IDisposable 或未確保在用完後處置該 Context。這違反了規範中關於必須在用完後處置 DbContext 以釋放非受控資源和取消註冊事件的規定。",
-          "suggestion": "請讓 NewsletterService 實作 IDisposable 介面，並在 Dispose 方法中處置 CrmContext，或者確保呼叫端在使用完畢後處置該服務或上下文。",
-          "expect": "knownFalsePositive"
+          "message": "NewsletterService 類別持有 DbContext 的參考，但未實作 IDisposable 或在適當時機處置該上下文，這違反了必須在使用的 DbContext 上進行處置以釋放非託管資源和取消註冊事件的規範。",
+          "suggestion": "請讓 NewsletterService 實作 IDisposable 介面，並在 Dispose 方法中處置 CrmContext (db)，或者確保呼叫端在使用完畢後處置該服務或上下文。",
+          "expect": "reject"
         },
         {
           "startLine": 3,
           "endLine": 8,
           "category": "The DbContext lifetime",
-          "message": "NewsletterService 類別持有 DbContext 的參考，但未實作 IDisposable 或在適當時機處置該上下文，這違反了必須在使用的 DbContext 上進行處置以釋放非託管資源和取消註冊事件的規範。",
-          "suggestion": "請讓 NewsletterService 實作 IDisposable 介面，並在 Dispose 方法中處置 db (CrmContext) 參數或依賴注入容器提供的上下文。",
-          "expect": "knownFalsePositive"
+          "message": "NewsletterService 類別持有 CrmContext (DbContext) 的參考，但未實作 IDisposable 或在適當時機處置該 Context。這違反了規範中關於在使用後必須處置 DbContext 以釋放非受控資源和取消註冊事件的規定。",
+          "suggestion": "請讓 NewsletterService 實作 IDisposable 介面，並在 Dispose 方法中處置注入的 CrmContext，或者確保呼叫端在不再需要服務時處置該服務。",
+          "expect": "reject"
+        },
+        {
+          "startLine": 3,
+          "endLine": 8,
+          "category": "The DbContext lifetime",
+          "message": "NewsletterService 類別持有 CrmContext 的參考，但未實作 IDisposable 或在適當時機處置該 Context，這違反了 EF Core 指南中關於必須在用完後處置 DbContext 以釋放非託管資源和取消註冊事件的規定。",
+          "suggestion": "請讓 NewsletterService 實作 IDisposable 介面，並在 Dispose 方法中處置 db (CrmContext)。或者確保呼叫端負責處置該服務或上下文。",
+          "expect": "reject"
+        },
+        {
+          "startLine": 3,
+          "endLine": 8,
+          "category": "The DbContext lifetime",
+          "message": "DbContext 實例未被正確處置。根據規範，使用後必須處置 DbContext 以釋放非託管資源並取消註冊事件，防止記憶體洩漏。",
+          "suggestion": "讓 NewsletterService 實作 IDisposable 介面，並在 Dispose 方法中處置 db (CrmContext)。",
+          "expect": "reject"
+        },
+        {
+          "startLine": 3,
+          "endLine": 8,
+          "category": "The DbContext lifetime",
+          "message": "NewsletterService 類別持有 CrmContext (DbContext) 的參考，但未實作 IDisposable 或未確保在用完後處置該 Context。這違反了規範中關於必須在用完後處置 DbContext 以釋放非受控資源和取消註冊事件的規定。",
+          "suggestion": "請讓 NewsletterService 實作 IDisposable 介面，並在 Dispose 方法中處置 db (CrmContext)。或者確保呼叫端在使用完服務後處置它，但通常服務本身應負責管理其依賴項的生命週期。",
+          "expect": "reject"
         },
         {
           "startLine": 3,
@@ -3149,7 +3332,7 @@
           "category": "The DbContext lifetime",
           "message": "NewsletterService 類別持有 DbContext 的參考，但未實作 IDisposable 或在適當時機處置該上下文，這違反了必須在使用的 DbContext 後進行處置以釋放非託管資源和取消註冊事件的規範。",
           "suggestion": "請讓 NewsletterService 實作 IDisposable 介面，並在 Dispose 方法中處置 db (CrmContext) 參數或依賴注入容器提供的上下文。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         }
       ]
     },
@@ -3426,6 +3609,14 @@
       ],
       "findings": [
         {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Names of Fields",
+          "message": "靜態欄位名稱不應使用前綴 's_'。",
+          "suggestion": "請移除 's_' 前綴，將欄位名稱改為 '_created' 或直接使用 'created'（視內部命名慣例而定，但絕對不能是 's_'）。",
+          "expect": "knownFalsePositive"
+        },
+        {
           "startLine": 1,
           "endLine": 14,
           "category": "Design services for dependency injection",
@@ -3549,7 +3740,15 @@
           "endLine": 11,
           "category": "Language guidelines",
           "message": "應使用更具體的例外類型以提供有意義的錯誤訊息。",
-          "suggestion": "請改用更特定的例外類別（例如自訂的 ShipmentDispatchException 或相關的業務邏輯例外）。",
+          "suggestion": "請改用更明確的自訂例外類型或 .NET 提供的特定例外類型（例如 ArgumentException、InvalidOperationException 的子類別等），而非通用的 InvalidOperationException。",
+          "expect": "knownFalsePositive"
+        },
+        {
+          "startLine": 11,
+          "endLine": 11,
+          "category": "Language guidelines",
+          "message": "應使用特定的例外類型以提供有意義的錯誤訊息，而非通用的 InvalidOperationException。",
+          "suggestion": "建立並使用自訂的特定例外類別（例如 ShipmentAlreadyDispatchedException）。",
           "expect": "knownFalsePositive"
         }
       ]
@@ -3573,40 +3772,40 @@
           "startLine": 3,
           "endLine": 9,
           "category": "Names of Common Types",
-          "message": "類別名稱 'Orders' 未遵循規範，應加上字尾 'Collection'。",
-          "suggestion": "將類別名稱改為 'OrdersCollection' 以符合命名慣例。",
+          "message": "類別名稱 'Orders' 未遵循常見集合類型的命名規範，應加上字尾 'Collection'。",
+          "suggestion": "將類別名稱改為 'OrdersCollection' 以符合 'Collection' 字尾的規範。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Names of Common Types",
+          "message": "類型名稱 'Orders' 未遵循命名規範，缺少 'Collection' 後綴。",
+          "suggestion": "請將類型名稱更改為以 'Collection' 結尾的名稱，例如 'OrdersCollection'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Names of Common Types",
+          "message": "類別名稱 'Orders' 未遵循命名規範，因為它實作了 IEnumerable 但沒有加上 'Collection' 後綴。",
+          "suggestion": "將類別名稱改為 'OrdersCollection' 以符合 'Collection' 後綴的要求。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 9,
           "category": "Names of Common Types",
-          "message": "類別名稱 'Orders' 未遵循命名慣例，缺少 'Collection' 後綴。",
-          "suggestion": "將類別名稱改為 'OrdersCollection' 以符合規範。",
+          "message": "類別名稱 'Orders' 未遵循規範，應加上字尾 'Collection'。",
+          "suggestion": "將類別名稱改為 'OrdersCollection' 以符合命名規範。",
           "expect": "keep"
         },
         {
           "startLine": 3,
-          "endLine": 3,
-          "category": "Names of Common Types",
-          "message": "類別名稱 'Orders' 未遵循常見集合類型的命名規範，應加上 'Collection' 後綴。",
-          "suggestion": "將類別名稱改為 'OrdersCollection' 以符合 'Collection' 後綴的命名要求。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
+          "endLine": 9,
           "category": "Names of Common Types",
           "message": "類別名稱 'Orders' 未遵循命名慣例，應加上字尾 'Collection'。",
           "suggestion": "將類別名稱改為 'OrdersCollection' 以符合規範。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Names of Common Types",
-          "message": "類別名稱 'Orders' 未遵循常見集合類型的命名規範，應加上後綴 'Collection'。",
-          "suggestion": "將類別名稱改為 'OrdersCollection' 以符合命名慣例。",
           "expect": "keep"
         }
       ]
@@ -3625,7 +3824,31 @@
           "endLine": 3,
           "category": "Names of Properties",
           "message": "集合屬性應使用描述集合中項目的複數片語命名，而不是使用單數片語後接 \"List\" 或 \"Collection\"。",
-          "suggestion": "將屬性名稱改為複數形式，例如 \"Tags\"。",
+          "suggestion": "將屬性名稱從 \"TagArray\" 改為複數形式 \"Tags\"。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Names of Properties",
+          "message": "屬性名稱應使用描述集合中項目的複數片語，而不是以單數片語加上 \"List\" 或 \"Collection\"（此處為 \"Array\"）。",
+          "suggestion": "將屬性名稱從 \"TagArray\" 改為複數形式 \"Tags\"。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Names of Properties",
+          "message": "集合屬性應使用描述集合中項目的複數片語命名，而不是使用單數片語後接 'List' 或 'Collection'。",
+          "suggestion": "將 'TagArray' 改為複數形式的名稱，例如 'Tags'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Names of Properties",
+          "message": "集合屬性應使用描述集合中項目的複數片語命名，而不是使用單數片語加上 \"List\" 或 \"Collection\"。",
+          "suggestion": "將屬性名稱從 \"TagArray\" 改為複數形式 \"Tags\"。",
           "expect": "keep"
         },
         {
@@ -3634,30 +3857,6 @@
           "category": "Names of Properties",
           "message": "屬性名稱應使用描述集合中項目的複數片語，而不是使用單數片語後接 \"List\" 或 \"Collection\"（此處為 \"Array\"）。",
           "suggestion": "將屬性名稱改為複數形式，例如 \"Tags\"。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Names of Properties",
-          "message": "集合屬性應使用描述集合中項目的複數片語命名，而不是使用單數片語後接 \"List\" 或 \"Collection\"（此處為 \"Array\"）。",
-          "suggestion": "將屬性名稱從 \"TagArray\" 改為複數形式 \"Tags\"。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Names of Properties",
-          "message": "集合屬性應使用描述集合中項目的複數片語命名，而不是使用單數片語加上 \"List\" 或 \"Collection\"（此處為 \"Array\"）。",
-          "suggestion": "將屬性名稱改為複數形式，例如 \"Tags\"。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Names of Properties",
-          "message": "集合屬性應使用描述集合中項目的複數片語命名，而不是使用單數片語加上 \"List\" 或 \"Collection\"。",
-          "suggestion": "將屬性名稱從 \"TagArray\" 改為複數形式，例如 \"Tags\"。",
           "expect": "keep"
         }
       ]
@@ -3671,6 +3870,22 @@
         "}"
       ],
       "findings": [
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Names of Properties",
+          "message": "集合屬性應使用描述集合中項目的複數片語，而不是使用單數片語後接 \"List\" 或 \"Collection\"。",
+          "suggestion": "將屬性名稱改為複數形式，例如 \"Names\"。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Names of Properties",
+          "message": "集合屬性應使用描述集合中項目的複數片語命名，而不是使用單數片語後接 \"List\" 或 \"Collection\"。",
+          "suggestion": "將屬性名稱從 'NameCollection' 改為 'Names'。",
+          "expect": "keep"
+        },
         {
           "startLine": 3,
           "endLine": 3,
@@ -3691,24 +3906,8 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Properties",
-          "message": "集合屬性應使用描述集合中項目的複數片語，而不是使用單數片語後接 \"List\" 或 \"Collection\"。",
-          "suggestion": "將屬性名稱改為複數形式，例如 \"Names\"。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Names of Properties",
           "message": "集合屬性應使用描述集合中項目的複數片語命名，而不是使用單數片語加上 \"List\" 或 \"Collection\"。",
           "suggestion": "將屬性名稱從 'NameCollection' 改為 'Names'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Names of Properties",
-          "message": "集合屬性應使用描述集合中項目的複數片語，而不是使用單數片語後接 'List' 或 'Collection'。",
-          "suggestion": "將屬性名稱改為複數形式，例如 'Names'。",
           "expect": "keep"
         }
       ]
@@ -3735,7 +3934,7 @@
           "endLine": 3,
           "category": "Names of Properties",
           "message": "集合屬性應使用描述集合中項目的複數片語命名，而不是使用單數片語後接 \"List\" 或 \"Collection\"。",
-          "suggestion": "將屬性名稱從 'OrderList' 改為 'Orders'。",
+          "suggestion": "將屬性名稱從 'OrderList' 改為複數形式，例如 'Orders'。",
           "expect": "keep"
         },
         {
@@ -3778,16 +3977,8 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Common Types",
-          "message": "類型名稱未遵循添加 \"Collection\" 後綴的規範。",
-          "suggestion": "建議將類型名稱改為以 \"Collection\" 結尾，例如 \"VoucherCollection\"。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Names of Common Types",
-          "message": "類型名稱 'Vouchers' 未遵循慣例，應以 'Collection' 作為後綴。",
-          "suggestion": "將類型名稱改為 'VouchersCollection' 或類似的名稱，以符合 'Collection' 後綴的規範。",
+          "message": "類別名稱 'Vouchers' 未遵循命名慣例，缺少 'Collection' 後綴。",
+          "suggestion": "建議將類別名稱改為 'VouchersCollection' 以符合規範。",
           "expect": "keep"
         },
         {
@@ -3802,16 +3993,24 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Common Types",
-          "message": "類別名稱應以 \"Collection\" 作為後綴。",
-          "suggestion": "將類別名稱改為 \"VoucherCollection\"。",
+          "message": "類型名稱 'Vouchers' 未遵循常見集合類型的命名規範，應加上後綴 \"Collection\"。",
+          "suggestion": "將類型名稱改為以 \"Collection\" 結尾的形式，例如 \"VoucherCollection\"。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Common Types",
-          "message": "類別名稱 'Vouchers' 未遵循命名慣例，應加上 'Collection' 後綴。",
-          "suggestion": "將類別名稱改為 'VouchersCollection' 以符合規範。",
+          "message": "類別名稱未遵循「常見類型」的命名規範，應加上字尾 \"Collection\"。",
+          "suggestion": "將類別名稱改為以 \"Collection\" 結尾的形式，例如 \"VoucherCollection\"。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Names of Common Types",
+          "message": "類型名稱 'Vouchers' 未遵循將常見集合類型命名為以 \"Collection\" 結尾的規範。",
+          "suggestion": "建議將類型名稱改為以 \"Collection\" 結尾，例如 \"VoucherCollection\"。",
           "expect": "keep"
         }
       ]
@@ -3834,6 +4033,14 @@
         "}"
       ],
       "findings": [
+        {
+          "startLine": 5,
+          "endLine": 5,
+          "category": "Serialization",
+          "message": "連接字串應儲存在應用程式的配置中（例如使用者機密檔案），而不是硬編碼在程式碼裡。",
+          "suggestion": "將連接字串從 'ConnectionString' 常數移除，並從配置系統（如 appsettings.json 或使用者機密）讀取。",
+          "expect": "keep"
+        },
         {
           "startLine": 5,
           "endLine": 5,
@@ -3873,14 +4080,6 @@
           "startLine": 7,
           "endLine": 9,
           "category": "Avoiding DbContext threading issues",
-          "message": "EF Core 不支援在同一個 DbContext 執行個體上並行多個操作。程式碼同時啟動了兩個非同步查詢，這可能導致並行存取問題。",
-          "suggestion": "請立即 await 每個非同步呼叫，或使用不同的 DbContext 執行個體來處理並行操作。例如：先 await orders，再開始 revenue。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 7,
-          "endLine": 9,
-          "category": "Avoiding DbContext threading issues",
           "message": "EF Core 不支援在同一 DbContext 執行個體上並行多個作業。此程式碼使用 Task.WhenAll 同時啟動兩個查詢，導致並行存取。",
           "suggestion": "請依序 await 每個非同步呼叫，或為每個平行作業建立獨立的 DbContext 執行個體。",
           "expect": "keep"
@@ -3889,24 +4088,32 @@
           "startLine": 7,
           "endLine": 9,
           "category": "Avoiding DbContext threading issues",
-          "message": "EF Core 不支援在同一個 DbContext 執行個體上並行多個操作。此程式碼使用 Task.WhenAll 同時啟動兩個非同步查詢，違反了避免並行使用的規範。",
-          "suggestion": "請將其中一個或兩個查詢改為順序執行（例如先 await orders 再計算 revenue），或使用不同的 DbContext 執行個體來處理並行操作。",
+          "message": "EF Core 不支援在同一個 DbContext 執行個體上並行執行多個操作。程式碼同時啟動了兩個非同步查詢，這會導致並行存取問題。",
+          "suggestion": "請依序 await 每個非同步呼叫，或使用不同的 DbContext 執行個體來處理並行操作。例如：先 await orders，再 await revenue。",
           "expect": "keep"
         },
         {
           "startLine": 7,
           "endLine": 9,
           "category": "Avoiding DbContext threading issues",
-          "message": "EF Core 不支援在同一個 DbContext 執行個體上並行多個操作。此程式碼使用 Task.WhenAll 同時啟動兩個查詢，導致對同一 'db' 執行個體的並行存取，這會引發 InvalidOperationException 或資料損毀。",
-          "suggestion": "請將查詢改為順序執行（先 await 第一個，再執行第二個），或為每個並行操作建立獨立的 DbContext 執行個體。",
+          "message": "EF Core 不支援在同一個 DbContext 執行個體上並行執行多個操作。此程式碼對相同的 'db' 上下文啟動了兩個並行的非同步查詢，違反了避免並行存取或立即等待的規範。",
+          "suggestion": "請依序 await 每個非同步呼叫（例如先 await orders 再 await revenue），或使用不同的 DbContext 執行個體來處理並行操作。",
           "expect": "keep"
         },
         {
           "startLine": 7,
           "endLine": 9,
           "category": "Avoiding DbContext threading issues",
-          "message": "EF Core 不支援在同一個 DbContext 執行個體上並行多個操作。程式碼同時啟動了兩個非同步查詢，這會導致並行存取問題。",
-          "suggestion": "請依序 await 每個非同步呼叫，或為每個並行操作使用不同的 DbContext 執行個體。例如：先 await orders，再開始 revenue。",
+          "message": "EF Core 不支援在同一個 DbContext 執行個體上並行執行多個操作。程式碼同時啟動了兩個非同步查詢並使用 Task.WhenAll 等待它們完成，這會導致並行存取問題。",
+          "suggestion": "請依序 await 每個非同步呼叫（例如先 await orders 再 await revenue），或為每個並行操作建立獨立的 DbContext 執行個體。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 7,
+          "endLine": 10,
+          "category": "Avoiding DbContext threading issues",
+          "message": "EF Core 不支援在同一個 DbContext 執行個體上並行多個操作。此程式碼同時啟動了兩個非同步查詢，未立即等待其中一個完成，違反了避免並行存取 DbContext 的規範。",
+          "suggestion": "請將第一個查詢改為 await db.Orders.CountAsync() 並直接取得結果，或確保在啟動第二個查詢前已完全等待第一個查詢完成，以避免並行存取。",
           "expect": "keep"
         }
       ]
@@ -3931,7 +4138,15 @@
           "endLine": 3,
           "category": "Design services for dependency injection",
           "message": "服務類別中直接建立了相依類別的執行個體。",
-          "suggestion": "請將 SmtpMailer 透過建構函式注入，而非在類別內部直接使用 new 關鍵字建立。",
+          "suggestion": "請將 SmtpMailer 透過建構函式注入或屬性注入的方式提供，而不是在服務內部直接使用 new 關鍵字建立。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Design services for dependency injection",
+          "message": "服務類別中直接建立了相依類別的執行個體，這會導致程式碼與特定的實作緊密耦合。",
+          "suggestion": "請將 SmtpMailer 透過建構函式參數注入（Dependency Injection），而不是在類別內部直接使用 new 關鍵字建立實體。",
           "expect": "keep"
         }
       ]
@@ -3948,8 +4163,24 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Names of Common Types",
-          "message": "類別名稱應以 'Dictionary' 作為後綴。",
-          "suggestion": "將類別名稱改為 'PriceDictionary' 以符合 IDictionary 的命名規範。",
+          "message": "類別名稱 PriceTable 繼承自 Dictionary，根據規範應加上後綴 \"Dictionary\"。",
+          "suggestion": "將類別名稱更改為以 \"Dictionary\" 結尾的名稱，例如 PriceDictionary。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Names of Common Types",
+          "message": "類別名稱 'PriceTable' 未遵循規範，應加上 'Dictionary' 後綴。",
+          "suggestion": "將類別名稱改為 'PriceDictionary' 或類似包含 'Dictionary' 後綴的名稱。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Names of Common Types",
+          "message": "類別名稱 'PriceTable' 未遵循將 'Dictionary' 作為後綴的命名規範。",
+          "suggestion": "請將類別名稱修改為以 'Dictionary' 結尾的形式，例如 'PriceDictionary'。",
           "expect": "keep"
         },
         {
@@ -3957,31 +4188,15 @@
           "endLine": 1,
           "category": "Names of Classes, Structs, and Interfaces",
           "message": "建議將衍生類別的名稱結尾設為基底類別的名稱，以清楚說明繼承關係。",
-          "suggestion": "考慮將 'PriceTable' 命名為包含 'Dictionary' 的名稱，例如 'PriceDictionary'。",
+          "suggestion": "考慮將類別名稱改為包含 'Dictionary' 的字串，例如 'PriceTableDictionary'。",
           "expect": "keep"
         },
         {
           "startLine": 1,
           "endLine": 1,
           "category": "Names of Common Types",
-          "message": "類別名稱未遵循規範，應加上 'Dictionary' 後綴。",
-          "suggestion": "將類別名稱改為 'PriceDictionary' 以符合命名慣例。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Names of Common Types",
-          "message": "類別名稱 'PriceTable' 繼承自 Dictionary，根據規範應加上 'Dictionary' 後綴。",
-          "suggestion": "將類別名稱改為 'PriceTableDictionary' 或類似包含 'Dictionary' 後綴的名稱。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Names of Common Types",
-          "message": "類別名稱未遵循「添加 Dictionary 後綴」的規範。",
-          "suggestion": "請將類別名稱修改為以 'Dictionary' 結尾，例如 'PriceDictionary'。",
+          "message": "類別名稱應以 'Dictionary' 作為後綴。",
+          "suggestion": "將類別名稱更改為 'PriceDictionary' 或類似包含 'Dictionary' 後綴的名稱。",
           "expect": "keep"
         }
       ]
@@ -4029,39 +4244,39 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Naming Enumerations",
+          "message": "列舉的名稱應使用單數形式，除非其值是位欄位。 'DeliverySpeeds' 使用了複數形式，不符合規範。",
+          "suggestion": "將列舉名稱改為單數形式，例如 'DeliverySpeed'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Naming Enumerations",
+          "message": "列舉型別的名稱應使用單數形式，除非其值是位欄位。目前名稱 'DeliverySpeeds' 為複數形式。",
+          "suggestion": "將列舉型別名稱改為單數形式，例如 'DeliverySpeed'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Naming Enumerations",
+          "message": "列舉的名稱應使用單數形式，除非其值是位欄位。'DeliverySpeeds' 使用了複數形式 'Speeds'，不符合規範。",
+          "suggestion": "將列舉名稱改為單數形式，例如 'DeliverySpeed'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Naming Enumerations",
+          "message": "列舉的名稱應使用單數形式，除非其值是位欄位。'DeliverySpeeds' 使用了複數形式 'Speeds'，且該列舉的值並非位欄位。",
+          "suggestion": "將列舉名稱改為單數形式，例如 'DeliverySpeed'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Naming Enumerations",
           "message": "列舉名稱應使用單數形式，除非其值是位欄位。 'DeliverySpeeds' 使用了複數形式，不符合規範。",
-          "suggestion": "將列舉名稱改為單數形式，例如 'DeliverySpeed'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Naming Enumerations",
-          "message": "列舉的名稱應使用單數形式，除非其值是位欄位。",
-          "suggestion": "將 'DeliverySpeeds' 改為單數形式，例如 'DeliverySpeed'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Naming Enumerations",
-          "message": "列舉名稱應使用單數形式，除非其值是位欄位。",
-          "suggestion": "將 'DeliverySpeeds' 改為單數形式，例如 'DeliverySpeed'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Naming Enumerations",
-          "message": "列舉的名稱應使用單數形式，除非其值是位欄位。 'DeliverySpeeds' 使用了複數形式 'Speeds'，不符合規範。",
-          "suggestion": "將列舉名稱改為單數形式，例如 'DeliverySpeed'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Naming Enumerations",
-          "message": "列舉的名稱應使用單數形式，除非其值是位欄位。'DeliverySpeeds' 使用了複數形式 'Speeds'，且該列舉值並非位欄位。",
           "suggestion": "將列舉名稱改為單數形式，例如 'DeliverySpeed'。",
           "expect": "keep"
         }
@@ -4081,7 +4296,7 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Naming Enumerations",
-          "message": "列舉名稱應使用單數形式，除非其值是位欄位。",
+          "message": "列舉的名稱應使用單數形式，除非其值是位欄位。",
           "suggestion": "將 'Shapes' 改為 'Shape'。",
           "expect": "keep"
         },
@@ -4097,8 +4312,8 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Naming Enumerations",
-          "message": "列舉的名稱應使用單數形式，除非其值是位欄位。",
-          "suggestion": "將 'Shapes' 改為單數形式 'Shape'。",
+          "message": "列舉名稱應使用單數形式，除非其值是位欄位。",
+          "suggestion": "將 'Shapes' 改為 'Shape'。",
           "expect": "keep"
         },
         {
@@ -4134,7 +4349,15 @@
           "endLine": 1,
           "category": "Naming Enumerations",
           "message": "列舉型別名稱不應使用 'Enum' 後綴。",
-          "suggestion": "請將 'ShippingMethodEnum' 修改為 'ShippingMethod'，移除末尾的 'Enum' 後綴。",
+          "suggestion": "請將 'ShippingMethodEnum' 重命名為 'ShippingMethod'，移除多餘的 'Enum' 後綴。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Names of Common Types",
+          "message": "類型名稱不應包含後綴 \"Enum\"。",
+          "suggestion": "請移除名稱末尾的 \"Enum\" 後綴，建議更名為 \"ShippingMethod\"。",
           "expect": "keep"
         },
         {
@@ -4166,14 +4389,6 @@
           "endLine": 1,
           "category": "Naming Enumerations",
           "message": "列舉型別名稱不應包含 'Enum' 後綴，應使用單一名詞形式。",
-          "suggestion": "將 'ShippingMethodEnum' 改為 'ShippingMethod'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Naming Enumerations",
-          "message": "列舉名稱不應包含 'Enum' 後綴。",
           "suggestion": "將 'ShippingMethodEnum' 改為 'ShippingMethod'。",
           "expect": "keep"
         }
@@ -4239,7 +4454,7 @@
           "endLine": 3,
           "category": "Naming Enumerations",
           "message": "列舉值名稱不應使用前綴。",
-          "suggestion": "移除 'Pm' 前綴，將名稱改為 'Cash'。",
+          "suggestion": "移除 'Pm' 前綴，改為 'Cash'。",
           "expect": "keep"
         },
         {
@@ -4247,7 +4462,7 @@
           "endLine": 4,
           "category": "Naming Enumerations",
           "message": "列舉值名稱不應使用前綴。",
-          "suggestion": "移除 'Pm' 前綴，將名稱改為 'Card'。",
+          "suggestion": "移除 'Pm' 前綴，改為 'Card'。",
           "expect": "keep"
         },
         {
@@ -4255,7 +4470,7 @@
           "endLine": 5,
           "category": "Naming Enumerations",
           "message": "列舉值名稱不應使用前綴。",
-          "suggestion": "移除 'Pm' 前綴，將名稱改為 'BankTransfer'。",
+          "suggestion": "移除 'Pm' 前綴，改為 'BankTransfer'。",
           "expect": "keep"
         }
       ]
@@ -4275,15 +4490,7 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Events",
-          "message": "事件名稱 'AfterLoad' 使用了 'After' 前綴，這違反了不得使用 'Before' 或 'After' 前綴或後綴來表示前置或後置事件的規範。",
-          "suggestion": "請使用現在式或過去式的動詞作為事件名稱，例如 'Loaded' 或 'LoadCompleted'，避免使用 'After' 前綴。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Names of Events",
-          "message": "事件名稱 'AfterLoad' 使用了 'After' 前綴，這違反了不應該使用前綴或後綴來表示前置或後置事件的規範。",
+          "message": "事件名稱 'AfterLoad' 使用了 'After' 前綴，違反了不得使用 'Before' 或 'After' 前綴或後綴來表示前置或後置事件的規範。",
           "suggestion": "請移除 'After' 前綴，並使用現在式或過去式的動詞來命名事件，例如 'Loaded'。",
           "expect": "keep"
         },
@@ -4291,24 +4498,32 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Events",
-          "message": "事件名稱 'AfterLoad' 使用了規範禁止的 'After' 前綴。",
-          "suggestion": "請移除 'After' 前綴，改用現在式或過去式的動詞來命名事件，例如 'Loaded'。",
+          "message": "事件名稱應為動詞或動詞片語。",
+          "suggestion": "建議將事件名稱改為符合動詞或動詞片語的形式，例如 'Loaded' 或 'OnLoad'。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Events",
-          "message": "事件名稱使用了規範禁止的 'After' 前綴。",
-          "suggestion": "請移除 'After' 前綴，並改用現在式或過去式的動詞來命名事件（例如：Loaded）。",
+          "message": "事件名稱 'AfterLoad' 使用了 'After' 前綴，這違反了不應該使用前綴或後綴來表示前置或後置事件的規範。",
+          "suggestion": "請移除 'After' 前綴，並改用現在式或過去式的動詞來命名事件，例如 'Loaded'。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Events",
-          "message": "事件名稱不應使用 'Before' 或 'After' 前綴或後綴來表示前置或後置事件。",
-          "suggestion": "請移除 'After' 前綴，並改用現在式或過去式的動詞來命名事件（例如：Loaded）。",
+          "message": "事件名稱 'AfterLoad' 使用了 'After' 前綴，這違反了不得使用 'Before' 或 'After' 前綴或後綴來表示前置或後置事件的規範。",
+          "suggestion": "請移除 'After' 前綴，並改用現在式或過去式的動詞名稱（例如 'Loaded'）。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Names of Events",
+          "message": "事件名稱 'AfterLoad' 使用了 'After' 前綴，這違反了不得使用 'Before' 或 'After' 前綴或後綴來表示前置或後置事件的規定。",
+          "suggestion": "請移除 'After' 前綴，並使用現在式或過去式的動詞來命名事件，例如 'Loaded'。",
           "expect": "keep"
         }
       ]
@@ -4326,8 +4541,16 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Names of Events",
-          "message": "事件參數類別的名稱應以 'EventArgs' 為後綴，但 'OrderShippedInfo' 使用的是 'Info'。",
-          "suggestion": "將類別名稱改為 'OrderShippedEventArgs'。",
+          "message": "事件參數類別的名稱應以 \"EventArgs\" 結尾，但此處使用的是 \"Info\"。",
+          "suggestion": "將類別名稱從 OrderShippedInfo 改為 OrderShippedEventArgs。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Names of Events",
+          "message": "事件參數類別的名稱應以 'EventArgs' 結尾，但 'OrderShippedInfo' 並未遵循此規範。",
+          "suggestion": "將類別名稱改為 'OrderShippedEventArgs' 以符合命名慣例。",
           "expect": "keep"
         },
         {
@@ -4342,24 +4565,16 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Names of Events",
-          "message": "事件參數類別的名稱應以 'EventArgs' 結尾，但 'OrderShippedInfo' 使用的是 'Info'。",
-          "suggestion": "將類別名稱改為 'OrderShippedEventArgs'。",
+          "message": "事件參數類別的名稱應以 \"EventArgs\" 結尾，但 \"OrderShippedInfo\" 是以 \"Info\" 結尾。",
+          "suggestion": "將類別名稱 \"OrderShippedInfo\" 改為 \"OrderShippedEventArgs\"。",
           "expect": "keep"
         },
         {
           "startLine": 1,
           "endLine": 1,
           "category": "Names of Events",
-          "message": "事件參數類別的名稱應以「EventArgs」為後綴。",
-          "suggestion": "請將類別名稱修改為以「EventArgs」結尾，例如「OrderShippedEventArgs」。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Names of Classes, Structs, and Interfaces",
-          "message": "建議將衍生類別的名稱結尾設為基底類別的名稱，以清楚說明關係。",
-          "suggestion": "考慮將類別名稱改為 OrderShippedEventArgs 或類似名稱，以包含 'EventArgs'。",
+          "message": "事件參數類別的名稱應以 'EventArgs' 結尾，但 'OrderShippedInfo' 是以 'Info' 結尾。",
+          "suggestion": "將類別名稱改為 'OrderShippedEventArgs'。",
           "expect": "keep"
         }
       ]
@@ -4373,6 +4588,22 @@
         "}"
       ],
       "findings": [
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Names of Events",
+          "message": "事件參數類別的名稱應以 'EventArgs' 結尾。",
+          "suggestion": "將 'OrderPlacedArgs' 更名為 'OrderPlacedEventArgs'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Names of Classes, Structs, and Interfaces",
+          "message": "建議將衍生類別的名稱結尾設為基底類別的名稱，以清楚說明其關係。",
+          "suggestion": "考慮將類別名稱改為類似 OrderPlacedEventArgs 的形式，使其結尾包含 'EventArgs'。",
+          "expect": "keep"
+        },
         {
           "startLine": 1,
           "endLine": 1,
@@ -4395,22 +4626,6 @@
           "category": "Names of Classes, Structs, and Interfaces",
           "message": "建議將衍生類別的名稱結尾設為基底類別的名稱，以清楚說明繼承關係。",
           "suggestion": "考慮將類別名稱改為包含 'EventArgs' 的形式，例如 OrderPlacedEventArgs。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Names of Events",
-          "message": "事件參數類別的名稱應以 'EventArgs' 為後綴。",
-          "suggestion": "將 'OrderPlacedArgs' 重新命名為 'OrderPlacedEventArgs'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Names of Events",
-          "message": "事件參數類別的名稱應以 \"EventArgs\" 結尾。",
-          "suggestion": "請將類別名稱改為以 \"EventArgs\" 結尾，例如 OrderPlacedEventArgs。",
           "expect": "keep"
         }
       ]
@@ -4436,40 +4651,40 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Events",
-          "message": "事件名稱 'BeforeSave' 使用了規範禁止的 'Before' 前綴。",
-          "suggestion": "請移除 'Before' 前綴，改用現在式或過去式的命名方式（例如 'Saving' 或 'Saved'）。",
+          "message": "事件名稱 'BeforeSave' 使用了指南禁止的 'Before' 前綴。",
+          "suggestion": "請使用現在式或過去式的動詞來命名事件，例如 'Saving' 或 'Saved'，而不是使用前綴 'Before'。",
           "expect": "keep"
         },
         {
           "startLine": 5,
           "endLine": 5,
           "category": "Names of Events",
-          "message": "事件名稱 'AfterSave' 使用了規範禁止的 'After' 前綴。",
-          "suggestion": "請移除 'After' 前綴，改用現在式或過去式的命名方式（例如 'Saving' 或 'Saved'）。",
+          "message": "事件名稱 'AfterSave' 使用了指南禁止的 'After' 前綴。",
+          "suggestion": "請使用現在式或過去式的動詞來命名事件，例如 'Saving' 或 'Saved'，而不是使用前綴 'After'。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Events",
-          "message": "事件名稱不應使用 'Before' 或 'After' 前綴。請改用現在式或過去式動詞。",
-          "suggestion": "考慮將 'BeforeSave' 重命名為符合現在式或過去式的名称，例如 'Saving' 或 'Saved'（視具體語義而定），並移除 'Before' 前綴。",
+          "message": "事件名稱不應使用「Before」或「After」前綴。識別符號 'BeforeSave' 使用了被禁止的 'Before' 前綴。",
+          "suggestion": "請改用現在式或過去式的動詞來命名事件，例如 'Saving' 或 'Saved'。",
           "expect": "keep"
         },
         {
           "startLine": 5,
           "endLine": 5,
           "category": "Names of Events",
-          "message": "事件名稱不應使用 'Before' 或 'After' 前綴。請改用現在式或過去式動詞。",
-          "suggestion": "考慮將 'AfterSave' 重命名為符合現在式或過去式的名称，例如 'Saved' 或 'Saving'（視具體語義而定），並移除 'After' 前綴。",
+          "message": "事件名稱不應使用「Before」或「After」前綴。識別符號 'AfterSave' 使用了被禁止的 'After' 前綴。",
+          "suggestion": "請改用現在式或過去式的動詞來命名事件，例如 'Saving' 或 'Saved'。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Events",
-          "message": "事件名稱不應使用 'Before' 或 'After' 前綴。請改用現在式或過去式動詞（例如 'Saving' 或 'Saved'）。",
-          "suggestion": "將 'BeforeSave' 重命名為符合現在式或過去式的名称，例如 'Saving' 或 'Saved'。",
+          "message": "事件名稱應為動詞或動詞片語。",
+          "suggestion": "考慮將事件名稱改為符合動詞或動詞片語的形式，例如 'Saving' 或 'Saved'。",
           "expect": "keep"
         }
       ]
@@ -4490,7 +4705,7 @@
           "endLine": 3,
           "category": "Names of Events",
           "message": "事件名稱應為動詞或動詞片語，但 'Arrival' 是名詞。",
-          "suggestion": "將事件名稱改為動詞形式，例如 'Arrived'。",
+          "suggestion": "將事件名稱改為動詞形式，例如 'Arrived' 或 'Arriving'。",
           "expect": "keep"
         },
         {
@@ -4584,6 +4799,30 @@
           "startLine": 5,
           "endLine": 5,
           "category": "Naming New Versions of Existing APIs",
+          "message": "請勿使用「Ex」後綴來區分現有 API 的較新版本。",
+          "suggestion": "請移除方法名稱中的「Ex」後綴，或採用其他符合命名規範的方式（如重載）來區分不同版本。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 5,
+          "endLine": 5,
+          "category": "Naming New Versions of Existing APIs",
+          "message": "請勿使用 'Ex' 後綴來區分現有 API 的較新版本。",
+          "suggestion": "請移除方法名稱中的 'Ex' 後綴，或改用其他符合命名慣例的方式（如重載、不同的方法名）來區分功能。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 5,
+          "endLine": 5,
+          "category": "Naming New Versions of Existing APIs",
+          "message": "方法名稱 'ParseEx' 使用了 'Ex' 後綴來區分現有 API 的不同版本，這違反了命名規範。",
+          "suggestion": "請移除 'Ex' 後綴，或採用其他符合規範的命名方式（例如重構為不同的方法名或使用泛型/過載策略），避免使用 'Ex' 作為版本區分的標記。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 5,
+          "endLine": 5,
+          "category": "Naming New Versions of Existing APIs",
           "message": "請勿使用 'Ex' 後綴來區分現有 API 的新版本。",
           "suggestion": "請移除方法名稱中的 'Ex' 後綴，或採用其他符合命名規範的方式（如重載）來區分不同版本的 API。",
           "expect": "keep"
@@ -4592,32 +4831,8 @@
           "startLine": 5,
           "endLine": 5,
           "category": "Naming New Versions of Existing APIs",
-          "message": "請勿使用「Ex」後綴來區分現有 API 的較新版本。",
-          "suggestion": "請移除方法名稱中的「Ex」後綴，或採用其他符合命名規範的方式（如重載、不同名稱）來區分 API 版本。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 5,
-          "endLine": 5,
-          "category": "Naming New Versions of Existing APIs",
           "message": "方法名稱使用了 'Ex' 後綴來區分舊版 API，這違反了命名規範。",
           "suggestion": "請移除 'Ex' 後綴，或採用其他符合規範的命名方式（例如使用不同的方法名稱結構），避免使用 'Ex' 作為版本區分的標記。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 5,
-          "endLine": 5,
-          "category": "Naming New Versions of Existing APIs",
-          "message": "請勿使用 'Ex' 後綴來區分現有 API 的較新版本。",
-          "suggestion": "請移除方法名稱中的 'Ex' 後綴，或採用其他符合命名慣例的方式（如重載）來區分不同版本。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 5,
-          "endLine": 5,
-          "category": "Naming New Versions of Existing APIs",
-          "message": "方法名稱使用了 'Ex' 後綴來區分現有 API 的不同版本，這違反了命名規範。",
-          "suggestion": "請移除 'Ex' 後綴，或採用其他符合規範的命名方式（例如使用不同的方法名稱或重載）。",
           "expect": "keep"
         }
       ]
@@ -4646,32 +4861,32 @@
           "startLine": 1,
           "endLine": 7,
           "category": "Names of Classes, Structs, and Interfaces",
-          "message": "建議考慮將衍生類別的名稱結尾設為基底類別的名稱，以清楚說明繼承關係。",
-          "suggestion": "考慮將類別名稱改為包含 'Exception' 的字串，例如 'OrderRejectedException'。",
+          "message": "建議將衍生類別的名稱結尾設為基底類別的名稱，以清楚說明其關係。",
+          "suggestion": "考慮將類別名稱改為 OrderRejectedException 或類似形式，以包含基底類別 Exception 的名稱。",
           "expect": "keep"
         },
         {
           "startLine": 1,
           "endLine": 7,
           "category": "Names of Common Types",
-          "message": "類別名稱未遵循規範，缺少 'Exception' 後綴。",
-          "suggestion": "請將類別名稱修改為以 'Exception' 結尾的形式，例如 'OrderRejectedException'。",
+          "message": "類別名稱 'OrderRejected' 未遵循規範，應加上字尾 'Exception'。",
+          "suggestion": "將類別名稱改為 'OrderRejectedException'。",
           "expect": "keep"
         },
         {
           "startLine": 1,
           "endLine": 7,
           "category": "Names of Classes, Structs, and Interfaces",
-          "message": "建議考慮將衍生類別的名稱以基底類別的名稱結尾，以清楚說明繼承關係。",
-          "suggestion": "考慮將類別名稱改為 'OrderRejectedException' 以符合命名慣例。",
+          "message": "建議考慮將衍生類別的名稱結尾設為基底類別的名稱，以清楚說明繼承關係。",
+          "suggestion": "考慮將類別名稱改為包含 'Exception' 的字串，例如 'OrderRejectedException'。",
           "expect": "keep"
         },
         {
           "startLine": 1,
-          "endLine": 7,
-          "category": "Names of Classes, Structs, and Interfaces",
-          "message": "建議將衍生類別的名稱結尾設為基底類別的名稱，以清楚說明其關係。",
-          "suggestion": "考慮將類別名稱改為 OrderRejectedException 或類似形式，以包含基底類別 'Exception'。",
+          "endLine": 1,
+          "category": "Names of Common Types",
+          "message": "類別名稱未以 'Exception' 作為後綴。",
+          "suggestion": "請將類別名稱修改為包含 'Exception' 後綴的形式，例如 'OrderRejectedException'。",
           "expect": "keep"
         }
       ]
@@ -4690,18 +4905,26 @@
       "findings": [
         {
           "startLine": 1,
-          "endLine": 7,
+          "endLine": 1,
           "category": "Names of Common Types",
-          "message": "類別名稱未以 'Exception' 結尾。",
-          "suggestion": "將類別名稱改為以 'Exception' 結尾，例如 'PaymentDeclinedException'。",
+          "message": "類別名稱未以 'Exception' 作為後綴。",
+          "suggestion": "請將類別名稱更改為以 'Exception' 結尾，例如 'PaymentDeclinedException'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Names of Classes, Structs, and Interfaces",
+          "message": "建議考慮將衍生類別的名稱以基底類別名稱結尾，以清楚說明繼承關係。",
+          "suggestion": "考慮將類別名稱改為 'PaymentDeclinedException' 以符合 'Exception' 基底類別的命名慣例。",
           "expect": "keep"
         },
         {
           "startLine": 1,
           "endLine": 1,
           "category": "Names of Common Types",
-          "message": "類別名稱未以 'Exception' 作為後綴。",
-          "suggestion": "請將類別名稱更改為以 'Exception' 結尾，例如 'PaymentDeclinedException'。",
+          "message": "類別名稱未以 \"Exception\" 作為後綴。",
+          "suggestion": "請將類別名稱修改為以 \"Exception\" 結尾，例如 \"PaymentDeclinedException\"。",
           "expect": "keep"
         },
         {
@@ -4716,16 +4939,8 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Names of Common Types",
-          "message": "類別名稱未以「Exception」作為後綴。",
-          "suggestion": "請將類別名稱修改為以「Exception」結尾，例如 PaymentDeclinedException。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Names of Classes, Structs, and Interfaces",
-          "message": "建議將衍生類別的名稱結尾設為基底類別的名稱（例如 Exception）。",
-          "suggestion": "考慮將類別名稱改為 PaymentDeclinedException 以符合命名慣例。",
+          "message": "類別名稱應以 \"Exception\" 作為後綴，但此處使用的是 \"Error\"。",
+          "suggestion": "將類別名稱從 \"PaymentDeclinedError\" 改為 \"PaymentDeclinedException\"。",
           "expect": "keep"
         }
       ]
@@ -4805,6 +5020,14 @@
           "startLine": 2,
           "endLine": 2,
           "category": "Naming Enumerations",
+          "message": "枚舉包含位欄位（Flags），應使用複數型別名稱。",
+          "suggestion": "將 'Permission' 改為 'Permissions'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 2,
+          "endLine": 2,
+          "category": "Naming Enumerations",
           "message": "對於具有位欄位值的列舉（flags enum），應使用複數型別名稱。",
           "suggestion": "將列舉名稱從 'Permission' 改為複數形式，例如 'Permissions'。",
           "expect": "keep"
@@ -4823,14 +5046,6 @@
           "category": "Naming Enumerations",
           "message": "對於具有位欄位（flags）的列舉，應使用複數型別名稱。",
           "suggestion": "將列舉名稱從 'Permission' 改為複數形式 'Permissions'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 2,
-          "endLine": 2,
-          "category": "Naming Enumerations",
-          "message": "對於具有位欄位（bit fields）的列舉（flags enum），應使用複數型別名稱。",
-          "suggestion": "將 'Permission' 改為複數形式，例如 'Permissions'。",
           "expect": "keep"
         }
       ]
@@ -4852,16 +5067,16 @@
           "startLine": 2,
           "endLine": 2,
           "category": "Naming Enumerations",
-          "message": "該枚舉包含位欄位（Flags），因此類型名稱應使用複數形式。",
-          "suggestion": "將枚舉名稱從 'NotificationChannel' 改為複數形式，例如 'NotificationChannels'。",
+          "message": "該枚舉包含位欄位（Flags），應使用複數型別名稱。",
+          "suggestion": "將 'NotificationChannel' 改為複數形式，例如 'NotificationChannels'。",
           "expect": "keep"
         },
         {
           "startLine": 2,
           "endLine": 2,
           "category": "Naming Enumerations",
-          "message": "該枚舉包含位欄位（Flags），應使用複數型別名稱。",
-          "suggestion": "將 'NotificationChannel' 改為複數形式，例如 'NotificationChannels'。",
+          "message": "該枚舉包含位欄位（Flags），因此類型名稱應使用複數形式。",
+          "suggestion": "將枚舉名稱從 'NotificationChannel' 改為複數形式，例如 'NotificationChannels'。",
           "expect": "keep"
         },
         {
@@ -4906,7 +5121,7 @@
           "startLine": 2,
           "endLine": 2,
           "category": "Naming Enumerations",
-          "message": "對於具有位欄位（flags）的列舉，應使用複數型別名稱。",
+          "message": "對於具有位欄位值的列舉（flags enum），應使用複數型別名稱。",
           "suggestion": "將列舉名稱改為複數形式，例如 'FileAccessRights'。",
           "expect": "keep"
         },
@@ -4914,8 +5129,8 @@
           "startLine": 2,
           "endLine": 2,
           "category": "Naming Enumerations",
-          "message": "該枚舉包含位欄位（Flags），應使用複數型別名稱。",
-          "suggestion": "將 'FileAccessRight' 改為複數形式，例如 'FileAccessRights'。",
+          "message": "對於具有位欄位（bit fields）的列舉（flags enum），應使用複數型別名稱。",
+          "suggestion": "將列舉名稱改為複數形式，例如 'FileAccessRights'。",
           "expect": "keep"
         },
         {
@@ -4930,7 +5145,7 @@
           "startLine": 2,
           "endLine": 2,
           "category": "Naming Enumerations",
-          "message": "對於具有位欄位（bit fields）的列舉（flags enum），應使用複數型別名稱。",
+          "message": "該枚舉包含位欄位（Flags），應使用複數型別名稱。",
           "suggestion": "將 'FileAccessRight' 改為複數形式，例如 'FileAccessRights'。",
           "expect": "keep"
         },
@@ -4938,7 +5153,7 @@
           "startLine": 2,
           "endLine": 2,
           "category": "Naming Enumerations",
-          "message": "對於具有位欄位值的列舉（flags enum），應使用複數型別名稱。",
+          "message": "對於具有位欄位（flags）的列舉，應使用複數型別名稱。",
           "suggestion": "將列舉名稱改為複數形式，例如 'FileAccessRights'。",
           "expect": "keep"
         }
@@ -4968,7 +5183,7 @@
           "startLine": 2,
           "endLine": 2,
           "category": "Names of Common Types",
-          "message": "名稱不應包含後綴 'Flag'。",
+          "message": "類型名稱不應包含後綴 'Flag' 或 'Enum'。",
           "suggestion": "請移除名稱中的 'Flags' 後綴，例如改為 'Options'。",
           "expect": "keep"
         },
@@ -4976,7 +5191,7 @@
           "startLine": 2,
           "endLine": 2,
           "category": "Names of Common Types",
-          "message": "類型名稱不應包含後綴 'Flag' 或 'Enum'。",
+          "message": "名稱不應包含後綴 'Flag'。",
           "suggestion": "請移除名稱中的 'Flags' 後綴，例如改為 'Options'。",
           "expect": "keep"
         },
@@ -5014,6 +5229,14 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Type parameter naming guidelines",
+          "message": "型別參數名稱應以 'T' 為前綴。",
+          "suggestion": "請將 'Key' 修改為符合 'T' 前綴規範的名稱，例如 'TKey'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Type parameter naming guidelines",
           "message": "型別參數 'Key' 未遵循命名規範，應以 'T' 作為前綴。",
           "suggestion": "將 'Key' 重命名為 'TKey'。",
           "expect": "keep"
@@ -5030,24 +5253,16 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Type parameter naming guidelines",
-          "message": "型別參數 'Key' 未遵循以 'T' 為前綴的命名規範。",
-          "suggestion": "請將型別參數名稱改為以 'T' 開頭，例如 'TKey'。",
+          "message": "型別參數名稱 'Key' 未以 'T' 為前綴，不符合規範。",
+          "suggestion": "請將型別參數更名為 'TKey' 以符合命名慣例。",
           "expect": "keep"
         },
         {
           "startLine": 1,
           "endLine": 1,
           "category": "Type parameter naming guidelines",
-          "message": "型別參數 'Value' 未遵循以 'T' 為前綴的命名規範。",
-          "suggestion": "請將型別參數名稱改為以 'T' 開頭，例如 'TValue'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Type parameter naming guidelines",
-          "message": "型別參數 'Key' 未以 'T' 作為前綴，不符合命名規範。",
-          "suggestion": "請將型別參數名稱改為以 'T' 開頭的形式，例如 'TKey'。",
+          "message": "型別參數名稱 'Value' 未以 'T' 為前綴，不符合規範。",
+          "suggestion": "請將型別參數更名為 'TValue' 以符合命名慣例。",
           "expect": "keep"
         }
       ]
@@ -5065,40 +5280,40 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Type parameter naming guidelines",
-          "message": "型別參數名稱 'Source' 未以 'T' 作為前綴。",
-          "suggestion": "請將型別參數更名為以 'T' 開頭的名稱，例如 'TSource'。",
+          "message": "型別參數 'Source' 未遵循以 'T' 為前綴的命名規範。",
+          "suggestion": "請將 'Source' 更名為 'TSource' 以符合 'T' 前綴的規定。",
           "expect": "keep"
         },
         {
           "startLine": 1,
           "endLine": 1,
           "category": "Type parameter naming guidelines",
-          "message": "型別參數名稱 'Target' 未以 'T' 作為前綴。",
-          "suggestion": "請將型別參數更名為以 'T' 開頭的名稱，例如 'TTarget'。",
+          "message": "型別參數 'Target' 未遵循以 'T' 為前綴的命名規範。",
+          "suggestion": "請將 'Target' 更名為 'TTarget' 以符合 'T' 前綴的規定。",
           "expect": "keep"
         },
         {
           "startLine": 1,
           "endLine": 1,
           "category": "Names of Generic Type Parameters",
-          "message": "泛型型別參數 'Source' 未以 'T' 作為前置字串。",
-          "suggestion": "請將 'Source' 重新命名為 'TSource' 以符合規範。",
+          "message": "型別參數 'Source' 應以 'T' 為前置詞。",
+          "suggestion": "將 'Source' 重新命名為 'TSource'。",
           "expect": "keep"
         },
         {
           "startLine": 1,
           "endLine": 1,
           "category": "Names of Generic Type Parameters",
-          "message": "泛型型別參數 'Target' 未以 'T' 作為前置字串。",
-          "suggestion": "請將 'Target' 重新命名為 'TTarget' 以符合規範。",
+          "message": "型別參數 'Target' 應以 'T' 為前置詞。",
+          "suggestion": "將 'Target' 重新命名為 'TTarget'。",
           "expect": "keep"
         },
         {
           "startLine": 1,
           "endLine": 1,
           "category": "Type parameter naming guidelines",
-          "message": "型別參數 'Source' 應以 'T' 作為前綴。",
-          "suggestion": "將 'Source' 重命名為 'TSource'。",
+          "message": "型別參數 'Source' 應以 'T' 為前綴。",
+          "suggestion": "將 'Source' 更名為 'TSource'。",
           "expect": "keep"
         }
       ]
@@ -5113,6 +5328,30 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Type parameter naming guidelines",
+          "message": "類型參數名稱應以 'T' 為前綴。",
+          "suggestion": "將 'A' 重命名為符合 'T' 前綴規範的名稱，例如 'TFirst'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Type parameter naming guidelines",
+          "message": "型別參數名稱 'A' 不符合規範，應以 'T' 作為前綴。",
+          "suggestion": "請將型別參數名稱改為以 'T' 開頭的名稱，例如 'TFirst'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Type parameter naming guidelines",
+          "message": "型別參數名稱 'B' 不符合規範，應以 'T' 作為前綴。",
+          "suggestion": "請將型別參數名稱改為以 'T' 開頭的名稱，例如 'TSecond'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Type parameter naming guidelines",
           "message": "類型參數名稱 'A' 不符合規範，應以 'T' 開頭並使用描述性名稱。",
           "suggestion": "將 'A' 改為符合 'T' 前綴規範的描述性名稱，例如 'TFirst'。",
           "expect": "keep"
@@ -5123,30 +5362,6 @@
           "category": "Type parameter naming guidelines",
           "message": "類型參數名稱 'B' 不符合規範，應以 'T' 開頭並使用描述性名稱。",
           "suggestion": "將 'B' 改為符合 'T' 前綴規範的描述性名稱，例如 'TSecond'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Type parameter naming guidelines",
-          "message": "型別參數名稱 'A' 不符合規範，應以 'T' 作為前綴並使用具描述性的名稱。",
-          "suggestion": "將 'A' 改為符合 'T' 前綴及描述性要求的名称，例如 'TFirst'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Type parameter naming guidelines",
-          "message": "型別參數名稱 'B' 不符合規範，應以 'T' 作為前綴並使用具描述性的名稱。",
-          "suggestion": "將 'B' 改為符合 'T' 前綴及描述性要求的名称，例如 'TSecond'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Type parameter naming guidelines",
-          "message": "類型參數名稱應以 'T' 開頭。",
-          "suggestion": "將 'A' 改為符合 'T' 前綴規範的名稱，例如 'TFirst'。",
           "expect": "keep"
         }
       ]
@@ -5166,8 +5381,24 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Type parameter naming guidelines",
-          "message": "型別參數 'Entity' 未遵循命名指南，應以 'T' 作為前綴。",
-          "suggestion": "將型別參數名稱改為 'TEntity'。",
+          "message": "型別參數 'Entity' 未以 'T' 作為前綴，不符合命名規範。",
+          "suggestion": "請將型別參數名稱改為以 'T' 開頭的形式，例如 'TEntity'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Type parameter naming guidelines",
+          "message": "型別參數 'Entity' 未以 'T' 作為前綴。",
+          "suggestion": "請將型別參數更名為以 'T' 開頭的名稱，例如 'TEntity'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Type parameter naming guidelines",
+          "message": "型別參數名稱 'Entity' 未以 'T' 作為前綴。",
+          "suggestion": "請將型別參數更名為以 'T' 開頭的名稱，例如 'TEntity'。",
           "expect": "keep"
         },
         {
@@ -5182,24 +5413,8 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Type parameter naming guidelines",
-          "message": "型別參數 'Entity' 未遵循命名指南，應以 'T' 作為字首。",
+          "message": "型別參數 'Entity' 未遵循命名指南，應以 'T' 作為前綴。",
           "suggestion": "將型別參數名稱改為 'TEntity'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Type parameter naming guidelines",
-          "message": "型別參數 'Entity' 未遵循命名規範，應以 'T' 作為前綴。",
-          "suggestion": "將型別參數名稱改為 'TEntity' 或其他以 'T' 開頭的名稱。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Type parameter naming guidelines",
-          "message": "型別參數名稱 'Entity' 未遵循前置 'T' 的命名規範。",
-          "suggestion": "請將型別參數名稱改為以 'T' 開頭，例如 'TEntity'。",
           "expect": "keep"
         }
       ]
@@ -5413,6 +5628,14 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Avoiding Language-Specific Names",
+          "message": "方法名稱使用了語言特定的關鍵字 'Int'，而非具有語義的描述性名稱。",
+          "suggestion": "請將 'GetInt' 改為更具描述性的名稱，例如 'GetLength' 或 'GetStringLength'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Avoiding Language-Specific Names",
           "message": "方法名稱使用了語言特定的關鍵字 'Int'，而非具有語義的名稱。",
           "suggestion": "請將 'GetInt' 改為更具體且具語義的名稱，例如 'GetLength' 或 'GetValue'。",
           "expect": "keep"
@@ -5439,14 +5662,6 @@
           "category": "Avoiding Language-Specific Names",
           "message": "方法名稱使用了語言特定的關鍵字 'Int'，建議改用更具語義的名稱。",
           "suggestion": "將 'GetInt' 改為更具描述性的名稱，例如 'GetLength' 或 'GetValue'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Avoiding Language-Specific Names",
-          "message": "方法名稱使用了語言特定的關鍵字 'Int'，建議改用更具語義的名稱（例如 GetLength）。",
-          "suggestion": "將方法名稱從 'GetInt' 改為更具描述性的名稱，如 'GetLength'。",
           "expect": "keep"
         }
       ]
@@ -5475,40 +5690,113 @@
           "startLine": 8,
           "endLine": 11,
           "category": "Load related entities eagerly when possible",
+          "message": "在迴圈中存取相關實體 (Customer) 會導致額外的資料庫往返。建議使用 Include 進行預先載入 (Eager Loading)。",
+          "suggestion": "將 db.Invoices.ToList() 改為 db.Invoices.Include(i => i.Customer).ToList()，以便在一次往返中獲取發票及其客戶資料。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 8,
+          "endLine": 11,
+          "category": "Load related entities eagerly when possible",
+          "message": "在迴圈記憶體取相關實體（invoice.Customer.Name）會導致每次迭代都進行一次資料庫查詢。根據規範，應使用 eager loading 一次性載入所有需要的資料，以避免額外的資料庫往返。",
+          "suggestion": "請將 Customer 的載入改為 eager loading（例如使用 .Include(i => i.Customer)），確保在 ToList() 之前或同時載入相關資料，從而減少資料庫往返次數。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 8,
+          "endLine": 11,
+          "category": "Load related entities eagerly when possible",
           "message": "在迴圈記憶體取相關實體（Customer）會導致額外的資料庫往返。建議使用 Include 進行預先載入（Eager Loading）。",
-          "suggestion": "將 db.Invoices.ToList() 改為 db.Invoices.Include(i => i.Customer).ToList()，以便在一次查詢中獲取發票及其客戶資訊。",
+          "suggestion": "將 `db.Invoices.ToList()` 改為 `db.Invoices.Include(i => i.Customer).ToList()`，以便在一次查詢中獲取發票及其客戶資料。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 8,
+          "endLine": 10,
+          "category": "Load related entities eagerly when possible",
+          "message": "在迴圈記憶體取關聯實體會導致額外的資料庫往返。建議使用 Include 進行預先載入（Eager Loading），以一次查詢獲取所有需要的資料。",
+          "suggestion": "將 db.Invoices.ToList() 改為 db.Invoices.Include(i => i.Customer).ToList()，以便在迴圈外一次性載入客戶資訊。",
           "expect": "keep"
         },
         {
           "startLine": 8,
           "endLine": 11,
           "category": "Beware of lazy loading",
-          "message": "在迴圈內部存取 invoice.Customer.Name 可能會觸發延遲載入，導致 N+1 查詢問題。",
-          "suggestion": "請使用 Include 或投影 (Projection) 來預先載入 Customer 資料，以避免在迴圈中執行額外的資料庫查詢。",
+          "message": "在迴圈內部存取 invoice.Customer.Name，若未使用 Include 或投影提前載入相關資料，可能會導致 N+1 問題，造成效能瓶頸。",
+          "suggestion": "請使用 Include(c => c.Customer) 或 Select 投影來明確載入 Customer 資料，避免在迴圈中觸發額外的資料庫查詢。",
+          "expect": "keep"
+        }
+      ]
+    },
+    {
+      "id": "memory-cache-size-limit-without-entry-size",
+      "code": [
+        "using Microsoft.Extensions.Caching.Memory;",
+        "",
+        "public sealed class ExchangeRateCache : IDisposable",
+        "{",
+        "    private readonly MemoryCache _cache = new(new MemoryCacheOptions { SizeLimit = 500 });",
+        "",
+        "    public void Store(string currency, decimal rate)",
+        "    {",
+        "        _cache.Set(currency, rate, TimeSpan.FromMinutes(15));",
+        "    }",
+        "",
+        "    public decimal? Find(string currency) => _cache.TryGetValue(currency, out decimal rate) ? rate : null;",
+        "",
+        "    public void Dispose() => _cache.Dispose();",
+        "}"
+      ],
+      "findings": [
+        {
+          "startLine": 3,
+          "endLine": 15,
+          "category": "Create an instance of IMemoryCache",
+          "message": "此類別建立了帶有 SizeLimit 的快取執行個體，違反了關於共用快取在使用大小限制時可能導致應用程式失敗的警告。建議使用 DI 取得 IMemoryCache 或建立專用的快取單例而不依賴共享快取的 SizeLimit 機制。",
+          "suggestion": "請透過相依性注入 (DI) 請求 IMemoryCache 執行個體，或確保此快取不是共用的且正確處理大小限制問題。",
+          "expect": "keep"
+        }
+      ]
+    },
+    {
+      "id": "memory-cache-stale-after-delete",
+      "code": [
+        "using Microsoft.Extensions.Caching.Memory;",
+        "",
+        "public sealed class CategoryService(CatalogContext db, IMemoryCache cache)",
+        "{",
+        "    public async Task<Category?> FindAsync(int id)",
+        "    {",
+        "        return await cache.GetOrCreateAsync($\"category:{id}\", async entry =>",
+        "        {",
+        "            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(30);",
+        "            return await db.Categories.FindAsync(id).ConfigureAwait(false);",
+        "        }).ConfigureAwait(false);",
+        "    }",
+        "",
+        "    public async Task DeleteAsync(int id)",
+        "    {",
+        "        Category? category = await db.Categories.FindAsync(id).ConfigureAwait(false);",
+        "        db.Categories.Remove(category!);",
+        "        await db.SaveChangesAsync().ConfigureAwait(false);",
+        "    }",
+        "}"
+      ],
+      "findings": [
+        {
+          "startLine": 14,
+          "endLine": 19,
+          "category": "Remove cache entries by key",
+          "message": "方法刪除資料庫資料後，未明確移除快取項目。",
+          "suggestion": "在 db.SaveChangesAsync() 之後，呼叫 HybridCache.RemoveAsync 以移除對應的快取金鑰。",
           "expect": "keep"
         },
         {
-          "startLine": 8,
-          "endLine": 11,
-          "category": "Load related entities eagerly when possible",
-          "message": "在迴圈記憶體取 Customer.Name 會導致每次迭代都進行額外的資料庫查詢。根據規範，當事先知道需要載入的相關實體時，應使用積極式載入（eager loading）以在一次往返中取得所有資料。",
-          "suggestion": "將 .Include(i => i.Customer) 加入 LINQ 查詢中，例如：db.Invoices.Include(i => i.Customer).ToList()，以便在初始查詢時一併載入客戶資料。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 8,
-          "endLine": 11,
-          "category": "Beware of lazy loading",
-          "message": "在迴圈內部存取 invoice.Customer.Name，若未使用 Include 或投影提前載入相關資料，可能會導致 N+1 問題（每次迭代觸發額外的資料庫查詢）。",
-          "suggestion": "請使用 Include(c => c.Customer) 或 Select 投影來明確載入 Customer 資料，避免在迴圈中進行隱式的延遲載入。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 8,
-          "endLine": 11,
-          "category": "Load related entities eagerly when possible",
-          "message": "在迴圈內讀取相關實體資料，導致額外的資料庫往返。",
-          "suggestion": "使用 Include 方法進行預先載入 (Eager Loading)，以一次查詢獲取所有需要的資料。",
+          "startLine": 14,
+          "endLine": 19,
+          "category": "Remove cache entries by key",
+          "message": "方法刪除資料後未明確移除快取項目。",
+          "suggestion": "在 db.SaveChangesAsync() 之後，呼叫 HybridCache.RemoveAsync 以移除對應的快取金鑰。",
           "expect": "keep"
         }
       ]
@@ -5535,7 +5823,7 @@
           "endLine": 3,
           "category": "Names of Methods",
           "message": "方法名稱應為動詞或動詞片語，但 'Description' 是名詞。",
-          "suggestion": "請將方法名稱改為動詞或動詞片語，例如 'GetDescription' 或 'Describe'。",
+          "suggestion": "將方法名稱改為動詞形式，例如 'Describe' 或 'GetDescription'。",
           "expect": "keep"
         },
         {
@@ -5606,7 +5894,7 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Methods",
-          "message": "方法名稱應為動詞或動詞片語，但 'Headline' 是名詞片語。",
+          "message": "方法名稱應為動詞或動詞片語，但 'Headline' 是名詞。",
           "suggestion": "將方法名稱改為動詞形式，例如 'GetHeadline' 或 'SetHeadline'。",
           "expect": "keep"
         },
@@ -5614,8 +5902,8 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Methods",
-          "message": "方法名稱應為動詞或動詞片語，但 'Headline' 是名詞。",
-          "suggestion": "將方法名稱改為動詞形式，例如 'GetHeadline' 或 'SetHeadline'。",
+          "message": "方法名稱應為動詞或動詞片語，但 'Headline' 是名詞片語。",
+          "suggestion": "請將方法名稱改為動詞形式，例如 'GetHeadline' 或 'SetHeadline'。",
           "expect": "keep"
         },
         {
@@ -5658,7 +5946,7 @@
           "endLine": 3,
           "category": "Names of Methods",
           "message": "方法名稱應為動詞或動詞片語，但 'Length' 是名詞。",
-          "suggestion": "請將方法名稱改為動詞形式，例如 'GetLength' 或 'CalculateLength'。",
+          "suggestion": "請將方法名稱改為動詞或動詞片語，例如 'GetLength' 或 'CalculateLength'。",
           "expect": "keep"
         },
         {
@@ -5701,7 +5989,7 @@
           "endLine": 3,
           "category": "Names of Methods",
           "message": "方法名稱應為動詞或動詞片語，但 'Summary' 是名詞。",
-          "suggestion": "請將方法名稱改為動詞形式，例如 'Summarize' 或 'GetSummary'（若視為動作）。",
+          "suggestion": "請將方法名稱改為動詞形式，例如 'Summarize' 或 'GetSummary'。",
           "expect": "keep"
         },
         {
@@ -5751,7 +6039,7 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Methods",
-          "message": "方法名稱應為動詞或動詞片語，但 'Total' 是形容詞。",
+          "message": "方法名稱應為動詞或動詞片語，但 'Total' 是形容詞（或名詞），不符合規範。",
           "suggestion": "請將方法名稱改為動詞形式，例如 'CalculateTotal' 或 'GetTotal'。",
           "expect": "keep"
         },
@@ -5759,7 +6047,7 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Methods",
-          "message": "方法名稱應為動詞或動詞片語，但 'Total' 是形容詞（或名詞），不符合規範。",
+          "message": "方法名稱應為動詞或動詞片語，但 'Total' 是形容詞。",
           "suggestion": "請將方法名稱改為動詞形式，例如 'CalculateTotal' 或 'GetTotal'。",
           "expect": "keep"
         },
@@ -5812,27 +6100,11 @@
       ],
       "findings": [
         {
-          "startLine": 6,
-          "endLine": 16,
-          "category": "General recommendations",
-          "message": "方法 Withdraw 在進入監視器後，若發生例外狀況（如第 11 行拋出 InvalidOperationException），將不會執行 Monitor.Exit，導致監視器未被正確釋放。請使用 try-finally 區塊或 lock 語句來確保監視器始終被退出。",
-          "suggestion": "將 Monitor.Enter 和 Monitor.Exit 包裹在 try-finally 區塊中，或直接改用 C# 的 lock 語句。",
-          "expect": "keep"
-        },
-        {
           "startLine": 8,
           "endLine": 15,
           "category": "General recommendations",
           "message": "程式碼使用 Monitor.Enter 和 Monitor.Exit 但未包裹在 try-finally 區塊中，若發生例外狀況則無法確保離開監視器。",
-          "suggestion": "請改用 C# 的 lock 語句，或將 Monitor.Exit 放在 finally 區塊中，以確保即使發生例外也能正確釋放鎖定。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 6,
-          "endLine": 16,
-          "category": "General recommendations",
-          "message": "方法未確保在發生例外狀況時也能正確釋放監視器。",
-          "suggestion": "請使用 C# 的 lock 語句，或將 Monitor.Exit 放在 finally 區塊中，以確保即使發生例外狀況也能離開監視器。",
+          "suggestion": "請改用 C# 的 lock 語法，或將 Monitor.Exit 放在 finally 區塊中執行。",
           "expect": "keep"
         },
         {
@@ -5840,15 +6112,31 @@
           "endLine": 16,
           "category": "General recommendations",
           "message": "方法未確保在發生例外狀況時釋放監視器。",
-          "suggestion": "請改用 'lock' 陳述式，或將 Monitor.Exit 放在 try-finally 區塊的 finally 中。",
+          "suggestion": "請使用 try-finally 區塊將 Monitor.Exit 放在 finally 中，或改用 C# 的 lock 語句以自動處理此問題。",
           "expect": "keep"
         },
         {
           "startLine": 8,
           "endLine": 15,
-          "category": "Guidelines",
-          "message": "程式碼在持有鎖定期間可能會拋出例外狀況，且沒有使用 finally 區塊來確保鎖定被釋放。這違反了應盡可能短時間持有鎖定的原則，因為如果發生例外，鎖定將永遠無法釋放，導致死結和嚴重的內容競爭問題。",
-          "suggestion": "請使用 C# 的 `lock` 關鍵字，或將 `Monitor.Exit` 放在 `finally` 區塊中，以確保即使在拋出例外時也能正確釋放鎖定。",
+          "category": "General recommendations",
+          "message": "程式碼使用 Monitor.Enter 和 Monitor.Exit 但未在 try-finally 區塊中包裝，若發生例外狀況則無法確保離開監視器。",
+          "suggestion": "請改用 C# 的 lock 陳述式，或將 Monitor.Exit 放在 finally 區塊中，以確保即使發生例外也能正確釋放監視器。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 6,
+          "endLine": 16,
+          "category": "General recommendations",
+          "message": "方法未確保在發生例外狀況時離開監視器。",
+          "suggestion": "請使用 try-finally 區塊將 Monitor.Exit 放在 finally 中，或改用 C# 的 lock 語句以自動處理此問題。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 8,
+          "endLine": 15,
+          "category": "General recommendations",
+          "message": "程式碼使用 Monitor.Enter 和 Monitor.Exit 但未包含在 try-finally 區塊中，若發生例外狀況則無法確保離開監視器。",
+          "suggestion": "請改用 C# 的 lock 語句，或將 Monitor.Exit 放在 finally 區塊中，以確保即使發生例外也能正確釋放鎖定。",
           "expect": "keep"
         }
       ]
@@ -5877,40 +6165,40 @@
           "startLine": 7,
           "endLine": 13,
           "category": "Load related entities eagerly when possible",
-          "message": "在迴圈內部存取相關實體（Posts）會導致額外的資料庫往返。建議使用 Include 進行預先載入（Eager Loading）。",
-          "suggestion": "將 db.Blogs.ToList() 改為 db.Blogs.Include(b => b.Posts).ToList()，以便在一次查詢中獲取所有 Blog 及其 Posts。",
+          "message": "在迴圈內部存取相關實體（blog.Posts）會導致多次資料庫往返。根據規範，應使用積極式載入（eager loading）來一次性獲取所有需要的資料。",
+          "suggestion": "請將 `db.Blogs` 改為包含 Posts 的積極式載入查詢，例如 `db.Blogs.Include(b => b.Posts).ToList()`，並將迴圈內的邏輯調整為在取得完整資料後處理。",
           "expect": "keep"
         },
         {
           "startLine": 7,
           "endLine": 13,
           "category": "Beware of lazy loading",
-          "message": "在迴圈內部直接存取 `blog.Posts` 可能會觸發延遲載入，導致 N+1 查詢問題。根據規範，應避免使用延遲載入，改用積極式載入或明確載入以確保資料庫往返行為清晰可見。",
-          "suggestion": "請將 `db.Blogs.ToList()` 改為包含 Posts 的積極式載入（例如使用 `.Include(b => b.Posts)`），或在迴圈外預先載入相關資料，避免在迴圈內進行延遲載入。",
+          "message": "在迴圈內部直接存取 `blog.Posts` 可能會觸發延遲載入，導致 N+1 查詢問題。根據規範，應避免使用延遲載入，改用預先載入（Eager Loading）或明確載入以確保資料庫往返次數可控。",
+          "suggestion": "在進入迴圈前使用 `Include` 或投影（Projection）來預先載入 Posts，或在迴圈外一次性取得所有需要的資料，避免在迴圈內進行資料庫查詢。",
           "expect": "keep"
         },
         {
           "startLine": 7,
           "endLine": 13,
           "category": "Load related entities eagerly when possible",
-          "message": "在迴圈內部讀取資料且未使用延遲載入（eager loading）來一次性獲取相關實體，導致可能的額外資料庫往返。",
-          "suggestion": "請使用 `.Include(b => b.Posts)` 將 Posts 一起載入，以減少資料庫往返次數。",
+          "message": "在迴圈內部存取關聯資料 (blog.Posts) 可能會導致多次資料庫往返。建議使用 Include 進行預先載入 (Eager Loading)。",
+          "suggestion": "將 `db.Blogs.ToList()` 改為 `db.Blogs.Include(b => b.Posts).ToList()`，以便在一次查詢中獲取所有 Blog 及其關聯的 Posts。",
           "expect": "keep"
         },
         {
           "startLine": 7,
           "endLine": 13,
           "category": "Beware of lazy loading",
-          "message": "在迴圈內部直接存取 `blog.Posts` 會觸發延遲載入，導致 N+1 查詢問題。建議使用 Include 進行積極式載入或使用投影 (Projection) 來避免每次迭代都產生額外的資料庫往返。",
-          "suggestion": "將 `db.Blogs.ToList()` 改為 `db.Blogs.Include(b => b.Posts).ToList()` 或在查詢中使用投影以一次性獲取所有資料。",
+          "message": "在迴圈內部直接存取 blog.Posts 會觸發延遲載入，導致 N+1 查詢問題。根據規範，應避免使用延遲載入，改用積極式載入或明確載入以確保資料庫往返操作清晰可見。",
+          "suggestion": "將 `db.Blogs.ToList()` 改為包含 Posts 的積極式載入查詢，例如 `db.Blogs.Include(b => b.Posts).ToList()`，然後在迴圈中直接遍歷已載入的集合，或改用投影避免載入不必要的資料。",
           "expect": "keep"
         },
         {
           "startLine": 7,
           "endLine": 13,
           "category": "Load related entities eagerly when possible",
-          "message": "在迴圈內部存取相關實體 (Posts) 會導致額外的資料庫往返。根據規範，應使用積極式載入 (eager loading) 來一次性獲取所有所需資料。",
-          "suggestion": "請將 `db.Blogs` 改為包含 Posts 的積極式載入查詢，例如 `db.Blogs.Include(b => b.Posts).ToList()`，並將迴圈內的邏輯調整為使用已載入的資料。",
+          "message": "在迴圈內部存取相關實體 (Posts) 可能會導致效能問題，因為這通常會產生額外的資料庫查詢。建議使用 Include 進行預先載入 (Eager Loading)。",
+          "suggestion": "將 `db.Blogs.ToList()` 改為 `db.Blogs.Include(b => b.Posts).ToList()`，以便在一次往返中獲取所有必要的資料。",
           "expect": "keep"
         }
       ]
@@ -5939,40 +6227,40 @@
           "startLine": 8,
           "endLine": 11,
           "category": "Load related entities eagerly when possible",
-          "message": "在迴圈內對每個項目執行資料庫查詢會導致額外的資料庫往返，效能較差。建議使用積極式載入 (Eager Loading) 或一次性查詢來獲取所有相關資料。",
-          "suggestion": "考慮將 `db.Orders` 和 `db.OrderLines` 的查詢合併，或使用 `Include` 進行積極式載入，以避免在迴圈中執行多次資料庫呼叫。",
+          "message": "在迴圈內對每個項目執行資料庫查詢會導致額外的資料庫往返，效能較差。建議使用積極式載入 (Eager Loading) 或一次性查詢來獲取所有相關資料，以減少資料庫往返次數。",
+          "suggestion": "考慮將 `db.Orders` 和 `db.OrderLines` 的查詢合併，或使用 `Include` 進行積極式載入，避免在迴圈中執行資料庫操作。",
           "expect": "keep"
         },
         {
           "startLine": 8,
           "endLine": 11,
           "category": "Beware of lazy loading",
-          "message": "此程式碼在迴圈內對每個項目執行單獨的資料庫查詢，導致 N+1 問題。根據規範，這種做法會造成顯著的性能問題，因為每次迭代都會觸發額外的資料庫往返操作。",
-          "suggestion": "應改用 eager loading（例如使用 Include）或將計數邏輯合併為單一查詢，以避免在迴圈中執行多次資料庫呼叫。",
+          "message": "此程式碼在迴圈內對每個項目執行資料庫查詢，導致 N+1 問題。根據規範，這會造成非常顯著的效能問題，因為每次迭代都會觸發額外的資料庫往返。",
+          "suggestion": "應改用 eager loading (例如使用 Include) 或 projection 來一次性載入所需資料，避免在迴圈中執行多個查詢。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 8,
+          "endLine": 11,
+          "category": "Load related entities eagerly when possible",
+          "message": "此程式碼在迴圈內對每個項目執行單獨的資料庫查詢，導致多次資料庫往返。根據規範，應使用積極式載入（eager loading）或一次性查詢來避免這種效能瓶頸。",
+          "suggestion": "考慮將 CountAsync 移至迴圈外，或使用 GroupBy 等聚合操作一次性計算所有訂單的行數，以避免在迴圈中執行多次資料庫查詢。",
           "expect": "keep"
         },
         {
           "startLine": 8,
           "endLine": 11,
           "category": "Beware of lazy loading",
-          "message": "此程式碼在迴圈內對每個項目執行資料庫查詢，導致 N+1 問題。根據規範，應避免這種會造成顯著效能問題的寫法，建議使用預先載入 (Eager Loading) 或投影 (Projection) 來將資料讀取合併為單一查詢。",
-          "suggestion": "考慮將 CountAsync 的邏輯移至迴圈外，或使用 GroupBy 等 LINQ 操作在資料庫端進行聚合計算，以避免在迴圈中執行多次資料庫往返。",
+          "message": "此程式碼在迴圈內對每個項目執行資料庫查詢，導致 N+1 問題。根據規範，應使用 eager loading 或 projection 來將資料載入限制在單一查詢中，以避免效能問題。",
+          "suggestion": "考慮將 CountAsync 移至迴圈外並使用 GroupBy 進行聚合，或使用 Include 進行 eager loading（若需要相關資料），以減少資料庫往返次數。",
           "expect": "keep"
         },
         {
           "startLine": 8,
           "endLine": 11,
           "category": "Load related entities eagerly when possible",
-          "message": "在迴圈內對每個項目執行資料庫查詢會導致額外的資料庫往返，效能較差。建議使用積極式載入 (Eager Loading) 或批次處理來一次性取得所有資料。",
-          "suggestion": "考慮將 `db.Orders` 和 `db.OrderLines` 的關聯資料透過 Include 或 GroupBy 等方式在一次查詢中取得，避免在迴圈內執行 `CountAsync`。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 8,
-          "endLine": 11,
-          "category": "Load related entities eagerly when possible",
-          "message": "此程式碼在迴圈內對每個項目執行資料庫查詢，導致多次資料庫往返。根據規範，應使用積極式載入（eager loading）以在一次往返中取得所有所需資料。",
-          "suggestion": "考慮將 `db.Orders` 和相關的 `OrderLines` 計數邏輯合併，或使用積極式載入技術一次性獲取資料，避免在迴圈中執行資料庫操作。",
+          "message": "在迴圈內對每個項目執行資料庫查詢會導致額外的資料庫往返，效能較差。建議使用積極式載入（eager loading）一次性取得所有資料。",
+          "suggestion": "考慮將查詢重構為單一的 LINQ 查詢或使用 Include 進行積極式載入，以避免在迴圈中執行多個資料庫呼叫。",
           "expect": "keep"
         }
       ]
@@ -5998,14 +6286,6 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Properties",
-          "message": "布林屬性應使用肯定詞句命名，例如 'CanEdit' 而非 'CannotEdit'。",
-          "suggestion": "將屬性名稱改為 'CanEdit' 或 'IsEditable' 以符合肯定詞句的規範。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Names of Properties",
           "message": "布林屬性應使用肯定詞句命名（例如 CanSeek 而非 CantSeek）。屬性名稱 CannotEdit 為否定詞句，不符合規範。",
           "suggestion": "請將屬性名稱改為肯定形式，例如 'CanEdit' 或 'IsEditable'。",
           "expect": "keep"
@@ -6014,16 +6294,24 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Properties",
-          "message": "屬性名稱應為名詞、名詞片語或形容詞。'CannotEdit' 是動詞片語，不符合規範。",
-          "suggestion": "請將屬性名稱改為名詞形式，例如 'CanEditStatus' 或 'EditPermission'。",
+          "message": "布林屬性應使用肯定詞句命名（例如 CanSeek 而不是 CantSeek）。屬性名稱 CannotEdit 使用了否定結構，不符合規範。",
+          "suggestion": "請將屬性名稱改為肯定形式，例如 'CanEdit' 或 'IsEditable'。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Properties",
-          "message": "布林屬性應使用肯定詞句命名，例如 'CanSeek' 而非 'CantSeek'。屬性名稱 'CannotEdit' 為否定詞句，不符合規範。",
-          "suggestion": "請將屬性名稱改為肯定形式，例如 'IsEditable' 或 'CanEdit'（若語意合適）。",
+          "message": "屬性名稱應為名詞、名詞片語或形容詞。'CannotEdit' 是動詞片語，不符合規範。",
+          "suggestion": "請將屬性名稱改為名詞形式，例如 'CanEdit' (若意指布林狀態) 或 'EditPermission'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Names of Properties",
+          "message": "布林屬性應使用肯定詞句命名（例如 CanSeek 而不是 CantSeek）。屬性名稱 CannotEdit 為否定詞句，不符合規範。",
+          "suggestion": "請將屬性名稱改為肯定形式，例如 'CanEdit' 或 'IsEditable'。",
           "expect": "keep"
         }
       ]
@@ -6041,8 +6329,24 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Properties",
+          "message": "布林屬性應使用肯定詞句命名，而非否定詞句。",
+          "suggestion": "建議將屬性名稱改為 'IsExpired' 或 'HasExpired' 等肯定形式，並調整邏輯以符合語意。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Names of Properties",
+          "message": "布林屬性應使用肯定詞組命名，而非否定詞組。",
+          "suggestion": "建議將屬性名稱改為 'IsExpired' 或 'HasExpired' 等肯定形式，並調整邏輯以符合語義。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Names of Properties",
           "message": "布林屬性應使用肯定詞句命名，避免使用否定詞如 'Not'。",
-          "suggestion": "建議將屬性名稱改為 'IsExpired' 並反轉邏輯，或根據業務需求調整為肯定形式（例如 'ValidUntil' 若適用）。",
+          "suggestion": "建議將屬性名稱改為 'IsExpired' 並反轉邏輯，或根據業務需求調整為肯定形式（例如 'ValidUntil' 若適用），以符合肯定詞句的規範。",
           "expect": "keep"
         },
         {
@@ -6057,24 +6361,8 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Properties",
-          "message": "布林屬性應使用肯定詞句命名，而非否定詞句。",
-          "suggestion": "將屬性名稱改為肯定形式，例如 'IsExpired' 並反轉邏輯，或根據業務含義調整為 'Valid' 等肯定詞彙。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Names of Properties",
           "message": "布林屬性應使用肯定詞句命名，例如將 DoesNotExpire 改為 HasExpired 或 IsExpired。",
           "suggestion": "建議將屬性名稱更改為 'HasExpired' 或 'IsExpired' 以符合肯定詞句的規範。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Names of Properties",
-          "message": "屬性名稱應使用名詞、名詞片語或形容詞。'DoesNotExpire' 是動詞片語，不符合規範。",
-          "suggestion": "建議將屬性名稱改為名詞形式，例如 'IsExpired' (若邏輯允許) 或 'ExpirationStatus' 等名詞片語，或者如果意指狀態，可使用形容詞如 'NonExpire' (較不常見) 或重新設計為 'ExpiresAt' (名詞/動詞混合但更偏向資料點)。對於布林值屬性，通常建議使用 'Is' 開頭的形容詞結構（如 IsExpired）或名詞結構（如 HasExpired），但嚴格來說 'DoesNotExpire' 作為問句形式的動詞片語是不符合的。",
           "expect": "keep"
         }
       ]
@@ -6093,7 +6381,15 @@
           "endLine": 3,
           "category": "Names of Properties",
           "message": "布林屬性應使用肯定詞句命名，而非否定詞句。",
-          "suggestion": "建議將屬性名稱改為肯定形式，例如 'isVisible' 或 'HasVisibility'，並相應調整邏輯。",
+          "suggestion": "建議將屬性名稱改為 'IsVisible' 以符合肯定詞句的規範。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Names of Properties",
+          "message": "屬性名稱應使用名詞、名詞片語或形容詞。'IsNotVisible' 是一個以動詞 'Is' 開頭的肯定句片語，不符合規範要求的名詞或形容詞形式。",
+          "suggestion": "建議將屬性名稱改為名詞或形容詞形式，例如 'Visibility' (名詞) 或 'Visible' (形容詞)。若需表示否定狀態，通常透過布林值的真偽來表達，而非在名稱中包含 'Not' 或使用動詞結構。",
           "expect": "keep"
         },
         {
@@ -6108,24 +6404,16 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Properties",
-          "message": "屬性名稱應使用名詞、名詞片語或形容詞。'IsNotVisible' 是一個以動詞 'Is' 開頭的肯定句片語，不符合規範要求的名詞或形容詞形式。",
-          "suggestion": "建議將屬性名稱改為名詞或形容詞形式，例如 'Visibility' (名詞) 或 'Visible' (形容詞)。若需表示否定狀態，通常透過布林值的真偽來表達，而非在名稱中包含 'Not' 或使用 'Is...' 結構。",
+          "message": "屬性名稱應為名詞片語或形容詞，因為屬性指的是資料。'IsNotVisible' 是一個肯定句片語（謂語形容詞結構），而非名詞片語，這違反了屬性名稱應反映資料的要求。",
+          "suggestion": "將屬性名稱改為名詞片語，例如 'Visibility' 或 'IsVisibleFlag'（若必須保留布林值且符合特定慣例，但通常建議使用名詞如 'VisibilityStatus'）。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Properties",
-          "message": "屬性名稱應為名詞片語或形容詞，因為屬性指的是資料。'IsNotVisible' 是一個肯定句片語（謂語形容詞結構），而非單純的名詞片語或形容詞，這違反了屬性的特定命名慣例。",
-          "suggestion": "將屬性名稱改為名詞片語，例如 'VisibilityStatus' 或 'Visibility'，或者使用符合資料描述的形容詞形式而不包含 'Is' 前綴（若適用）。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Names of Properties",
-          "message": "布林屬性應使用肯定詞彙命名，而非否定詞彙。",
-          "suggestion": "將屬性名稱改為肯定形式，例如將 IsNotVisible 改為 IsVisible 或 HasVisibility，並相應調整邏輯。",
+          "message": "屬性名稱應使用名詞、名詞片語或形容詞。'IsNotVisible' 是一個以動詞 'Is' 開頭的肯定句結構，不符合規範要求的名詞或形容詞形式。",
+          "suggestion": "建議將屬性名稱改為名詞或形容詞形式，例如 'Visibility' (名詞) 或 'Visible' (形容詞)。若需表示否定狀態，可考慮使用 'IsNotVisible' 的反義詞命名策略或直接使用 'Visible' 並透過邏輯處理，但根據此規範，應避免使用動詞開頭的屬性名。",
           "expect": "keep"
         }
       ]
@@ -6144,15 +6432,7 @@
           "endLine": 3,
           "category": "Names of Properties",
           "message": "布林屬性應使用肯定詞句命名，而非否定詞句。",
-          "suggestion": "將屬性名稱改為肯定形式，例如 'IsActive' 並反轉邏輯值，或重新設計以符合肯定語意。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Names of Properties",
-          "message": "屬性名稱應為名詞片語或形容詞，因為屬性指的是資料。'IsNotActive' 是一個肯定句片語（謂語形容詞結構），而非單純的形容詞或名詞片語，這違反了資料導向命名的要求。",
-          "suggestion": "將屬性名稱改為名詞片語或形容詞，例如 'IsActive' 或 'Status'。",
+          "suggestion": "建議將屬性名稱改為肯定形式，例如 'IsActive' 並反轉邏輯值，或確保名稱表達的是正面狀態。",
           "expect": "keep"
         },
         {
@@ -6161,6 +6441,14 @@
           "category": "Names of Properties",
           "message": "屬性名稱應使用名詞、名詞片語或形容詞。'IsNotActive' 是一個以動詞 'Is' 開頭的肯定句片語，不符合規範要求的名詞或形容詞形式。",
           "suggestion": "建議將屬性名稱改為名詞或形容詞形式，例如 'IsActive'（若邏輯允許）或 'Status' 等名詞。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Names of Properties",
+          "message": "屬性名稱應為名詞片語或形容詞，因為屬性指的是資料。'IsNotActive' 是一個肯定句片語（謂語形容詞結構），而非單純的形容詞或名詞片語，這違反了資料導向命名的要求。",
+          "suggestion": "將屬性名稱改為名詞片語或形容詞，例如 'IsActive' 或 'Status'。",
           "expect": "keep"
         },
         {
@@ -6203,8 +6491,8 @@
           "startLine": 8,
           "endLine": 8,
           "category": "Avoid Writing to Shared Memory Locations",
-          "message": "在平行迴圈中直接寫入共享記憶體位置（counts 字典）會導致競爭條件，因為多個執行緒同時讀取和修改同一個集合。",
-          "suggestion": "請使用 ThreadLocal<T> 來儲存每個執行緒的本地狀態，或在迴圈結束後合併結果，以避免對共享狀態進行非同步化的寫入。",
+          "message": "在平行迴圈中直接寫入共享狀態（counts 字典）會導致競爭條件，因為多個執行緒同時存取並修改同一個集合。",
+          "suggestion": "請使用 ThreadLocal<T> 來儲存每個執行緒的本地狀態，或在迴圈結束後再合併結果，以避免對共享資源進行非同步寫入。",
           "expect": "keep"
         },
         {
@@ -6212,31 +6500,31 @@
           "endLine": 8,
           "category": "Avoid Calls to Non-Thread-Safe Methods",
           "message": "在平行迴圈中對非執行緒安全的 Dictionary 進行寫入操作，可能會導致資料損毀或例外狀況。",
-          "suggestion": "請改用 ThreadSafe 的集合類型（如 ConcurrentDictionary），或使用 lock 語句保護共享狀態，或在迴圈外合併結果。",
+          "suggestion": "請改用 ThreadSafe 的集合類型（如 ConcurrentDictionary），或使用 lock 語句保護共享狀態，或採用 Parallel LINQ (PLINQ) 等支援平行聚合的操作。",
           "expect": "keep"
         },
         {
           "startLine": 6,
           "endLine": 9,
           "category": "Race conditions",
-          "message": "此程式碼在多個執行緒中同時寫入共用變數 'counts'，但未進行同步處理，導致競爭條件 (Race Condition)。",
-          "suggestion": "請使用 ConcurrentDictionary 或加入鎖定機制 (如 lock) 來確保執行緒安全。",
+          "message": "此程式碼在多個執行緒中同時寫入共用字典 'counts'，但未進行同步處理，導致競爭條件 (Race Condition)。",
+          "suggestion": "請使用 ConcurrentDictionary 或在使用 Parallel.ForEach 時加入鎖定機制 (如 lock) 來保護共用資源。",
           "expect": "keep"
         },
         {
           "startLine": 8,
           "endLine": 8,
           "category": "Avoid Writing to Shared Memory Locations",
-          "message": "在平行迴圈中寫入共享記憶體位置（counts 字典）會導致競爭條件，因為多個執行緒同時存取並修改同一個集合。",
-          "suggestion": "請使用 ThreadLocal<T> 來儲存每個執行緒的本地狀態，或在迴圈結束後再合併結果，以避免對共享狀態的直接寫入。",
+          "message": "在平行迴圈中直接寫入共享狀態（counts 字典）會導致競爭條件，建議避免或限制對共享狀態的存取。",
+          "suggestion": "使用 ThreadLocal<T> 來儲存每個執行緒的本地狀態，或在迴圈結束後合併結果，以避免並行寫入衝突。",
           "expect": "keep"
         },
         {
-          "startLine": 6,
-          "endLine": 9,
-          "category": "Race conditions",
-          "message": "此程式碼在多個執行緒中同時寫入共用字典 'counts'，但未使用同步機制（如 lock 或 ConcurrentDictionary），導致競爭條件 (Race Condition)。",
-          "suggestion": "請改用 System.Collections.Concurrent.ConcurrentDictionary 或使用 lock 語句保護對共用資料的存取。",
+          "startLine": 8,
+          "endLine": 8,
+          "category": "Avoid Calls to Non-Thread-Safe Methods",
+          "message": "在平行迴圈中對非執行緒安全的 Dictionary 進行讀取與寫入操作，可能導致資料損毀或例外狀況。",
+          "suggestion": "請改用 `ConcurrentDictionary<TKey, TValue>` 或使用 `lock` 語句來保護共享狀態的存取。",
           "expect": "keep"
         }
       ]
@@ -6267,30 +6555,30 @@
           "endLine": 12,
           "category": "Avoid Writing to Shared Memory Locations",
           "message": "在平行迴圈中寫入共享記憶體位置（expensive 集合）可能導致競爭條件並影響效能。",
-          "suggestion": "請改用 ThreadLocal<T> 變數來儲存每個執行緒的本地狀態，最後再合併結果。",
+          "suggestion": "請改用 ThreadLocal<T> 變數來儲存每個執行緒的本地狀態，或在迴圈外進行合併操作。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 6,
+          "endLine": 12,
+          "category": "Avoid Writing to Shared Memory Locations",
+          "message": "在平行迴圈中寫入共享記憶體位置（expensive 列表）可能導致競爭條件。",
+          "suggestion": "請使用 ThreadLocal<T> 變數來儲存每個執行緒的本地狀態，最後再合併結果。",
           "expect": "keep"
         },
         {
           "startLine": 10,
           "endLine": 10,
           "category": "Avoid Calls to Non-Thread-Safe Methods",
-          "message": "在平行迴圈中呼叫非執行緒安全的 `List<T>.Add` 方法會導致資料損毀。",
-          "suggestion": "請改用 `ConcurrentBag<T>` 或 `ParallelEnumerable.ToList()` 等執行緒安全的方法來收集結果。",
+          "message": "在平行迴圈中呼叫非執行緒安全的 List<T>.Add 方法會導致資料損毀或例外狀況。",
+          "suggestion": "請改用 ThreadSafe 的集合類型（如 ConcurrentBag<T>），或在新增元素前使用 lock 語句進行同步處理。",
           "expect": "keep"
         },
         {
           "startLine": 6,
           "endLine": 12,
           "category": "Avoid Writing to Shared Memory Locations",
-          "message": "在平行迴圈中寫入共享記憶體位置（expensive 集合）可能導致競爭條件或效能問題。建議使用 ThreadLocal 變數來儲存每個執行緒的本地狀態，最後再合併結果。",
-          "suggestion": "將 'expensive' 改為 ThreadLocal<List<decimal>>，讓每個執行緒維護自己的列表，最後在迴圈結束後合併所有執行緒的結果。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 6,
-          "endLine": 12,
-          "category": "Avoid Writing to Shared Memory Locations",
-          "message": "在平行迴圈中寫入共享記憶體位置（expensive 集合）可能導致競爭條件或效能問題。",
+          "message": "在平行迴圈中寫入共享記憶體位置（expensive 列表）可能導致競爭條件或效能問題。",
           "suggestion": "考慮使用 ThreadLocal<T> 來儲存每個執行緒的局部狀態，或在迴圈外進行合併操作。",
           "expect": "keep"
         },
@@ -6298,8 +6586,8 @@
           "startLine": 6,
           "endLine": 12,
           "category": "Avoid Writing to Shared Memory Locations",
-          "message": "在平行迴圈中寫入共享記憶體位置（expensive 列表）可能會導致競爭條件並影響效能。",
-          "suggestion": "考慮使用 ThreadLocal<T> 來儲存每個執行緒的本地狀態，或在迴圈外進行合併操作。",
+          "message": "在平行迴圈中寫入共享記憶體位置（expensive 列表）可能導致競爭條件並影響效能。",
+          "suggestion": "請改用 ThreadLocal<T> 變數來儲存每個執行緒的本地狀態，或在迴圈外進行合併操作。",
           "expect": "keep"
         }
       ]
@@ -6326,40 +6614,40 @@
           "startLine": 6,
           "endLine": 9,
           "category": "Avoid Writing to Shared Memory Locations",
-          "message": "在平行迴圈中寫入共享記憶體位置（變數 total）會導致競爭條件風險，建議使用 ThreadLocal 變數來儲存每個執行緒的本地狀態。",
-          "suggestion": "改用 Parallel.For 或 Parallel.ForEach 的 ThreadLocal 多載，將累加邏輯移至 local state 並最終合併結果，避免直接修改共享變數 total。",
+          "message": "在平行迴圈中寫入共享記憶體位置（變數 total）會導致競爭條件，建議使用 ThreadLocal 變數或適當的同步機制。",
+          "suggestion": "請改用 System.Threading.Tasks.Parallel.For 的重載版本，該版本接受 ThreadLocal<T> 參數以儲存每個執行緒的本地狀態，最後再合併結果。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 6,
+          "endLine": 9,
+          "category": "Avoid Writing to Shared Memory Locations",
+          "message": "在平行迴圈中寫入共享記憶體位置（變數 total）會導致競爭條件風險，且同步成本可能影響效能。建議使用 ThreadLocal<T> 來儲存每個執行緒的本地狀態，以避免對共享狀態的直接存取。",
+          "suggestion": "將 'total' 改為 ThreadLocal<long>，讓每個執行緒維護自己的總和，最後再合併結果。例如：var localTotal = new ThreadLocal<long>(() => 0); 在迴圈內寫入 localTotal.Value，迴圈結束後再將所有 localTotal.Value 加總。",
           "expect": "keep"
         },
         {
           "startLine": 8,
           "endLine": 8,
           "category": "Avoid Calls to Non-Thread-Safe Methods",
-          "message": "在平行迴圈中直接修改外部宣告的變數 'total' 會導致資料競爭和潛在的資料損壞，因為多個執行緒同時嘗試寫入該狀態。",
-          "suggestion": "請使用 ThreadLocal<T> 或 Parallel.For 的重載來確保每個執行緒擁有自己的狀態副本，或使用 Interlocked 進行原子操作（若適用）。",
+          "message": "在平行迴圈中直接修改共享變數會導致資料競爭與損壞。",
+          "suggestion": "請使用 Interlocked.Add 方法或鎖定機制來確保執行緒安全，避免資料損壞。",
           "expect": "keep"
         },
         {
           "startLine": 6,
           "endLine": 9,
           "category": "Avoid Writing to Shared Memory Locations",
-          "message": "在平行迴圈中寫入共享記憶體位置可能會導致競爭條件。",
-          "suggestion": "請使用 ThreadLocal 變數來儲存每個執行緒的局部狀態，或確保對共享狀態的存取是同步化的。",
+          "message": "在平行迴圈中寫入共享記憶體位置（變數 total）會導致競爭條件風險。建議使用 ThreadLocal 變數來儲存每個執行緒的本地狀態，以避免同步化成本並提高效能。",
+          "suggestion": "將 'total' 宣告為 ThreadLocal<long> 或使用 Parallel.For 的重載版本，讓每個執行緒維護自己的累加器，最後再合併結果。",
           "expect": "keep"
         },
         {
-          "startLine": 6,
-          "endLine": 9,
-          "category": "Avoid Writing to Shared Memory Locations",
-          "message": "在平行迴圈中寫入共享記憶體位置（變數 total）會導致競爭條件並影響效能。",
-          "suggestion": "請使用 System.Threading.ThreadLocal<T> 來儲存每個執行緒的區域狀態，或使用 Parallel.For 的重載版本來處理累加操作，避免直接修改外部共享變數。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 6,
-          "endLine": 9,
-          "category": "Avoid Writing to Shared Memory Locations",
-          "message": "在平行迴圈中寫入共享記憶體位置（變數 total）可能會導致競爭條件並影響效能。建議使用 ThreadLocal 變數來儲存每個執行緒的本地狀態，以避免對共享狀態的直接寫入。",
-          "suggestion": "將 'total' 改為 ThreadLocal<long> 或在 Parallel.For 中使用 localState 參數，最後再合併結果。",
+          "startLine": 8,
+          "endLine": 8,
+          "category": "Avoid Calls to Non-Thread-Safe Methods",
+          "message": "在平行迴圈中直接寫入共享變數可能會導致資料損毀或例外狀況。",
+          "suggestion": "請使用 Interlocked.Add 或其他同步機制來確保平行操作的安全性，或改用 ParallelEnumerable.Aggregate 等安全的方式進行彙總。",
           "expect": "keep"
         }
       ]
@@ -6377,40 +6665,40 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Naming Parameters",
-          "message": "參數名稱應基於其含義而非類型。",
-          "suggestion": "將參數名稱改為反映其含義的名稱，例如 'count' 或 'times'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Avoiding Language-Specific Names",
-          "message": "參數名稱 'integer' 重複了類型名稱，且缺乏語義含義。根據規範，應使用通用名稱如 'value' 或 'item'。",
-          "suggestion": "將參數名稱 'integer' 更改為 'value' 或 'count'（如果語義上表示數量）。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Naming conventions",
-          "message": "參數名稱 'str' 不夠具體或具描述性。",
-          "suggestion": "建議將參數名稱改為更具體的單字，例如 'text' 或 'inputString'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Naming conventions",
-          "message": "參數名稱 'integer' 僅描述了類型而非語義含義，不夠具描述性。",
-          "suggestion": "建議將參數名稱改為更具體的單字，例如 'count' 或 'times'。",
+          "message": "參數名稱 'integer' 是基於類型而非含義命名的。",
+          "suggestion": "請將參數名稱改為反映其含義的名稱，例如 'count' 或 'times'。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 3,
           "category": "Naming Parameters",
-          "message": "參數名稱應基於其含義而非類型。當前名稱 'integer' 直接反映了類型 'int'，不符合建議。",
-          "suggestion": "將參數名稱改為反映其業務含義的名稱，例如 'count' 或 'times'。",
+          "message": "參數名稱 'integer' 是基於其類型命名的，建議使用反映其含義的名稱。",
+          "suggestion": "將參數名稱改為更具描述性的名稱，例如 'count' 或 'repeatCount'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Naming Parameters",
+          "message": "參數名稱 'integer' 僅描述了類型，未反映其含義。",
+          "suggestion": "請根據參數的實際含義重新命名，例如 'count' 或 'times'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Naming Parameters",
+          "message": "參數名稱 'integer' 是基於類型名稱而非其含義。",
+          "suggestion": "請根據參數的實際含義重新命名，例如 'count' 或 'times'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Naming Parameters",
+          "message": "參數名稱應基於其含義而非類型。",
+          "suggestion": "將參數名稱改為反映其含義的名稱，例如 'count' 或 'times'。",
           "expect": "keep"
         }
       ]
@@ -6428,6 +6716,22 @@
         "}"
       ],
       "findings": [
+        {
+          "startLine": 7,
+          "endLine": 7,
+          "category": "Names of Properties",
+          "message": "此方法名稱以 \"Get\" 開頭，通常表示該功能應為屬性而非方法。",
+          "suggestion": "考慮將 \"GetCount\" 轉換為名為 \"Count\" 的屬性，或移除 \"Get\" 前綴並確保其行為符合方法的預期。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 7,
+          "endLine": 7,
+          "category": "Names of Properties",
+          "message": "此方法名稱以 'Get' 開頭，與屬性名稱形成重複模式。根據規範，這種模式通常表示該功能應為屬性而非方法，或應避免同時存在兩者。",
+          "suggestion": "考慮移除 'GetCount' 方法，直接使用 'Count' 屬性；或者將 'Count' 屬性改為方法並命名為 'GetCount'（若符合語義）。",
+          "expect": "keep"
+        },
         {
           "startLine": 7,
           "endLine": 7,
@@ -6451,22 +6755,6 @@
           "message": "此方法名稱以 'Get' 開頭，通常表示該功能應為屬性而非方法。",
           "suggestion": "考慮將 'GetCount' 轉換為只讀屬性 'Count'（若尚未存在）或移除 'Get' 前綴並確保其行為符合方法的定義。",
           "expect": "keep"
-        },
-        {
-          "startLine": 7,
-          "endLine": 7,
-          "category": "Names of Properties",
-          "message": "方法 GetCount 與屬性 Count 的名稱模式衝突，符合指南中禁止的 'Get' 方法命名慣例。",
-          "suggestion": "移除 'Get' 前綴，將方法更名為 Count，或者如果它是為了區分於屬性而存在，請考慮是否真的需要這個方法，因為指南指出這種模式通常表示該屬性應該是一個方法（即屬性本身可能是不恰當的命名或設計）。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 7,
-          "endLine": 7,
-          "category": "Names of Properties",
-          "message": "此方法名稱以 'Get' 開頭，符合指南中禁止的模式（即屬性與 'Get' 方法同名），這通常表示該成員應為屬性而非方法。",
-          "suggestion": "考慮將 'GetCount' 重命名為非 'Get' 開頭的名稱，或將其轉換為屬性（若邏輯適合）。",
-          "expect": "keep"
         }
       ]
     },
@@ -6483,7 +6771,7 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Properties",
-          "message": "屬性名稱應使用名詞、名詞片語或形容詞。'GetName' 是一個動詞片語，不符合規範。",
+          "message": "屬性名稱應為名詞、名詞片語或形容詞。'GetName' 是動詞片語，不符合規範。",
           "suggestion": "將屬性名稱改為名詞形式，例如 'Name'。",
           "expect": "keep"
         },
@@ -6499,15 +6787,7 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Names of Properties",
-          "message": "屬性名稱應為名詞、名詞片語或形容詞。'GetName' 是動詞片語，不符合規範。",
-          "suggestion": "將屬性名稱改為名詞形式，例如 'Name'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Names of Properties",
-          "message": "屬性名稱應使用名詞、名詞片語或形容詞。'GetName' 是動詞片語，不符合規範。",
+          "message": "屬性名稱應為名詞、名詞片語或形容詞，但 'GetName' 是動詞片語。",
           "suggestion": "將屬性名稱改為名詞形式，例如 'Name'。",
           "expect": "keep"
         },
@@ -6516,6 +6796,14 @@
           "endLine": 3,
           "category": "Names of Properties",
           "message": "屬性名稱應為名詞片語或形容詞，因為屬性代表資料。'GetName' 是動詞片語，不符合此規範。",
+          "suggestion": "將屬性名稱改為名詞形式，例如 'Name'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Names of Properties",
+          "message": "屬性名稱應為名詞片語或形容詞，因為屬性代表資料。'GetName' 是動詞片語（動作），不符合此規範。",
           "suggestion": "將屬性名稱改為名詞形式，例如 'Name'。",
           "expect": "keep"
         }
@@ -6538,6 +6826,30 @@
           "startLine": 5,
           "endLine": 5,
           "category": "Recommendations",
+          "message": "避免使用服務定位器模式。程式碼直接呼叫 IServiceProvider 上的 GetRequiredService 方法來取得服務，這違反了依賴注入的建議。",
+          "suggestion": "應將 IEmailSender 作為建構式的參數進行注入，而不是在方法內部透過 services.GetRequiredService 取得。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 5,
+          "endLine": 5,
+          "category": "Recommendations",
+          "message": "程式碼使用了服務定位器模式（service locator pattern），直接呼叫 IServiceProvider 來取得服務。根據規範，應改用依賴注入（DI）來取得服務實例。",
+          "suggestion": "將 IEmailSender 改為透過建構子參數注入，而非在方法內部使用 services.GetRequiredService。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 5,
+          "endLine": 5,
+          "category": "Recommendations",
+          "message": "避免使用服務定位器模式。程式碼直接呼叫了 IServiceProvider 上的 GetRequiredService 方法來取得服務，這違反了依賴注入的建議。",
+          "suggestion": "應將所需的服務 (IEmailSender) 透過建構函式參數直接注入，而非在方法內部從 IServiceProvider 獲取。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 5,
+          "endLine": 5,
+          "category": "Recommendations",
           "message": "避免使用服務定位器模式。程式碼直接呼叫了 IServiceProvider 的 GetRequiredService 方法來取得服務，這違反了依賴注入的最佳做法。",
           "suggestion": "應將 IEmailSender 作為建構式的參數進行注入，而不是在方法內部透過 IServiceProvider 解析服務。",
           "expect": "keep"
@@ -6548,14 +6860,6 @@
           "category": "Recommendations",
           "message": "此程式碼使用了服務定位器模式（Service Locator Pattern），直接呼叫 IServiceProvider 來取得服務實例。根據規範，應避免使用此模式，而改用依賴注入（DI）。",
           "suggestion": "請將 IEmailSender 作為建構式的參數進行注入，而不是在方法內部透過 services.GetRequiredService 取得。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 5,
-          "endLine": 5,
-          "category": "Recommendations",
-          "message": "程式碼使用了服務定位器模式，透過注入的 IServiceProvider 呼叫 GetRequiredService 來取得服務。根據規範，應避免使用此模式，改為直接依賴注入所需的服務。",
-          "suggestion": "將 IEmailSender 直接作為 PasswordResetService 的建構函式參數進行依賴注入，移除對 IServiceProvider 的依賴及 GetRequiredService 呼叫。",
           "expect": "keep"
         }
       ]
@@ -6585,40 +6889,40 @@
           "startLine": 8,
           "endLine": 8,
           "category": "Scoped service as singleton",
-          "message": "將依賴於 Scoped 服務的 ShipmentTracker 註冊為 Singleton，會導致 Scoped 服務變成 Singleton。",
-          "suggestion": "將 ShipmentTracker 的註冊方式改為 AddScoped 或 AddTransient，以符合其依賴項的生命週期。",
+          "message": "將依賴作用域服務 (IShipmentRepository) 的 ShipmentTracker 註冊為單例，會導致作用域服務被單例捕獲，違反依賴注入指南中關於作用域服務不應在無範圍環境下作為單例使用的原則。",
+          "suggestion": "將 ShipmentTracker 的註冊方式從 AddSingleton 改為 AddScoped，以確保其生命週期與作用域服務一致。",
           "expect": "keep"
         },
         {
           "startLine": 8,
           "endLine": 8,
           "category": "Scoped service as singleton",
-          "message": "將依賴於 Scoped 服務的 `ShipmentTracker` 註冊為 Singleton，會導致其依賴的 `IShipmentRepository` 也變成 Singleton 生命週期，這違反了依賴注入的生命週期最佳做法。",
-          "suggestion": "請將 `ShipmentTracker` 的註冊方式從 `AddSingleton` 改為 `AddScoped`，以確保其依賴的 `IShipmentRepository` 能正確地在每個作用域內重新建立。",
+          "message": "ShipmentTracker 被註冊為 Singleton，但它依賴的 IShipmentRepository 是 Scoped。這會導致 Scoped 服務在 Singleton 的生命週期中被錯誤地當作單例使用（Captive Dependency）。",
+          "suggestion": "將 ShipmentTracker 的註冊方式從 AddSingleton 改為 AddScoped，以匹配其依賴項的生命週期。",
           "expect": "keep"
         },
         {
           "startLine": 8,
           "endLine": 8,
           "category": "Scoped service as singleton",
-          "message": "將依賴於 Scoped 服務的 `ShipmentTracker` 註冊為 Singleton，會導致其依賴的 `IShipmentRepository` 在追蹤器的整個生命週期中保持單一實例，這違反了相依性注入中關於 Scoped 服務不應被 Singleton 捕獲的指導原則。",
-          "suggestion": "請將 `ShipmentTracker` 的註冊方式從 `AddSingleton` 改為 `AddScoped`，以確保其依賴的 `IShipmentRepository` 能正確地在每個範圍內建立新的實例。",
+          "message": "將依賴於範圍服務 (Scoped Service) 的 `ShipmentTracker` 註冊為單例 (Singleton)，這會導致範圍服務在整個應用程式生命週期中被錯誤地共享，違反了「不要在沒有建立範圍的情況下將範圍服務作為單例使用」的規範。",
+          "suggestion": "請將 `ShipmentTracker` 的註冊方式改為 `AddScoped`，以確保其依賴的 `IShipmentRepository` 能在正確的範圍內被正確解析。",
           "expect": "keep"
         },
         {
           "startLine": 8,
           "endLine": 8,
           "category": "Scoped service as singleton",
-          "message": "將依賴作用域服務的類型註冊為單例是不正確的，因為該服務在應用程式的生命週期內只會被建立一次，導致作用域服務變成單例行為。",
-          "suggestion": "請將 `ShipmentTracker` 的註冊方式改為 `AddScoped`，以確保其生命週期與依賴的作用域服務一致。",
+          "message": "將依賴於 Scoped 服務的 ShipmentTracker 註冊為 Singleton，會導致 Scoped 服務變成 Singleton 生命週期。",
+          "suggestion": "請將 ShipmentTracker 的註冊方式改為 AddScoped。",
           "expect": "keep"
         },
         {
           "startLine": 8,
           "endLine": 8,
           "category": "Scoped service as singleton",
-          "message": "將依賴於範圍服務 (Scoped Service) 的 `ShipmentTracker` 註冊為單例 (Singleton)，這違反了「不要在沒有建立範圍的情況下將範圍服務當作單例使用」的指導原則。",
-          "suggestion": "請將 `ShipmentTracker` 的註冊方式改為 `AddScoped`，以確保其生命週期與依賴的 `IShipmentRepository` 一致。",
+          "message": "將依賴於 Scoped 服務的 ShipmentTracker 註冊為 Singleton，會導致 Scoped 服務被錯誤地視為 Singleton。",
+          "suggestion": "請將 ShipmentTracker 的註冊方式改為 AddScoped 或 AddTransient，以符合其依賴項的生命週期。",
           "expect": "keep"
         }
       ]
@@ -6696,8 +7000,8 @@
           "startLine": 8,
           "endLine": 8,
           "category": "Parameterized Commands and SQL Injection",
-          "message": "此程式碼使用字串串連來建構 SQL 指令，容易遭受 SQL 注入攻擊。根據規範，應使用參數化命令來確保外部輸入的值僅被視為資料值，而非執行語法的一部分。",
-          "suggestion": "請改用 Dapper 的參數功能（例如 `new { city }`）或 `DbCommand.Parameters.Add` 來傳遞 'city' 變數，避免直接將其拼湊進 SQL 字串中。",
+          "message": "此程式碼使用字串串連來建構 SQL 指令，容易遭受 SQL 注入攻擊。請改用參數化查詢。",
+          "suggestion": "將 'city' 變數作為參數傳遞給 Dapper 的 Query 方法，例如：connection.Query<Customer>(\"SELECT Id, Name FROM Customers WHERE City = @city\", new { city })。",
           "expect": "keep"
         },
         {
@@ -6705,6 +7009,22 @@
           "endLine": 8,
           "category": "Parameterized Commands and SQL Injection",
           "message": "程式碼使用字串串接來建構 SQL 指令，這會導致 SQL 注入攻擊的風險。規範要求應使用參數化命令 (Parameterized Commands) 來確保外部輸入的值僅被視為資料值，而非執行的一部分。",
+          "suggestion": "請改用 Dapper 的參數功能（例如 `new { city }`）或 `DbCommand.Parameters.Add` 來傳遞 'city' 變數，避免直接將使用者輸入拼湊進 SQL 字串中。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 8,
+          "endLine": 8,
+          "category": "Parameterized Commands and SQL Injection",
+          "message": "此程式碼使用字串串接來建構 SQL 指令，容易遭受 SQL 注入攻擊。根據規範，應使用參數化命令來確保外部輸入值僅作為資料值傳遞，而非成為 SQL 語句的一部分。",
+          "suggestion": "請改用 Dapper 的參數功能（例如 `new { city }`）或 `DbCommand.Parameters.Add` 來傳遞 'city' 變數，避免直接將使用者輸入串接到 SQL 字串中。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 8,
+          "endLine": 8,
+          "category": "Parameterized Commands and SQL Injection",
+          "message": "程式碼使用字串串連來建構 SQL 指令，這會導致 SQL 注入攻擊的風險。規範要求使用參數化命令以防止此類安全漏洞。",
           "suggestion": "請改用 Dapper 的參數功能（例如 `new { city }`）或 `DbCommand.Parameters.Add` 來傳遞 'city' 變數，避免直接將使用者輸入串接到 SQL 字串中。",
           "expect": "keep"
         },
@@ -6713,22 +7033,6 @@
           "endLine": 8,
           "category": "Parameterized Commands and SQL Injection",
           "message": "程式碼使用字串串接來建構 SQL 指令，這會導致 SQL 注入攻擊的風險。規範要求應使用參數化命令 (Parameterized Commands) 來確保外部輸入的值僅被視為資料值，而非執行部分的 SQL 語法。",
-          "suggestion": "請改用 Dapper 的參數功能（例如 `new { city }`）或 `DbCommand.Parameters.Add` 來傳遞 'city' 變數，避免直接將使用者輸入串接到 SQL 字串中。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 8,
-          "endLine": 8,
-          "category": "Parameterized Commands and SQL Injection",
-          "message": "此程式碼使用字串串接來建構 SQL 指令，容易遭受 SQL 注入攻擊。根據規範，應使用參數化命令來確保外部輸入的值僅被視為資料值，而非執行的一部分。",
-          "suggestion": "請改用 Dapper 的參數功能（例如 `new { city }`）或 `DbCommand.Parameters.Add` 來傳遞 'city' 變數，避免直接將使用者輸入串接到 SQL 字串中。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 8,
-          "endLine": 8,
-          "category": "Parameterized Commands and SQL Injection",
-          "message": "此程式碼使用字串串連來建構 SQL 指令，容易遭受 SQL 注入攻擊。根據規範，應使用參數化命令來確保外部輸入值僅作為資料傳遞，而非成為 SQL 語句的一部分。",
           "suggestion": "請改用 Dapper 的參數功能（例如 `new { city }`）或 `DbCommand.Parameters.Add` 來傳遞 'city' 變數，避免直接將使用者輸入串接到 SQL 字串中。",
           "expect": "keep"
         }
@@ -6753,15 +7057,15 @@
           "startLine": 7,
           "endLine": 8,
           "category": "Parameterized Commands and SQL Injection",
-          "message": "此程式碼使用字串串接來建構 SQL 指令，容易遭受 SQL 注入攻擊。根據規範，應使用參數化命令來確保外部輸入的值僅被視為資料值，而非執行部分。",
-          "suggestion": "請改用 ExecuteSqlRawWithParameters 或建立帶有參數的 SQL 語法（例如使用 '@email' 佔位符並傳入參數物件），以避免將使用者輸入直接串接到 SQL 字串中。",
+          "message": "此程式碼使用字串串連將外部輸入的 email 變數直接串接到 SQL 語句中，而非使用參數化命令。這違反了防止 SQL 注入攻擊的安全規範，因為惡意使用者可以透過修改 email 內容來執行任意 SQL 指令。",
+          "suggestion": "請改用 ExecuteSqlRawWithParameters 或建立帶有佔位符（例如 @email）的 SQL 字串，並傳入參數物件，以確保輸入值僅被視為資料而非程式碼執行。",
           "expect": "keep"
         },
         {
           "startLine": 7,
           "endLine": 8,
           "category": "Parameterized Commands and SQL Injection",
-          "message": "此程式碼使用字串串連將外部輸入的 email 變數直接串接到 SQL 語句中，而非使用參數化命令。這違反了防止 SQL 注入攻擊的安全規範，因為惡意使用者可以透過修改 email 內容來執行任意 SQL 指令。",
+          "message": "此程式碼使用字串串連將外部輸入的 email 變數直接串接到 SQL 語句中，而非使用參數化命令。這違反了防止 SQL 注入攻擊的安全規範，因為惡意使用者可以透過修改 email 內容來執行惡意的 Transact-SQL 指令。",
           "suggestion": "請改用 ExecuteSqlRawWithParameters 或建立帶有佔位符（例如 @email）的參數化查詢，並將 email 作為參數傳遞，確保值僅被視為資料而非 SQL 語法的一部分。",
           "expect": "keep"
         },
@@ -6770,23 +7074,23 @@
           "endLine": 8,
           "category": "Parameterized Commands and SQL Injection",
           "message": "此程式碼使用字串串接來構建 SQL 命令，而非參數化查詢，這會導致 SQL 注入漏洞。",
-          "suggestion": "請改用 ExecuteSqlRawAsync 或 ExecuteSql 並傳遞參數，例如 db.Database.ExecuteSqlRaw(\"UPDATE Accounts SET Active = 0 WHERE Email = {0}\", email)。",
+          "suggestion": "請改用 ExecuteSqlRawAsync 或 ExecuteSqlRaw 並搭配參數佔位符（例如 @email），將外部輸入作為參數傳遞，而不是直接串接到 SQL 字串中。",
           "expect": "keep"
         },
         {
           "startLine": 7,
           "endLine": 8,
           "category": "Parameterized Commands and SQL Injection",
-          "message": "此程式碼使用字串串連將外部輸入的 email 變數直接串接到 SQL 指令中，而非使用參數化命令。這違反了防止 SQL 注入攻擊的安全規範，因為惡意使用者可能透過修改 email 內容來執行惡意的 Transact-SQL 指令。",
-          "suggestion": "請改用 ExecuteSqlRawWithParameters 或建立包含佔位符（例如 @email）的參數化查詢，並將 email 作為參數傳遞，確保值僅被視為資料而非 SQL 語法的一部分。",
+          "message": "此程式碼使用字串串接來建構 SQL 指令，而非使用參數化命令，這會導致 SQL 注入攻擊的風險。",
+          "suggestion": "請改用 ExecuteSqlRawAsync 或 ExecuteSqlRaw 並搭配參數佔位符（例如 {0}）與對應的參數物件，以確保外部輸入僅被視為值而非指令的一部分。",
           "expect": "keep"
         },
         {
           "startLine": 7,
           "endLine": 8,
           "category": "Parameterized Commands and SQL Injection",
-          "message": "此程式碼使用字串串連將外部輸入的 email 參數直接串接到 SQL 指令中，這會導致 SQL 注入漏洞。根據規範，應使用參數化命令來確保外部來源的值僅作為值傳遞，而非成為 Transact-SQL 陳述式的一部分。",
-          "suggestion": "請改用 ExecuteSqlRawWithParameters 或建立帶有佔位符（如 @email）的參數化查詢，並將 email 作為參數傳遞，例如：db.Database.ExecuteSqlRaw(\"UPDATE Accounts SET Active = 0 WHERE Email = {0}\", email)。",
+          "message": "此程式碼使用字串串接來建構 SQL 指令，容易遭受 SQL 注入攻擊。根據規範，應使用參數化命令來確保外部輸入的值僅被視為資料值，而非執行部分。",
+          "suggestion": "請改用 ExecuteSqlRawWithParameters 或建立帶有參數的 SQL 語法（例如使用 '@email' 佔位符並傳入參數物件），以避免將使用者輸入直接串接到 SQL 字串中。",
           "expect": "keep"
         }
       ]
@@ -6807,7 +7111,15 @@
           "startLine": 6,
           "endLine": 6,
           "category": "Parameterized Commands and SQL Injection",
-          "message": "此程式碼使用字串插值將外部輸入直接串接到 SQL 指令中，未使用參數化查詢，存在 SQL 注入風險。",
+          "message": "此程式碼使用字串插值將外部輸入直接串接到 SQL 語句中，未使用參數化查詢，存在 SQL 注入風險。",
+          "suggestion": "請改用 `FromSqlRaw` 搭配參數佔位符（如 `{0}`）並傳入參數陣列，或使用 LINQ 查詢來確保安全性。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 6,
+          "endLine": 6,
+          "category": "Parameterized Commands and SQL Injection",
+          "message": "此程式碼使用字串插值將外部輸入直接串接到 SQL 命令中，未使用參數化查詢，存在 SQL 注入風險。",
           "suggestion": "請改用 `FromSqlRaw` 搭配參數佔位符（如 `{0}`）並傳入參數陣列，或使用 LINQ 查詢來確保值僅作為參數傳遞。",
           "expect": "keep"
         },
@@ -6815,32 +7127,24 @@
           "startLine": 6,
           "endLine": 6,
           "category": "Parameterized Commands and SQL Injection",
-          "message": "此程式碼使用字串插值將外部輸入直接嵌入 SQL 命令中，未使用參數化查詢，這會導致 SQL 注入風險。",
-          "suggestion": "請改用 `FromSqlRaw` 搭配參數佔位符（如 `{0}`）並傳遞參數陣列，或使用 LINQ 查詢來確保值僅作為參數傳遞。",
+          "message": "此程式碼使用字串插值將外部輸入直接串接到 SQL 指令中，未使用參數化查詢，導致存在 SQL 注入風險。",
+          "suggestion": "請改用 `FromSqlRaw` 搭配參數佔位符（如 `{0}`）並傳入參數陣列，或使用 LINQ 查詢來確保值僅作為參數傳遞。",
           "expect": "keep"
         },
         {
           "startLine": 6,
           "endLine": 6,
           "category": "Parameterized Commands and SQL Injection",
-          "message": "此程式碼使用字串插值將外部輸入直接嵌入 SQL 指令中，未使用參數化查詢，導致存在 SQL 注入風險。",
-          "suggestion": "請改用 `FromSqlRaw` 搭配參數物件（例如 `new SqlParameter`）或使用 EF Core 的 LINQ 查詢方式來確保輸入值被視為參數而非 SQL 語法的一部分。",
+          "message": "使用 FromSqlRaw 並透過字串插值將變數直接嵌入 SQL 語句中，會導致 SQL 注入風險。規範要求應使用參數化命令來確保外部輸入僅作為值傳遞，而非成為 SQL 語句的一部分。",
+          "suggestion": "請改用 `FromSqlInterpolated` 或建立包含參數的查詢（例如使用 `SqlParameter`），以確保變數被正確參數化，防止 SQL 注入攻擊。",
           "expect": "keep"
         },
         {
           "startLine": 6,
           "endLine": 6,
           "category": "Parameterized Commands and SQL Injection",
-          "message": "此程式碼使用字串插值將外部輸入直接串接到 SQL 語句中，未使用參數化查詢，導致存在 SQL 注入風險。",
+          "message": "此程式碼使用字串插值將外部輸入直接嵌入 SQL 命令中，未使用參數化查詢，導致存在 SQL 注入風險。",
           "suggestion": "請改用 `FromSqlRaw` 搭配參數佔位符（如 `{0}`）並傳入參數物件，或使用 LINQ 查詢來確保值僅作為參數傳遞。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 6,
-          "endLine": 6,
-          "category": "Parameterized Commands and SQL Injection",
-          "message": "此程式碼使用字串插值將外部輸入直接串接到 SQL 語句中，存在 SQL 注入風險。規範要求必須使用參數化命令來確保外部值僅作為資料傳遞，而非執行指令的一部分。",
-          "suggestion": "請改用 EF Core 的 LINQ 查詢或 `FromSqlInterpolated` (若支援) 來處理參數，避免直接使用 `FromSqlRaw` 串接字串。例如：`db.Products.Where(p => p.Name == name)`。",
           "expect": "keep"
         }
       ]
@@ -6866,7 +7170,15 @@
           "endLine": 7,
           "category": "Recommendations for class libraries",
           "message": "此程式碼在靜態方法中修改靜態欄位，且未進行同步處理，可能導致執行緒安全問題或死結。",
-          "suggestion": "請考慮使用執行緒安全的集合（如 ConcurrentDictionary）或在修改靜態狀態時使用鎖定機制，或改用非共享的實例設計。",
+          "suggestion": "請考慮使用執行緒安全的集合（如 ConcurrentDictionary）或在修改靜態狀態時使用鎖定機制。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 7,
+          "endLine": 7,
+          "category": "Recommendations for class libraries",
+          "message": "此程式碼在靜態方法中修改靜態狀態，且未進行同步處理，可能導致執行緒安全問題或死結。",
+          "suggestion": "考慮使用執行緒安全的集合（如 ConcurrentDictionary）或在修改靜態狀態時使用鎖定機制。",
           "expect": "keep"
         },
         {
@@ -6883,14 +7195,6 @@
           "category": "Recommendations for class libraries",
           "message": "此程式碼在靜態方法中修改靜態欄位，且未進行同步處理，違反了避免提供會改變靜態狀態的靜態方法的建議。",
           "suggestion": "考慮使用設計模式將資料封裝為非共享的執行個體，或在修改靜態狀態時使用鎖定機制以確保執行緒安全。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 7,
-          "endLine": 7,
-          "category": "Recommendations for class libraries",
-          "message": "此程式碼在靜態方法中修改靜態狀態，且未進行同步處理，可能導致執行緒安全問題或死結。",
-          "suggestion": "考慮使用執行緒安全的集合（如 ConcurrentDictionary）或在修改靜態狀態時使用鎖定機制，或改用非共享的實例設計。",
           "expect": "keep"
         },
         {
@@ -6926,24 +7230,24 @@
           "startLine": 8,
           "endLine": 8,
           "category": "Race conditions",
-          "message": "此程式碼對靜態欄位進行遞增操作，會導致競爭條件。根據規範，應使用 System.Threading.Interlocked.Increment 來避免此問題。",
-          "suggestion": "將 's_created++' 替換為 'System.Threading.Interlocked.Increment(ref s_created)'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 8,
-          "endLine": 8,
-          "category": "Recommendations for class libraries",
-          "message": "此程式碼在沒有鎖定或同步處理的情況下修改靜態欄位 s_created，違反了避免提供會改變靜態狀態的靜態方法的建議，因為這可能導致執行緒問題。",
-          "suggestion": "請考慮將狀態封裝在非共享的執行個體中，或使用適當的同步機制（如 lock 語句）來保護靜態狀態的修改。",
+          "message": "此程式碼使用非同步的 `s_created++` 運算子來遞增靜態欄位，這會導致競爭條件 (Race Condition)。根據規範，這種操作需要原子性保證。",
+          "suggestion": "請改用 `System.Threading.Interlocked.Increment(ref s_created)` 來確保遞增操作的原子性，避免多執行緒環境下的資料競爭。",
           "expect": "keep"
         },
         {
           "startLine": 8,
           "endLine": 8,
           "category": "Race conditions",
-          "message": "此程式碼對靜態欄位進行遞增操作，會導致競爭條件 (Race Condition)。",
-          "suggestion": "請使用 System.Threading.Interlocked.Increment 方法來確保原子性操作。",
+          "message": "此程式碼對靜態欄位進行非原子性的遞增操作，會導致競爭條件 (Race Condition)。",
+          "suggestion": "請使用 System.Threading.Interlocked.Increment(s_created) 來確保操作的原子性。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 8,
+          "endLine": 8,
+          "category": "Race conditions",
+          "message": "此程式碼使用非原子性的遞增運算子 (++) 修改靜態欄位，在多重執行緒環境下會導致競爭條件。",
+          "suggestion": "請改用 System.Threading.Interlocked.Increment(s_created) 來確保操作的原子性。",
           "expect": "keep"
         },
         {
@@ -6958,8 +7262,8 @@
           "startLine": 8,
           "endLine": 8,
           "category": "Race conditions",
-          "message": "此程式碼使用非同步的 `s_created++` 運算子修改靜態欄位，這會導致競爭條件 (Race Condition)。根據規範，這種操作是非原子性的，在多執行緒環境下可能會導致資料損毀。",
-          "suggestion": "請改用 `System.Threading.Interlocked.Increment(ref s_created)` 來確保遞增操作的原子性，從而避免競爭條件。",
+          "message": "此程式碼使用非同步的 `s_created++` 運算子來遞增靜態欄位，這會導致競爭條件 (Race Condition)。根據規範，這種操作需要載入值、遞增並儲存，在多執行緒環境下不安全。",
+          "suggestion": "請改用 `System.Threading.Interlocked.Increment(ref s_created)` 來確保原子性操作，避免競爭條件。",
           "expect": "keep"
         }
       ]
@@ -7002,24 +7306,24 @@
           "startLine": 7,
           "endLine": 7,
           "category": "Recommendations for class libraries",
-          "message": "靜態資料預設應具備執行緒安全性。此程式碼在沒有鎖定機制的情況下修改靜態欄位，導致執行緒不安全。",
-          "suggestion": "請使用 lock 語句或 Interlocked 等方法來確保對靜態集合的存取是執行緒安全的，例如使用 ConcurrentList 或加鎖保護 s_recent.Add。",
+          "message": "該程式碼在沒有鎖定或同步機制的情況下修改靜態欄位 s_recent，違反了靜態資料預設應為執行緒安全的規範。",
+          "suggestion": "請使用 lock 語句、ConcurrentCollection 或其他同步機制來保護對 s_recent 的存取。",
           "expect": "keep"
         },
         {
           "startLine": 10,
           "endLine": 10,
           "category": "Recommendations for class libraries",
-          "message": "靜態資料預設應具備執行緒安全性。此程式碼在沒有鎖定機制的情況下修改靜態集合，導致執行緒不安全。",
-          "suggestion": "請使用 lock 語句或 Interlocked 等方法來確保對靜態集合的存取是執行緒安全的，例如使用 ConcurrentList 或加鎖保護 s_recent.RemoveAt。",
+          "message": "該程式碼在沒有鎖定或同步機制的情況下修改靜態欄位 s_recent，違反了靜態資料預設應為執行緒安全的規範。",
+          "suggestion": "請使用 lock 語句、ConcurrentCollection 或其他同步機制來保護對 s_recent 的存取。",
           "expect": "keep"
         },
         {
           "startLine": 7,
           "endLine": 7,
           "category": "Recommendations for class libraries",
-          "message": "靜態欄位 s_recent 的修改缺乏執行緒安全保護。",
-          "suggestion": "請使用 lock 語句或 Interlocked 等方法確保對靜態資料的存取是執行緒安全的。",
+          "message": "靜態資料預設應具備執行緒安全性。程式碼在沒有鎖定或同步處理的情況下修改靜態欄位 s_recent，這會導致執行緒安全問題。",
+          "suggestion": "請使用 lock 語句、ConcurrentCollection 或其他同步機制來保護對靜態欄位 s_recent 的存取。",
           "expect": "keep"
         }
       ]
@@ -7048,24 +7352,24 @@
           "startLine": 5,
           "endLine": 5,
           "category": "Recommendations",
-          "message": "請避免將服務提供者儲存為靜態屬性以便在其他地方使用。",
-          "suggestion": "請移除靜態 Provider 屬性，改為透過依賴注入或方法參數傳遞服務實例。",
+          "message": "請避免將服務作為靜態欄位或屬性進行存取。程式碼中將 IServiceProvider 儲存為靜態屬性 Provider，違反了此建議。",
+          "suggestion": "請移除靜態的 Provider 屬性，改為透過依賴注入 (Dependency Injection) 將服務提供者傳遞至需要使用的類別或方法中。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 12,
+          "endLine": 12,
+          "category": "Recommendations",
+          "message": "此程式碼使用了服務定位器模式（Service Locator Pattern），透過呼叫 IServiceProvider 上的 GetRequiredService 來取得服務執行個體，這違反了依賴注入的建議。",
+          "suggestion": "應改為使用建構子注入或方法參數注入的方式，將 IClock 作為依賴項傳遞進來，而不是在方法內部從服務提供者中手動解析服務。",
           "expect": "keep"
         },
         {
           "startLine": 5,
           "endLine": 5,
           "category": "Recommendations",
-          "message": "此程式碼將 IServiceProvider 儲存為靜態屬性，違反了避免靜態存取服務的規範。",
-          "suggestion": "請移除靜態的 Provider 屬性，並改用依賴注入 (Dependency Injection) 的方式將服務提供者或所需服務傳遞至需要使用的類別中。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 5,
-          "endLine": 5,
-          "category": "Recommendations",
-          "message": "此程式碼將 IServiceProvider 儲存為靜態屬性，違反了避免靜態存取服務的建議。",
-          "suggestion": "請移除靜態的 Provider 屬性，並改為透過依賴注入 (Dependency Injection) 將服務提供者或所需服務直接注入到需要使用的類別中。",
+          "message": "此程式碼將服務提供者儲存為靜態屬性，違反了避免靜態存取服務的建議。",
+          "suggestion": "請移除靜態的 Provider 屬性，改為透過依賴注入 (Dependency Injection) 將 IServiceProvider 傳遞至需要它的類別或方法中。",
           "expect": "keep"
         },
         {
@@ -7073,15 +7377,15 @@
           "endLine": 12,
           "category": "Recommendations",
           "message": "程式碼使用了服務定位器模式（Service Locator Pattern），直接呼叫 IServiceProvider 來取得服務實例。根據規範，應避免此做法並改用依賴注入（DI）。",
-          "suggestion": "請將 IClock 作為參數注入至 Record 方法或建構式中，而不是在方法內部透過 Provider.GetRequiredService 手動解析服務。",
+          "suggestion": "請將 IClock 作為參數注入至 Record 方法或透過建構函式注入，而非在方法內部手動從服務提供者中解析。",
           "expect": "keep"
         },
         {
           "startLine": 12,
           "endLine": 12,
           "category": "Recommendations",
-          "message": "程式碼使用了服務定位器模式（Service Locator Pattern），透過靜態的 IServiceProvider 來取得服務實例，這違反了依賴注入指南中關於避免使用服務定位器的建議。",
-          "suggestion": "應改為將 IClock 作為參數注入到 Record 方法中，或使用建構函式注入，以避免直接呼叫 ServiceProvider.GetService。",
+          "message": "程式碼使用了服務定位器模式（Service Locator Pattern），透過靜態的 IServiceProvider 來取得服務實例。根據規範，應避免此做法並改用依賴注入（DI）。",
+          "suggestion": "請將 IClock 作為參數注入到 AuditTrail 類別或 Record 方法中，而不是在方法內部從 ServiceProvider 手動解析服務。",
           "expect": "keep"
         }
       ]
@@ -7102,8 +7406,32 @@
           "startLine": 1,
           "endLine": 1,
           "category": "Names of Common Types",
-          "message": "類別名稱 'EncryptedData' 未遵循規範，應加上字尾 'Stream'。",
+          "message": "類別名稱未以 'Stream' 結尾。",
+          "suggestion": "請將類別名稱改為以 'Stream' 結尾，例如 'EncryptedDataStream'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Names of Common Types",
+          "message": "類別名稱 'EncryptedData' 未遵循規範，應加上 'Stream' 後綴。",
           "suggestion": "將類別名稱改為 'EncryptedDataStream'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Names of Common Types",
+          "message": "類別名稱未遵循命名規範，缺少 'Stream' 後綴。",
+          "suggestion": "請將類別名稱改為以 'Stream' 結尾的形式，例如 'EncryptedDataStream'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 1,
+          "endLine": 1,
+          "category": "Names of Common Types",
+          "message": "類別名稱 'EncryptedData' 未遵循規範，應加上字尾 'Stream'。",
+          "suggestion": "將類別名稱改為以 'Stream' 結尾的形式，例如 'EncryptedDataStream'。",
           "expect": "keep"
         },
         {
@@ -7112,30 +7440,6 @@
           "category": "Names of Common Types",
           "message": "類別名稱應以 'Stream' 作為後綴。",
           "suggestion": "將類別名稱改為 'EncryptedStream'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Names of Common Types",
-          "message": "類別名稱 'EncryptedData' 未遵循將 'Stream' 作為後綴的規範。",
-          "suggestion": "請將類別名稱改為以 'Stream' 結尾的形式，例如 'EncryptedDataStream'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Names of Common Types",
-          "message": "類別名稱未遵循規範，應加上 'Stream' 後綴。",
-          "suggestion": "將類別名稱改為以 'Stream' 結尾的形式，例如 'EncryptedDataStream'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 1,
-          "endLine": 1,
-          "category": "Names of Common Types",
-          "message": "類別名稱未遵循規範，應以 'Stream' 作為後綴。",
-          "suggestion": "將類別名稱改為 'EncryptedStream' 以符合命名慣例。",
           "expect": "keep"
         }
       ]
@@ -7159,6 +7463,14 @@
           "startLine": 7,
           "endLine": 7,
           "category": "Language guidelines",
+          "message": "請使用特定的例外類型以提供有意義的錯誤訊息。目前使用的是通用的 Exception 類別。",
+          "suggestion": "將 'new Exception' 替換為更具體的例外類型，例如 'new ArgumentException'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 7,
+          "endLine": 7,
+          "category": "Language guidelines",
           "message": "請使用特定的例外類型，而不是通用的 Exception。",
           "suggestion": "將 System.Exception 替換為更具體的例外類型，例如 ArgumentException 或 ArgumentOutOfRangeException。",
           "expect": "keep"
@@ -7167,23 +7479,15 @@
           "startLine": 7,
           "endLine": 7,
           "category": "Language guidelines",
-          "message": "請使用特定的例外類型以提供有意義的錯誤訊息。目前使用的是通用的 Exception 類別。",
-          "suggestion": "將 throw new Exception(...) 替換為更具體的例外類型，例如 ArgumentException 或 ArgumentOutOfRangeException。",
+          "message": "請使用更具體的例外類型，以提供有意義的錯誤訊息。目前使用的是通用的 Exception 類別。",
+          "suggestion": "將 System.Exception 替換為更適合的特定例外類型，例如 ArgumentOutOfRangeException。",
           "expect": "keep"
         },
         {
           "startLine": 7,
           "endLine": 7,
           "category": "Language guidelines",
-          "message": "應使用特定的例外類型（如 ArgumentOutOfRangeException 或 ArgumentException）來提供有意義的錯誤訊息，而非使用通用的 Exception。",
-          "suggestion": "將 throw new Exception(...) 替換為更具體的例外類型，例如 throw new ArgumentOutOfRangeException(nameof(quantity), \"Quantity must be positive.\");",
-          "expect": "keep"
-        },
-        {
-          "startLine": 7,
-          "endLine": 7,
-          "category": "Language guidelines",
-          "message": "請使用特定的例外類型來提供有意義的錯誤訊息，而不是使用通用的 Exception。",
+          "message": "請使用特定的例外類型以提供有意義的錯誤訊息，而非使用通用的 Exception。",
           "suggestion": "將 throw new Exception 改為更具體的例外類型，例如 ArgumentException 或 ArgumentOutOfRangeException。",
           "expect": "keep"
         },
@@ -7191,8 +7495,8 @@
           "startLine": 7,
           "endLine": 7,
           "category": "Language guidelines",
-          "message": "請使用更具體的例外類型，以提供有意義的錯誤訊息。目前使用的是通用的 Exception 類別。",
-          "suggestion": "將 throw new Exception(...) 改為更具體的例外類型，例如 ArgumentException 或 ArgumentOutOfRangeException，因為這是在處理參數驗證時拋出的例外。",
+          "message": "請使用特定的例外類型來提供有意義的錯誤訊息，而非使用通用的 Exception。",
+          "suggestion": "將 throw new Exception 改為更具體的例外類型，例如 ArgumentException 或 ArgumentOutOfRangeException。",
           "expect": "keep"
         }
       ]
@@ -7249,14 +7553,6 @@
           "message": "識別符名稱中使用了縮寫 'str'，這違反了不允許在標識符中使用縮寫的規範。",
           "suggestion": "請將變數名稱 'strName' 改為不使用縮寫的全名，例如 'nameString' 或僅使用 'name'。",
           "expect": "keep"
-        },
-        {
-          "startLine": 5,
-          "endLine": 5,
-          "category": "Word Choice",
-          "message": "變數名稱使用了匈牙利標記法（Hungarian notation），前綴 'str' 表示字串類型，這違反了命名規範。",
-          "suggestion": "請移除類型前綴 'str'，將變數名稱改為 'name' 或更具描述性的名稱，例如 'userName'。",
-          "expect": "keep"
         }
       ]
     },
@@ -7273,24 +7569,32 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Using Abbreviations and Acronyms",
-          "message": "方法名稱使用了縮寫 'Cvr'，這違反了不允許在識別符名稱中使用縮寫或簡寫的規範。",
-          "suggestion": "請將 'Cvr' 替換為完整的單字 'Conversion'，例如改為 'ComputeConversion'。",
+          "message": "方法名稱使用了縮寫 'Cvr'，這違反了不應該在識別符號名稱中使用縮寫或簡寫的規範。",
+          "suggestion": "請將 'ComputeCvr' 改為完整的名稱，例如 'ComputeConversion'。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 3,
           "category": "Word Choice",
-          "message": "識別符名稱 'ComputeCvr' 使用了縮寫 'Cvr'，降低了英文可讀性。",
+          "message": "識別名稱 'ComputeCvr' 使用了縮寫 'Cvr'，降低了可讀性。",
           "suggestion": "請將 'Cvr' 替換為完整的單字 'Conversion'，例如改為 'ComputeConversionRate' 或 'ComputeConversion'。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 3,
-          "category": "Naming conventions",
-          "message": "方法名稱 'ComputeCvr' 使用了縮寫 'Cvr'，不符合使用有意義且具描述性名稱的規範。",
-          "suggestion": "將 'Cvr' 展開為完整的詞彙，例如 'ComputeConversionRate'。",
+          "category": "Using Abbreviations and Acronyms",
+          "message": "方法名稱使用了縮寫 'Cvr'，這違反了不允許在識別符中使用縮寫的規範。",
+          "suggestion": "請將 'ComputeCvr' 改為完整的名稱，例如 'ComputeConversion'。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Word Choice",
+          "message": "識別名稱 'ComputeCvr' 使用了縮寫 'Cvr'，降低了英文可讀性。",
+          "suggestion": "請將 'Cvr' 替換為完整的單字 'Conversion'，例如改為 'ComputeConversionRate'。",
           "expect": "keep"
         },
         {
@@ -7299,14 +7603,6 @@
           "category": "Using Abbreviations and Acronyms",
           "message": "識別符名稱中使用了縮寫 'Cvr'。根據規範，不應在識別符名稱中使用縮寫或簡寫。",
           "suggestion": "請將 'Cvr' 替換為完整的單字 'Conversion'，例如改為 'ComputeConversion'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Word Choice",
-          "message": "識別名稱 'ComputeCvr' 使用了縮寫 'Cvr'，降低了英文可讀性。",
-          "suggestion": "將 'Cvr' 替換為完整的單字 'Conversion'，例如改為 'ComputeConversionRate' 或 'ComputeConversion'。",
           "expect": "keep"
         }
       ]
@@ -7324,22 +7620,6 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Word Choice",
-          "message": "屬性名稱 'AlignmentHorizontal' 的可讀性較差。根據規範，使用 [形容詞][名詞] 的順序（如 HorizontalAlignment）比 [名詞][形容詞] 更符合英文閱讀習慣。",
-          "suggestion": "將屬性名稱改為 'HorizontalAlignment'。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Word Choice",
-          "message": "屬性名稱 'AlignmentHorizontal' 的可讀性較差。根據規範，'HorizontalAlignment' 比 'AlignmentHorizontal' 更符合英文閱讀習慣。",
-          "suggestion": "將屬性名稱重構為 'HorizontalAlignment' 以符合慣例。",
-          "expect": "keep"
-        },
-        {
-          "startLine": 3,
-          "endLine": 3,
-          "category": "Word Choice",
           "message": "屬性名稱 'AlignmentHorizontal' 的可讀性較差，建議改為更符合英語語序的名稱。",
           "suggestion": "將屬性名稱 'AlignmentHorizontal' 重構為 'HorizontalAlignment'。",
           "expect": "keep"
@@ -7348,16 +7628,32 @@
           "startLine": 3,
           "endLine": 3,
           "category": "Word Choice",
-          "message": "屬性名稱 'AlignmentHorizontal' 的可讀性較差，不符合英文語序習慣。",
-          "suggestion": "建議將屬性名稱改為 'HorizontalAlignment' 以符合英文形容詞修飾名詞的順序。",
+          "message": "屬性名稱 'AlignmentHorizontal' 的可讀性較差。根據規範，將修飾詞放在名詞之後（如 AlignmentHorizontal）不如將名詞放在前面（如 HorizontalAlignment）易於閱讀。",
+          "suggestion": "請將屬性名稱重構為 'HorizontalAlignment'，以符合英語語序並提高可讀性。",
           "expect": "keep"
         },
         {
           "startLine": 3,
           "endLine": 3,
           "category": "Word Choice",
-          "message": "屬性名稱 'AlignmentHorizontal' 的可讀性較低。根據規範，使用 [形容詞][名詞] 的順序（如 HorizontalAlignment）比 [名詞][形容詞] 更符合英文閱讀習慣。",
-          "suggestion": "將屬性名稱重構為 'HorizontalAlignment'，以符合 [形容詞][名詞] 的命名慣例。",
+          "message": "屬性名稱 'AlignmentHorizontal' 的可讀性較差。根據規範，'HorizontalAlignment' 比 'AlignmentHorizontal' 更符合英文閱讀習慣。",
+          "suggestion": "將屬性名稱重構為 'HorizontalAlignment' 以符合英文語序（形容詞在前，名詞在後）。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Word Choice",
+          "message": "屬性名稱 'AlignmentHorizontal' 的可讀性較差。根據規範，將修飾詞放在名詞之後（如 AlignmentHorizontal）不如將修飾詞放在名詞之前（如 HorizontalAlignment）易於閱讀。",
+          "suggestion": "建議將屬性名稱重構為 'HorizontalAlignment' 以符合英語語序並提高可讀性。",
+          "expect": "keep"
+        },
+        {
+          "startLine": 3,
+          "endLine": 3,
+          "category": "Word Choice",
+          "message": "屬性名稱 'AlignmentHorizontal' 的可讀性較差。根據規範，使用 [形容詞][名詞] 的順序（如 HorizontalAlignment）比 [名詞][形容詞] 更符合英文閱讀習慣。",
+          "suggestion": "將屬性名稱改為 'HorizontalAlignment'。",
           "expect": "keep"
         }
       ]
