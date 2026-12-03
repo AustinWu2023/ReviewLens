@@ -533,4 +533,70 @@ public sealed class RoslynGuidelineQueryBuilderTests
         Assert.Null(Q.DescribeFocus(code, "Names of Methods"));
         Assert.Null(Q.DescribeFocus("public class A { void M(int[] xs) { foreach (var x in xs) { } } }", "Beware of lazy loading"));
     }
+
+    [Theory]
+    // 同一個查詢 Include 兩個集合、沒有 AsSplitQuery：回報。
+    [InlineData("db.Orders.Where(o => o.CustomerId == id).Include(o => o.Lines).Include(o => o.Payments).ToListAsync()", true)]
+    [InlineData("db.Orders.Include(\"Lines\").Include(\"Payments\").ToList()", true)]
+    // 已使用 AsSplitQuery、只 Include 一個集合、或 ThenInclude 同一條關聯：不回報。
+    [InlineData("db.Orders.Include(o => o.Lines).Include(o => o.Payments).AsSplitQuery().ToListAsync()", false)]
+    [InlineData("db.Orders.Include(o => o.Lines).ToListAsync()", false)]
+    [InlineData("db.Orders.Include(o => o.Lines).ThenInclude(l => l.Products).ToListAsync()", false)]
+    // 參考導覽屬性（單數）不算集合。
+    [InlineData("db.Orders.Include(o => o.Customer).Include(o => o.Lines).ToListAsync()", false)]
+    public void IncludingSeveralCollections_MapsToCartesianExplosionQuery(string query, bool expected)
+    {
+        var code = $$"""
+            using Microsoft.EntityFrameworkCore;
+
+            public sealed class OrderHistory(ShopContext db)
+            {
+                public Task<List<Order>> LoadAsync(int id) => {{query}};
+            }
+            """;
+
+        Assert.Equal(expected, Builder.BuildQueries(code).Contains(Q.CartesianExplosion));
+        Assert.Equal(expected, Q.DescribeFocus(code, "Avoid cartesian explosion when loading related entities") is not null);
+    }
+
+    [Theory]
+    // ToList 之後再於記憶體中加總、投影：回報。
+    [InlineData("List<Order> orders = await db.Orders.Where(o => o.Year == year).ToListAsync().ConfigureAwait(false);\n        return orders.Sum(o => o.Total);", true)]
+    [InlineData("var customers = await db.Customers.ToListAsync();\n        return customers.Select(c => c.Email).Count();", true)]
+    // 在資料庫中加總、只用 foreach 逐筆處理、或沒有 ToList：不回報。
+    [InlineData("return await db.Orders.Where(o => o.Year == year).SumAsync(o => o.Total);", false)]
+    [InlineData("var orders = await db.Orders.ToListAsync();\n        foreach (var order in orders) { Console.WriteLine(order.Id); }\n        return 0;", false)]
+    [InlineData("var totals = new List<decimal> { 1m, 2m };\n        return totals.Sum();", false)]
+    public void ProcessingQueryResultsInMemory_MapsToProjectionQuery(string body, bool expected)
+    {
+        var code = $$"""
+            using Microsoft.EntityFrameworkCore;
+
+            public sealed class SalesReport(ShopContext db)
+            {
+                public async Task<decimal> GetTotalAsync(int year)
+                {
+                    {{body}}
+                }
+            }
+            """;
+
+        var queries = Builder.BuildQueries(code);
+
+        Assert.Equal(expected, queries.Contains(Q.ProjectOnlyNeeded));
+        Assert.Equal(expected, Q.DescribeFocus(code, "Project only properties you need") is not null);
+    }
+
+    [Fact]
+    public void NewEfQueries_OnlyApplyToTheMatchingEvaluationCases()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "ReviewEval", "cases.json");
+        using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+        var matched = document.RootElement.GetProperty("guidelineCases").EnumerateArray()
+            .Select(c => (Id: c.GetProperty("id").GetString()!, Queries: Builder.BuildQueries(string.Join('\n', c.GetProperty("code").EnumerateArray().Select(l => l.GetString())))))
+            .ToList();
+
+        Assert.Equal(["ef-include-two-collections"], matched.Where(c => c.Queries.Contains(Q.CartesianExplosion)).Select(c => c.Id).Order());
+        Assert.Equal(["ef-load-entities-for-one-column", "ef-read-only-report-tracking"], matched.Where(c => c.Queries.Contains(Q.ProjectOnlyNeeded)).Select(c => c.Id).Order());
+    }
 }

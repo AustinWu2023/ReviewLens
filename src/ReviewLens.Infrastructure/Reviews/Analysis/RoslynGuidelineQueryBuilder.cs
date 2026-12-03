@@ -18,6 +18,8 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
     public const string ParameterizedCommands = "Use parameterized commands to guard against SQL injection attacks";
     public const string EagerLoading = "Load related entities eagerly when possible so that EF can fetch all the required data in one roundtrip";
     public const string LazyLoading = "Beware of lazy loading: it is prone to producing unneeded extra roundtrips (the N+1 problem)";
+    public const string CartesianExplosion = "Avoid cartesian explosion when loading related entities: loading several one-to-many relationships in one query duplicates data; use split queries";
+    public const string ProjectOnlyNeeded = "Project only properties you need: querying entity instances can frequently pull back more data than necessary from your database";
     public const string SharedMemoryInParallel = "Avoid writing to shared memory locations: static variables or class fields accessed by multiple threads in a parallel loop cause race conditions";
     public const string NonThreadSafeCallsInParallel = "Avoid calls to non-thread-safe methods: writing to non-thread-safe instance methods from a parallel loop can lead to data corruption";
     public const string ConcurrentCollections = "System.Collections.Generic collections such as List and Dictionary are not thread safe; use the concurrent collection classes in System.Collections.Concurrent";
@@ -122,6 +124,10 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
         var loadsRelatedDataInLoop = UsesEfCore(nodes) && nodes.OfType<CommonForEachStatementSyntax>().Any(loop => LoadsDataPerItem(loop, included));
         AddIf(loadsRelatedDataInLoop, EagerLoading);
         AddIf(loadsRelatedDataInLoop, LazyLoading);
+        var usesEfCore = UsesEfCore(nodes);
+        AddIf(usesEfCore && CollectionIncludes(nodes).Count > 0, CartesianExplosion);
+        // Buffering and streaming 章節的條目（避免 ToList 後再做 LINQ）以查詢句檢索不到，只查投影的規範。
+        AddIf(usesEfCore && BufferedThenQueried(nodes).Count > 0, ProjectOnlyNeeded);
         // [AllowAnonymous] 讓 [Authorize] 失效的組合已由 RL4001 確定性回報，不再請模型重述。
         AddIf(types.Any(IsController) && (!HasAttribute(nodes, "Authorize") || HasAttribute(nodes, "AllowAnonymous")) &&
               !nodes.OfType<ClassDeclarationSyntax>().Any(c => AuthorizationAnalyzer.IgnoredAuthorizeAttributes(c).Any()), AuthorizeAttribute);
@@ -220,7 +226,7 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
 
     private static readonly string[] Priority =
     [
-        ParameterizedCommands, AuthorizeAttribute, EagerLoading, LazyLoading, RemoveStaleCacheEntries,
+        ParameterizedCommands, AuthorizeAttribute, EagerLoading, LazyLoading, CartesianExplosion, ProjectOnlyNeeded, RemoveStaleCacheEntries,
         SharedMemoryInParallel, NonThreadSafeCallsInParallel, ConcurrentCollections, RaceConditionIncrement, StaticMethodsAlterStaticState, StaticDataThreadSafe, SpecificExceptions, CatchOnlyHandled, BlockingTasks, AsyncSuffix, DerivedClassNames, NewVersionNames, LanguageSpecificNames,
         HungarianNotation, BooleanProperties, CollectionProperties, PropertiesMatchingGetMethods, EventBeforeAfter, EventNames,
         FlagsEnumNames, EnumNames, EnumFlagsSuffix, EnumSuffix, EnumValuePrefix, GenericTypeParameters, ClassPrefix, TypeNames, InterfaceNames,
@@ -247,6 +253,11 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
         if (CacheFocus(code, heading) is { } cache)
         {
             return cache;
+        }
+
+        if (QueryShapeFocus(code, heading) is { } queryShape)
+        {
+            return queryShape;
         }
 
         if (!(heading.Contains("eagerly", StringComparison.OrdinalIgnoreCase) || heading.Contains("lazy loading", StringComparison.OrdinalIgnoreCase)))
@@ -326,6 +337,127 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
                 : "This excerpt was selected because the code changes a static field outside a lock: ") +
               $"{string.Join("; ", lines)}. Check those statements against this excerpt.";
     }
+
+    /// <summary>
+    /// EF Core 查詢寫法的規範章節：同一個查詢 Include 多個集合（Avoid cartesian explosion），
+    /// 或把查詢結果 ToList 之後再於記憶體中做 LINQ 運算（Project only properties you need）。
+    /// </summary>
+    private static string? QueryShapeFocus(string code, string heading)
+    {
+        var cartesian = heading.Contains("cartesian", StringComparison.OrdinalIgnoreCase);
+        var inMemory = heading.Contains("Project only", StringComparison.OrdinalIgnoreCase);
+        if (!cartesian && !inMemory)
+        {
+            return null;
+        }
+
+        var tree = CSharpSyntaxTree.ParseText(code, ParseOptions);
+        var nodes = tree.GetRoot().DescendantNodes().ToList();
+        if (!UsesEfCore(nodes))
+        {
+            return null;
+        }
+
+        string Lines(SyntaxNode node)
+        {
+            var span = tree.GetLineSpan(node.Span);
+            return span.StartLinePosition.Line == span.EndLinePosition.Line
+                ? $"line {span.StartLinePosition.Line + 1}"
+                : $"lines {span.StartLinePosition.Line + 1}-{span.EndLinePosition.Line + 1}";
+        }
+
+        if (cartesian)
+        {
+            var queries = CollectionIncludes(nodes).Select(Lines).Distinct(StringComparer.Ordinal).ToList();
+            return queries.Count == 0
+                ? null
+                : $"This excerpt was selected because one query includes several collection navigations: {string.Join("; ", queries)}. " +
+                  "Check that query against this excerpt.";
+        }
+
+        var buffered = BufferedThenQueried(nodes)
+            .Select(b => $"{Lines(b.Query)} load the results into `{b.Variable}`, then {Lines(b.Use)} runs `{b.Use}` in memory")
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        return buffered.Count == 0
+            ? null
+            : $"This excerpt was selected because the code loads query results into a list and then processes them with LINQ in memory: {string.Join("; ", buffered)}. " +
+              "Check those statements against this excerpt.";
+    }
+
+    /// <summary>
+    /// 同一個查詢以 Include 載入兩個以上的集合導覽屬性，且沒有 AsSplitQuery：每多一個一對多關聯，JOIN 的結果就重複更多資料。
+    /// 單檔看不出導覽屬性是不是集合，以複數名稱（Lines、Payments）判斷；ThenInclude 是同一條關聯的下一層，不另外計算。
+    /// 回傳整個查詢（最外層的呼叫鏈）。
+    /// </summary>
+    private static List<ExpressionSyntax> CollectionIncludes(IReadOnlyList<SyntaxNode> nodes) =>
+        nodes.OfType<InvocationExpressionSyntax>()
+            .Where(i => i.Parent is not MemberAccessExpressionSyntax)
+            .Select(chain => (Chain: (ExpressionSyntax)chain, Calls: CallChain(chain)))
+            .Where(q => !q.Calls.Any(c => c.Name == "AsSplitQuery") &&
+                        q.Calls.Count(c => c.Name == "Include" && c.Navigation is { } n && IsPluralName(n)) >= 2)
+            .Select(q => q.Chain)
+            .ToList();
+
+    /// <summary>呼叫鏈上的每個方法名稱，以及 Include 的導覽屬性名稱（<c>Include(o => o.Lines)</c> → Lines）。</summary>
+    private static List<(string Name, string? Navigation)> CallChain(ExpressionSyntax expression)
+    {
+        var calls = new List<(string, string?)>();
+        while (true)
+        {
+            switch (expression)
+            {
+                case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax member } invocation:
+                    var navigation = invocation.ArgumentList.Arguments.FirstOrDefault()?.Expression switch
+                    {
+                        SimpleLambdaExpressionSyntax { ExpressionBody: MemberAccessExpressionSyntax body } => body.Name.Identifier.ValueText,
+                        LiteralExpressionSyntax literal => literal.Token.ValueText.Split('.')[0],
+                        _ => null,
+                    };
+                    calls.Add((member.Name.Identifier.ValueText, navigation));
+                    expression = member.Expression;
+                    break;
+                case MemberAccessExpressionSyntax access:
+                    expression = access.Expression;
+                    break;
+                case AwaitExpressionSyntax awaited:
+                    expression = awaited.Expression;
+                    break;
+                default:
+                    return calls;
+            }
+        }
+    }
+
+    private static bool IsPluralName(string name) =>
+        name.Length > 2 && name.EndsWith('s') && !name.EndsWith("ss", StringComparison.Ordinal) && !name.EndsWith("us", StringComparison.Ordinal);
+
+    /// <summary>把查詢結果讀成清單的方法；之後再做 LINQ 運算，等於在記憶體中處理所有資料。</summary>
+    private static readonly HashSet<string> BufferingMethods = new(StringComparer.Ordinal) { "ToList", "ToListAsync", "ToArray", "ToArrayAsync" };
+
+    /// <summary>清單之後在記憶體中執行的 LINQ 運算（加總、投影、篩選等）。</summary>
+    private static readonly HashSet<string> InMemoryOperators = new(StringComparer.Ordinal)
+    {
+        "Sum", "Select", "Count", "Max", "Min", "Average", "Where", "Any", "All", "First", "FirstOrDefault", "OrderBy", "OrderByDescending", "GroupBy", "Distinct",
+    };
+
+    /// <summary>
+    /// 區域變數以 ToList／ToArray（可加 await、ConfigureAwait）取得查詢結果，之後又對這個變數呼叫 LINQ 運算子（<c>orders.Sum(o => o.Total)</c>）：
+    /// 運算可以在資料庫中完成（SumAsync、Select 投影），不必先把整個實體讀進記憶體。只用 foreach 逐筆處理的不算。
+    /// </summary>
+    private static List<(SyntaxNode Query, string Variable, InvocationExpressionSyntax Use)> BufferedThenQueried(IReadOnlyList<SyntaxNode> nodes) =>
+        nodes.OfType<VariableDeclaratorSyntax>()
+            .Where(v => v.Initializer?.Value is { } value && CallChain(value).Any(c => BufferingMethods.Contains(c.Name)))
+            .SelectMany(v =>
+            {
+                var scope = v.FirstAncestorOrSelf<BlockSyntax>();
+                return (scope?.DescendantNodes() ?? []).OfType<InvocationExpressionSyntax>()
+                    .Where(i => i.Expression is MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax receiver } member &&
+                                receiver.Identifier.ValueText == v.Identifier.ValueText &&
+                                InMemoryOperators.Contains(member.Name.Identifier.ValueText))
+                    .Select(i => ((SyntaxNode)v, v.Identifier.ValueText, i));
+            })
+            .ToList();
 
     /// <summary>EF Core 查詢的訊號：using Microsoft.EntityFrameworkCore、DbContext／DbSet 型別，或 Include、ToListAsync 等 EF Core 特有的方法。</summary>
     private static bool UsesEfCore(IReadOnlyList<SyntaxNode> nodes) =>

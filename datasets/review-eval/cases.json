@@ -5332,7 +5332,6 @@
     },
     {
       "id": "ef-include-two-collections",
-      "holdout": true,
       "guideline": {
         "path": "entity-framework/core/performance/efficient-querying.md",
         "section": "Avoid cartesian explosion when loading related entities"
@@ -5396,7 +5395,6 @@
     },
     {
       "id": "ef-read-only-report-tracking",
-      "holdout": true,
       "guideline": {
         "path": "entity-framework/core/performance/efficient-querying.md",
         "section": "Tracking, no-tracking and identity resolution",
