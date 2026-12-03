@@ -1125,6 +1125,45 @@ public sealed class ReviewAdviceValidatorTests
         Assert.Equal(kept, result.Findings.Count);
     }
 
+    [Fact]
+    public void LinqClaims_OnParallelLoops_AreRejected()
+    {
+        var request = Request with
+        {
+            Code = "var expensive = new List<decimal>();\nParallel.ForEach(prices, price => { if (price > 1000m) expensive.Add(price); });\nforeach (var price in prices) { if (price > 1000m) list.Add(price); }",
+        };
+        AdvisedFinding[] findings =
+        [
+            Finding(2, [], message: "使用 Parallel.ForEach 進行集合操作，而非 LINQ。應使用 LINQ 查詢和方法來提高程式碼的可讀性。"),
+            Finding(3, [], message: "使用手動迴圈進行集合操作，而非 LINQ。應使用 LINQ 查詢和方法來提高程式碼的可讀性。"),
+            new(2, 2, "Warning", "Design", "在平行迴圈中寫入共享狀態可能導致競爭條件。", "改用 ParallelEnumerable.Where 等 LINQ 方法。", []),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+
+        Assert.Equal([3, 2], result.Findings.Select(f => f.Lines.Start).ToList());
+    }
+
+    [Theory]
+    [InlineData("var results = new int[values.Length];", "results[i] = values[i] * values[i];", 0)]
+    [InlineData("long total = 0;", "Interlocked.Add(ref total, values[i]);", 0)]
+    [InlineData("var bag = new ConcurrentBag<int>();", "var square = values[i] * values[i];\n    bag.Add(square);", 0)]
+    [InlineData("long total = 0;", "total += values[i];", 1)]
+    [InlineData("var list = new List<int>();", "list.Add(values[i]);", 1)]
+    [InlineData("var counts = new Dictionary<int, int>();", "counts[i] = values[i];", 1)]
+    [InlineData("var results = new int[values.Length];", "results[0] = values[i];", 1)]
+    public void SharedWriteClaims_OnParallelLoopsThatWriteSafely_AreRejected(string declaration, string body, int kept)
+    {
+        var request = Request with { Code = $"{declaration}\nParallel.For(0, values.Length, i =>\n{{\n    {body}\n}});" };
+        AdvisedFinding[] findings = [Finding(2, [], end: 5, message: "在平行迴圈中寫入共享記憶體位置可能導致競爭條件，建議使用 ThreadLocal 變數來儲存每個執行緒的狀態。")];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+
+        Assert.Equal(kept, result.Findings.Count);
+    }
+
     private static AdvisedFinding Finding(int start, IReadOnlyList<string> evidence, int? end = null, string message = "訊息") =>
         new(start, end ?? start, "Warning", "Design", message, "建議", evidence);
 }
