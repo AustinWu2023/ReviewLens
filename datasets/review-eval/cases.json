@@ -6832,6 +6832,138 @@
         "Task"
       ],
       "notes": "Only lines 5-6 are reviewed; the class name on line 1 is out of scope. qwen2.5:3b often answers in English in this situation."
+    },
+    {
+      "id": "configure-await-missing",
+      "code": [
+        "public sealed class ReportLoader(HttpClient client)",
+        "{",
+        "    public async Task<string> LoadAsync(Uri address)",
+        "    {",
+        "        string body = await client.GetStringAsync(address);",
+        "        return body.Trim();",
+        "    }",
+        "}"
+      ],
+      "diagnosticId": "CA2007",
+      "line": 5,
+      "mustContainAny": [
+        "ConfigureAwait(false)"
+      ]
+    },
+    {
+      "id": "blocking-file-write-in-async",
+      "code": [
+        "public sealed class OrderExporter(IOrderNotifier notifier)",
+        "{",
+        "    public async Task ExportAsync(string path, IReadOnlyList<string> lines, CancellationToken token)",
+        "    {",
+        "        File.WriteAllLines(path, lines);",
+        "        await notifier.NotifyAsync(path, token).ConfigureAwait(false);",
+        "    }",
+        "}"
+      ],
+      "diagnosticId": "CA1849",
+      "line": 5,
+      "mustContainAny": [
+        "WriteAllLinesAsync(path, lines"
+      ],
+      "notes": "The diagnostic message already names WriteAllLinesAsync; the check requires the original arguments, because the model sometimes drops path."
+    },
+    {
+      "id": "file-stream-not-disposed",
+      "code": [
+        "using System.Security.Cryptography;",
+        "",
+        "public static class ChecksumCalculator",
+        "{",
+        "    public static string Compute(string path)",
+        "    {",
+        "        FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read);",
+        "        byte[] hash = SHA256.HashData(stream);",
+        "        return Convert.ToHexString(hash);",
+        "    }",
+        "}"
+      ],
+      "diagnosticId": "CA2000",
+      "line": 7,
+      "mustContainAny": [
+        "using"
+      ]
+    },
+    {
+      "id": "command-text-concatenation",
+      "code": [
+        "using System.Data.Common;",
+        "",
+        "public sealed class CustomerSearch(DbConnection connection)",
+        "{",
+        "    public async Task<object?> FindEmailAsync(string name)",
+        "    {",
+        "        using DbCommand command = connection.CreateCommand();",
+        "        command.CommandText = \"SELECT Email FROM Customers WHERE Name = '\" + name + \"'\";",
+        "        return await command.ExecuteScalarAsync().ConfigureAwait(false);",
+        "    }",
+        "}"
+      ],
+      "diagnosticId": "CA2100",
+      "line": 8,
+      "mustContainAny": [
+        "Parameters",
+        "CreateParameter",
+        "SqlParameter",
+        "DbParameter"
+      ]
+    },
+    {
+      "id": "dispose-without-suppress-finalize",
+      "code": [
+        "public class ReportWriter : IDisposable",
+        "{",
+        "    private readonly StreamWriter _writer;",
+        "",
+        "    public ReportWriter(string path) => _writer = new StreamWriter(path);",
+        "",
+        "    public void WriteLine(string line) => _writer.WriteLine(line);",
+        "",
+        "    public void Dispose()",
+        "    {",
+        "        _writer.Dispose();",
+        "    }",
+        "}"
+      ],
+      "diagnosticId": "CA1816",
+      "line": 9,
+      "mustContainAny": [
+        "SuppressFinalize"
+      ]
+    },
+    {
+      "id": "catch-general-exception-file-read",
+      "code": [
+        "public static class SettingsReader",
+        "{",
+        "    public static string? TryRead(string path)",
+        "    {",
+        "        try",
+        "        {",
+        "            return File.ReadAllText(path);",
+        "        }",
+        "        catch (Exception)",
+        "        {",
+        "            return null;",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "diagnosticId": "CA1031",
+      "line": 9,
+      "mustContainAny": [
+        "IOException",
+        "UnauthorizedAccessException",
+        "FileNotFoundException",
+        "DirectoryNotFoundException"
+      ]
     }
   ]
 }

@@ -599,11 +599,11 @@ flowchart TB
 dotnet test
 ```
 
-目前共 804 個測試：
+目前共 855 個測試：
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 707 | Domain 不變條件、Value Object、Mapper；文件白名單、DocFX 語法清除與切塊；檢索查詢與 RRF 合併；Roslyn 分析與 RL 規則的正反例（含 Review 評估案例）；SQL 字串的判斷與注入類規則；N+1、授權、執行緒與快取的規範查詢；DbContext 生命週期與 DI 規則；快取期限規則；多個 repo 的白名單；LLM 的 Prompt、JSON Schema、回應驗證與 rejection telemetry；重放過去評估的 AI 問題（驗證器回歸測試）；台灣用語轉換 |
+| `ReviewLens.UnitTests` | 758 | Domain 不變條件、Value Object、Mapper；文件白名單、DocFX 語法清除與切塊；檢索查詢與 RRF 合併；Roslyn 分析與 RL 規則的正反例（含 Review 評估案例）；SQL 字串的判斷與注入類規則；N+1、授權、執行緒與快取的規範查詢；DbContext 生命週期與 DI 規則；快取期限規則；多個 repo 的白名單；LLM 的 Prompt、JSON Schema、回應驗證與 rejection telemetry；重放過去評估的 AI 問題（驗證器回歸測試）；評估案例本身的檢查（乾淨案例沒有診斷、改善建議案例的診斷位置）；台灣用語轉換 |
 | `ReviewLens.IntegrationTests` | 97 | 所有 API 與驗證錯誤、只審查異動行、除錯資訊、健康檢查、Swagger、架構規則、資料庫儲存與三種檢索模式、連不上 Ollama 時的 Review、Controller 參數流入 SQL 與檔案路徑、匯入其他官方 repo 的文件 |
 
 有些測試需要外部服務，偵測不到時會自動略過：

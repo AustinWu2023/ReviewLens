@@ -29,6 +29,28 @@ public sealed class CodingConventionRulesTests
             d.StartLine <= testCase.Expected!.EndLine && d.EndLine >= testCase.Expected.StartLine);
     }
 
+    public static IEnumerable<object[]> SuggestionCaseIds => LoadSuggestionCases().Select(c => new object[] { c.Id });
+
+    /// <summary>
+    /// 改善建議案例評估的是指定行上那個診斷的建議：診斷必須在那一行回報。
+    /// CA 規則沒有規則產生的建議，交給 LLM 撰寫，因此 Suggestion 必須是空的（否則評估的不是 LLM）。
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(SuggestionCaseIds))]
+    public async Task SuggestionCase_DiagnosticIsReportedOnItsLine(string id)
+    {
+        var testCase = LoadSuggestionCases().Single(c => c.Id == id);
+
+        var result = await AnalyzeAsync(string.Join('\n', testCase.Code));
+
+        var diagnostic = result.Diagnostics.FirstOrDefault(d => d.Id == testCase.DiagnosticId && d.StartLine == testCase.Line);
+        Assert.True(diagnostic is not null, $"沒有 {testCase.DiagnosticId}@{testCase.Line}，實際：{string.Join(", ", result.Diagnostics.Select(d => $"{d.Id}@{d.StartLine}"))}");
+        if (testCase.DiagnosticId.StartsWith("CA", StringComparison.Ordinal))
+        {
+            Assert.Null(diagnostic.Suggestion);
+        }
+    }
+
     [Theory]
     [MemberData(nameof(RuleCaseIds))]
     public async Task ReviewEvaluationCase_RlRulesProvideChineseSuggestion(string id)
@@ -500,6 +522,16 @@ public sealed class CodingConventionRulesTests
         return document.RootElement.GetProperty("guidelineCases")
             .Deserialize<List<GuidelineCase>>(new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
     }
+
+    private static List<SuggestionCase> LoadSuggestionCases()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "ReviewEval", "cases.json");
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        return document.RootElement.GetProperty("suggestionCases")
+            .Deserialize<List<SuggestionCase>>(new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+    }
+
+    private sealed record SuggestionCase(string Id, IReadOnlyList<string> Code, string DiagnosticId, int Line);
 
     private sealed record GuidelineCase(string Id, string? RoslynRule, IReadOnlyList<string> Code, ExpectedLines? Expected);
 
