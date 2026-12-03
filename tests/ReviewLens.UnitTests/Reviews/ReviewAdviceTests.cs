@@ -1164,6 +1164,65 @@ public sealed class ReviewAdviceValidatorTests
         Assert.Equal(kept, result.Findings.Count);
     }
 
+    [Fact]
+    public void VerbClaims_OnSingleWordTypeNamesThatAreAlsoNouns_AreRejected()
+    {
+        var request = Request with { Code = "public sealed class Download { }\npublic sealed class DownloadFile { }\npublic sealed class Calculate { }" };
+        CodeDeclaration[] declarations =
+        [
+            new("Download", DeclarationKind.Type, 1),
+            new("DownloadFile", DeclarationKind.Type, 2),
+            new("Calculate", DeclarationKind.Type, 3),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "類別名稱應使用名詞或名詞片語，但 'Download' 是動詞。"),
+            Finding(2, [], message: "類別名稱應使用名詞或名詞片語，但 'DownloadFile' 是動詞片語。"),
+            Finding(3, [], message: "類別名稱應使用名詞或名詞片語，但 'Calculate' 是動詞。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([2, 3], result.Findings.Select(f => f.Lines.Start).ToList());
+    }
+
+    [Theory]
+    [InlineData("lock (_sync)\n{\n    _quotes[sku] = quote;\n}", 0)]
+    [InlineData("_quotes[sku] = quote;\n\n\n", 1)]
+    public void InstanceDataByDefaultClaims_OnLockedCode_AreRejected(string code, int kept)
+    {
+        var request = Request with { Code = code };
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], end: 4, message: "此程式碼使用 lock 語句來確保執行個體資料的執行緒安全，這違反了 E7 規範。規範指出不應預設將執行個體資料設為執行緒安全。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+
+        Assert.Equal(kept, result.Findings.Count);
+    }
+
+    [Fact]
+    public void VoidEventHandlerClaims_OnSynchronousMethods_AreRejected()
+    {
+        var request = Request with
+        {
+            Code = "public void Finish() => Completed?.Invoke(this, EventArgs.Empty);\npublic async void FinishAsync() => await SaveAsync();",
+        };
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "方法 Finish 回傳 void，但它不是事件處理常式。根據規範，void 僅適用於事件處理常式。"),
+            Finding(2, [], message: "方法 FinishAsync 回傳 void，但它不是事件處理常式。根據規範，void 僅適用於事件處理常式。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+
+        Assert.Equal([2], result.Findings.Select(f => f.Lines.Start).ToList());
+    }
+
     private static AdvisedFinding Finding(int start, IReadOnlyList<string> evidence, int? end = null, string message = "訊息") =>
         new(start, end ?? start, "Warning", "Design", message, "建議", evidence);
 }

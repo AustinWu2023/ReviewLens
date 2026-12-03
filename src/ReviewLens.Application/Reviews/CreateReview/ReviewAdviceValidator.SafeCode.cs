@@ -147,6 +147,33 @@ public static partial class ReviewAdviceValidator
     [GeneratedRegex(@"\b(\w+)\.(Add|AddRange|Remove|RemoveAt|Insert|Clear|Enqueue|Dequeue|Push|Pop|TryAdd|TryRemove|TryUpdate|AddOrUpdate|GetOrAdd|Increment|Decrement|Exchange|CompareExchange|Write)\s*\(")]
     private static partial Regex MutatingCall();
 
+    /// <summary>
+    /// 說程式碼用鎖定保護執行個體資料，違反「不要預設讓執行個體資料執行緒安全」：標示範圍內有 lock、Monitor、SemaphoreSlim 這類同步化。
+    /// 那條建議是類別庫設計時的效能考量（不必替每個類別都加鎖），不是說加了鎖就違規；物件確實被多個執行緒共用時，
+    /// 以 lock 保護共用的集合正是 lock 陳述式文件的建議寫法。程式碼是否被並行使用無法從片段判斷，因此不採用「應移除鎖定」的說法。
+    /// </summary>
+    internal static bool ClaimsLockedInstanceDataViolatesDefault(AdvisedFinding item, string message, IReadOnlyList<string> codeLines)
+    {
+        var text = $"{message} {item.Suggestion}";
+        return ContainsAny(text, "執行個體", "實例", "instance") && ContainsAny(text, "預設", "by default") &&
+            ContainsAny(text, "執行緒安全", "thread-safe", "thread safe") &&
+            LinesOf(item, codeLines).Any(line => Synchronization().IsMatch(line));
+    }
+
+    /// <summary>
+    /// 說方法回傳 void、只有事件處理常式可以這樣做：這是 async void 的規則（Async return types），
+    /// 一般的同步 void 方法不受限制。標示範圍內沒有 async 修飾詞時不採用。
+    /// </summary>
+    internal static bool ClaimsVoidReturnOnSynchronousMethod(AdvisedFinding item, string message, IReadOnlyList<string> codeLines) =>
+        StandaloneWord(message, "void") && ContainsAny(message, "事件處理常式", "事件處理程序", "event handler") &&
+        !LinesOf(item, codeLines).Any(line => AsyncKeyword().IsMatch(line));
+
+    [GeneratedRegex(@"\block\s*\(|\bMonitor\.(Enter|TryEnter)\b|\bSemaphoreSlim\b|\bReaderWriterLock(Slim)?\b")]
+    private static partial Regex Synchronization();
+
+    [GeneratedRegex(@"\basync\b")]
+    private static partial Regex AsyncKeyword();
+
     private static IEnumerable<string> LinesOf(AdvisedFinding item, IReadOnlyList<string> codeLines)
     {
         var start = Math.Max(item.StartLine, 1) - 1;
