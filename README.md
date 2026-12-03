@@ -14,10 +14,10 @@
 | 指標 | 結果 | 說明 |
 | --- | --- | --- |
 | 官方文件檢索 | Top-5 命中率 **100%** | 26 題，見[檢索評估](docs/retrieval-evaluation.md) |
-| AI 規範檢查：找到率 | **82.0%** | 101 段需要語意判斷的違規程式碼；Holdout 找到率 **33.3%**，見 [Review 評估](docs/review-evaluation.md) |
-| AI 規範檢查：誤報率 | **4.6%**（目標 ≤ 5%） | 121 段乾淨程式碼；AI 額外問題仍預設關閉 |
+| AI 規範檢查：找到率 | **81.9%** | 111 段需要語意判斷的違規程式碼；Holdout 找到率 **43.5%**，見 [Review 評估](docs/review-evaluation.md) |
+| AI 規範檢查：誤報率 | **6.8%**（目標 ≤ 5%） | 131 段乾淨程式碼（原有的 121 段為 3.3%）；AI 額外問題仍預設關閉 |
 | Roslyn 確定性分析 | **23 / 23** | 都在預期行號回報；不依賴 LLM |
-| Review 建議正確率 | **100%** | Roslyn 診斷的改善建議包含預期內容 |
+| Review 建議正確率 | **94.4%** | Roslyn 診斷的改善建議包含預期內容 |
 | Review 效能 | **1.39 秒平均／2.37 秒 P95** | 預設設定；開啟 AI 額外問題約 11 秒 |
 
 ## 先看這裡
@@ -79,7 +79,7 @@
 | C# 語法與命名、程式碼慣例 | ✅ 已驗證（部分規範） | 編譯器診斷與 `RL1001`～`RL1008`、`RL2001`～`RL2011`；評估 23 個 Roslyn 案例都在預期行號回報（[規則](docs/rules.md)） |
 | Microsoft Analyzer 規則 | ✅ 已驗證（部分規則） | NetAnalyzers 的 Warning 以上規則，另啟用 11 條有官方文件的 CA 規則；Demo 驗證 CA2007、CA1031 |
 | Async/Await 不當使用 | ✅ 已驗證 | `RL0001`（async void）、`CA2007`（ConfigureAwait）、`CA1849`（同步等待）；AI 規範檢查另外找到阻塞等待與缺少 `Async` 尾碼（評估 5 個案例兩輪都找到；`Task.WaitAll` 已補上查詢） |
-| 命名的語意問題（縮寫、詞性等） | 🟡 選用，預設關閉 | 開啟 AI 規範檢查（`Ollama:AllowAdditionalFindings`）後，評估找到率 82.0%、誤報率 4.6%（[評估](docs/review-evaluation.md)） |
+| 命名的語意問題（縮寫、詞性等） | 🟡 選用，預設關閉 | 開啟 AI 規範檢查（`Ollama:AllowAdditionalFindings`）後，評估找到率 81.9%、誤報率 6.8%（[評估](docs/review-evaluation.md)） |
 | EF Core N+1 查詢 | 🟡 選用，預設關閉 | 開啟 AI 規範檢查後，迴圈內查詢與存取導覽屬性評估兩輪 6 / 6 指出，`Include` 沒有誤報；單檔看不到延遲載入設定，只能指出「可能」的 N+1（[做法](docs/llm-review.md#官方文件片段的找法)） |
 | DbContext 生命週期、DI Scope 使用錯誤 | ✅ 已驗證（部分寫法） | `RL3001`～`RL3005`，以單元測試驗證；只認得 `DbContext`，其他服務的註冊在別的檔案看不到（[規則](docs/rules.md#dbcontext-生命週期與相依性注入rl3001rl3005)） |
 | 多執行緒競爭問題 | 🟡 部分情境 | `CA2002` 回報鎖定 `this`、`Type`、字串；平行迴圈寫入共用變數或集合、在 `lock` 外修改 static 欄位由 AI 規範檢查找出（實例方法修改 static 集合已補上查詢）。單檔看不到程式實際怎麼被多執行緒呼叫（[規則](docs/rules.md#執行緒)） |
@@ -452,7 +452,7 @@ JUDGE_URL=http://localhost:11434 JUDGE_MODEL=qwen3.6:35b-a3b \
 - 結果預設寫入被 Git 忽略的 `artifacts/evaluation/`；用 `--output <路徑>` 可指定檔案，便於比較不同 embedding、chunking 或檢索模式。
 - 設定 `--judge-url` 與 `--judge-model`（或 `JUDGE_URL`／`JUDGE_MODEL`）後，工具會用本機 Ollama 跑 ReviewLens 的結構化 JSON judge。它強制關閉思考模式、上限 120 token，輸出 1～5 分與繁中理由；baseline（`qwen3.6:35b-a3b`、Vector、Top-5）為 **4.31 / 5.00**（26 / 26 題可解析）。
 - 本機 judge 用於同一模型下的趨勢比較，不作為 CI 合併門檻。未來使用 GPT-4o 等遠端模型時，另以 `Microsoft.Extensions.AI.Evaluation.Quality` 的 `RetrievalEvaluator` 作為校準路徑，兩者結果不可直接混合。
-- 所有評估案例都是自行撰寫的合成程式碼；Holdout 找到率 33.3% 顯示對新案例仍需人工確認，不能把「沒有 finding」解讀成程式碼沒有問題。
+- 所有評估案例都是自行撰寫的合成程式碼；Holdout 找到率 43.5% 顯示對新案例仍需人工確認，不能把「沒有 finding」解讀成程式碼沒有問題。
 
 ### Review 評估
 
@@ -460,19 +460,20 @@ JUDGE_URL=http://localhost:11434 JUDGE_MODEL=qwen3.6:35b-a3b \
 
 | 指標 | 結果 | 計畫目標 |
 | --- | --- | --- |
-| 找到率（Recall）：需要語意判斷的違規程式碼 | **82.0%** | ≥ 60% |
-| 驗證案例找到率（Holdout Recall）：調整完成後才撰寫的案例 | 33.3% | — |
-| 乾淨程式碼誤報率（False Positive Rate） | **4.6%** | ≤ 5% |
-| 改善建議正確率（Suggestion Accuracy） | 100% | — |
+| 找到率（Recall）：需要語意判斷的違規程式碼 | **81.9%** | ≥ 60% |
+| 驗證案例找到率（Holdout Recall）：調整完成後才撰寫的案例 | 43.5% | — |
+| 乾淨程式碼誤報率（False Positive Rate） | **6.8%** | ≤ 5% |
+| 改善建議正確率（Suggestion Accuracy） | 94.4% | — |
 | 中文比例（Traditional Chinese Output Rate） | 100% | — |
 | Roslyn 確定性案例（Deterministic Rule Cases） | 23 / 23 在預期行號回報 | — |
 
-- 2026-12-03，`qwen3.6:35b-a3b`＋獨立規範檢查＋LLM 挑選規範，每個案例 3 次、整輪兩輪；評估集包含 SQL Injection、EF Core N+1、授權、執行緒、快取與 DI 的案例。
-- 與上一次共同的 81 段案例找到率為 93.8%（上一次 88.9%），來自 LLM 挑選規範；整體找到率較低，是因為新加入的 20 段案例找到率較低。
-- 第三批驗證案例（10 段）只找到 33.3%：3 段 EF Core 與運算子參數命名的預期條目沒有送給模型，事件名稱是名詞的規範有送出、模型沒有指出。依驗證案例的規則不針對它們調整。
-- LLM 挑選規範曾讓誤報率升到 16%，以驗證規則壓回 4.6%，仍高於挑選規範之前的 2.0%。多條驗證規則是看過評估的誤報後才加入的，整體數字可能偏樂觀；乾淨驗證案例的誤報率為 9.8%。
-- 只有最近三次完整評估低於目標，因此 AI 額外問題維持預設關閉。各次調整的過程與結果見[調整歷程](docs/review-evaluation.md#調整歷程)。
-- 完整評估需要本機 Ollama、一次約 5 小時，不在 CI 執行。CI 改以[驗證器回歸測試](docs/review-evaluation.md#驗證器回歸測試ci)重放過去評估中 AI 實際提出的問題（[`advice-regression.json`](datasets/review-eval/advice-regression.json)），確認擋誤報的規則沒有被改壞、命中的違規沒有被誤刪，不需要呼叫模型。
+- 2026-12-04，`qwen3.6:35b-a3b`＋獨立規範檢查＋LLM 挑選規範，每個案例 3 次、整輪兩輪；評估集包含 SQL Injection、EF Core N+1、授權、執行緒、快取與 DI 的案例。
+- 與上一次共同的 101 段案例找到率為 85.5%（上一次 82.0%），共同的 121 段乾淨程式碼誤報率為 3.3%（上一次 4.6%）。
+- 第四批驗證案例（違規、乾淨各 10 段）：違規案例找到 45%，乾淨案例 60 次中誤報 29 次，整體誤報率因此超過目標。依驗證案例的規則不針對它們調整。
+- 多條驗證規則是看過評估的誤報後才加入的，原有案例的數字可能偏樂觀；乾淨驗證案例（41 段）的誤報率為 15.9%，比較接近實際使用時的情況。
+- 改善建議正確率 94.4%：由 LLM 撰寫建議的 CA1849 案例多半漏掉原本的 `path` 引數。
+- 誤報率超過目標，AI 額外問題維持預設關閉。各次調整的過程與結果見[調整歷程](docs/review-evaluation.md#調整歷程)。
+- 完整評估需要本機 Ollama、兩輪約 6.5 小時，不在 CI 執行。CI 改以[驗證器回歸測試](docs/review-evaluation.md#驗證器回歸測試ci)重放過去評估中 AI 實際提出的問題（[`advice-regression.json`](datasets/review-eval/advice-regression.json)），確認擋誤報的規則沒有被改壞、命中的違規沒有被誤刪，不需要呼叫模型。
 
 ### 效能
 
