@@ -1325,7 +1325,7 @@
           "category": "The main `GetOrCreateAsync` overload",
           "message": "建議使用 GetOrCreateAsync 的無狀態多載。",
           "suggestion": "請改用符合 guideline 範例的無狀態 GetOrCreateAsync 多載。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 6,
@@ -1333,7 +1333,7 @@
           "category": "The main `GetOrCreateAsync` overload",
           "message": "建議使用無狀態的 GetOrCreateAsync 多載。",
           "suggestion": "請改用符合 guideline 範例的無狀態多載呼叫方式。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         }
       ]
     },
@@ -1785,7 +1785,7 @@
           "category": "Thread safety",
           "message": "ErrorCatalog 是一個持有共享可變狀態 (Dictionary) 的類別，但缺乏執行緒安全機制。根據規範，任何持有共享可變狀態的服務（特別是單例）都必須實作自己的同步邏輯，以確保在多個執行緒併發訪問時的安全。",
           "suggestion": "請為 ErrorCatalog 添加同步機制（例如使用 lock 語句、ConcurrentDictionary 或 ImmutableDictionary），或者確保該服務僅由單一執行緒訪問。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 1,
@@ -1793,7 +1793,7 @@
           "category": "Thread safety",
           "message": "ErrorCatalog 是一個可能作為單例使用的類別，它持有可變的共享狀態 (_messages)，但未實作任何同步邏輯以確保執行緒安全。",
           "suggestion": "請在 _messages 欄位上加入 lock 語句或使用 ConcurrentDictionary，或改用不可變的資料結構來確保執行緒安全。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 1,
@@ -1801,7 +1801,7 @@
           "category": "Thread safety",
           "message": "ErrorCatalog 是一個持有共享可變狀態（Dictionary）的類別，但缺乏執行緒安全機制。根據規範，任何持有共享可變狀態的服務（特別是單例模式）必須實作自己的同步邏輯以確保在併發訪問時的安全。",
           "suggestion": "請為 _messages 欄位添加鎖機制（如 lock 語句或 ConcurrentDictionary），或使用 ImmutableDictionary 來確保執行緒安全。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 5,

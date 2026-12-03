@@ -127,7 +127,8 @@ public static partial class ReviewAdviceValidator
                 ClaimsSynchronousCodeShouldBeAsync(item, message, codeLines) || ClaimsSqlInjectionOnParameterizedEfSql(item, message, codeLines) ||
                 ClaimsStaticStateThatUsesInterlocked(item, message, codeLines) || ClaimsLinqInsteadOfParallelLoop(item, message, codeLines) ||
                 ClaimsSharedWriteInSafeParallelLoop(item, message, codeLines) || ClaimsLockedInstanceDataViolatesDefault(item, message, codeLines) ||
-                ClaimsVoidReturnOnSynchronousMethod(item, message, codeLines) || ClaimsInjectedDbContextNotDisposed(item, message, codeLines))
+                ClaimsVoidReturnOnSynchronousMethod(item, message, codeLines) || ClaimsInjectedDbContextNotDisposed(item, message, codeLines) ||
+                ClaimsStatelessOverloadAlreadyUsed(item, message, codeLines) || ClaimsUnsynchronizedStateThatIsNeverWritten(item, message, codeLines))
             {
                 compliantNames++;
                 rejectionDetails.Add(ToRejection(item, index, "ContradictsDeclaration"));
