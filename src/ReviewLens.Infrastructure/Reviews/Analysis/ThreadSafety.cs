@@ -9,6 +9,7 @@ namespace ReviewLens.Infrastructure.Reviews.Analysis;
 /// <list type="bullet">
 /// <item>平行迴圈（Parallel.For／ForEach／ForEachAsync／Invoke、PLINQ 的 ForAll）的委派寫入外部的變數或欄位，
 /// 或在外部的集合上呼叫 Add 等方法（平行程式設計的潛在問題：Avoid Writing to Shared Memory Locations、Avoid Calls to Non-Thread-Safe Methods）。</item>
+/// <item>平行迴圈的委派呼叫 Console 等執行緒安全、但需要同步的 static 方法（Limit Calls to Thread-Safe Methods）。</item>
 /// <item>在 lock 外修改 static 欄位（管理執行緒的最佳做法：Race conditions 的 objCt++、Avoid providing static methods that alter static state）。</item>
 /// </list>
 /// 只看語法，不判斷是否真的有競爭：以 lock 保護、Interlocked、System.Collections.Concurrent 的集合、
@@ -76,6 +77,17 @@ internal static class ThreadSafety
                 InStaticMethod: m.Node.Ancestors().OfType<BaseMethodDeclarationSyntax>().FirstOrDefault()?.Modifiers.Any(SyntaxKind.StaticKeyword) == true))];
     }
 
+    /// <summary>
+    /// 平行迴圈的委派中呼叫 Console／Debug／Trace 的 Write 方法（Limit Calls to Thread-Safe Methods）：
+    /// 這些 static 方法是執行緒安全的，但每次呼叫都要同步，平行化的效益會被抵銷。
+    /// </summary>
+    public static IReadOnlyList<InvocationExpressionSyntax> SynchronizedCallsInParallelLoops(SyntaxNode root) =>
+        [.. ParallelLoopBodies(root)
+            .SelectMany(body => body.DescendantNodes().OfType<InvocationExpressionSyntax>())
+            .Where(i => i.Expression is MemberAccessExpressionSyntax member &&
+                        member.Name.Identifier.ValueText.StartsWith("Write", StringComparison.Ordinal) &&
+                        LastName(member.Expression) is "Console" or "Debug" or "Trace")];
+
     /// <summary>平行迴圈的委派主體：Parallel.For／ForEach／ForEachAsync／Invoke 與 PLINQ ForAll 的 lambda 或匿名方法。</summary>
     private static IEnumerable<SyntaxNode> ParallelLoopBodies(SyntaxNode root) =>
         root.DescendantNodes().OfType<InvocationExpressionSyntax>()
@@ -142,6 +154,14 @@ internal static class ThreadSafety
             .Select(v => v.Identifier.ValueText)
             .Concat(root.DescendantNodes().OfType<ParameterSyntax>().Where(p => p.Type is ArrayTypeSyntax).Select(p => p.Identifier.ValueText))
             .ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>運算式最右邊的名稱：Console → Console、System.Console → Console。</summary>
+    private static string? LastName(ExpressionSyntax expression) => expression switch
+    {
+        IdentifierNameSyntax i => i.Identifier.ValueText,
+        MemberAccessExpressionSyntax m => m.Name.Identifier.ValueText,
+        _ => null,
+    };
 
     /// <summary>運算式最左邊的名稱：total、_items.Count → _items、this._items → _items、Counter.s_count → Counter。</summary>
     private static string? RootName(ExpressionSyntax expression) => expression switch

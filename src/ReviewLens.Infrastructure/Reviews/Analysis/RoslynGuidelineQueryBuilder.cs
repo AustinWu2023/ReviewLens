@@ -128,14 +128,19 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
         AddIf(usesEfCore && CollectionIncludes(nodes).Count > 0, CartesianExplosion);
         // Buffering and streaming 章節的條目（避免 ToList 後再做 LINQ）以查詢句檢索不到，只查投影的規範。
         AddIf(usesEfCore && BufferedThenQueried(nodes).Count > 0, ProjectOnlyNeeded);
+        AddIf(usesEfCore && FiltersOnColumnExpression(nodes), ColumnExpressionFilters);
+        AddIf(usesEfCore && UsesOffsetPagination(nodes), KeysetPagination);
         // [AllowAnonymous] 讓 [Authorize] 失效的組合已由 RL4001 確定性回報，不再請模型重述。
         AddIf(types.Any(IsController) && (!HasAttribute(nodes, "Authorize") || HasAttribute(nodes, "AllowAnonymous")) &&
               !nodes.OfType<ClassDeclarationSyntax>().Any(c => AuthorizationAnalyzer.IgnoredAuthorizeAttributes(c).Any()), AuthorizeAttribute);
         AddIf(CacheInvalidation.WritesWithoutInvalidation(root).Count > 0, RemoveStaleCacheEntries);
+        AddIf(DisposesInjectedService(types), ServiceDisposal);
+        AddIf(InjectsServicesIntoMiddlewareConstructor(types), MiddlewareScopedServices);
         var sharedWrites = ThreadSafety.SharedWritesInParallelLoops(root);
         AddIf(sharedWrites.Count > 0, SharedMemoryInParallel);
         AddIf(sharedWrites.Count > 0, NonThreadSafeCallsInParallel);
         AddIf(sharedWrites.Any(w => w is InvocationExpressionSyntax), ConcurrentCollections);
+        AddIf(ThreadSafety.SynchronizedCallsInParallelLoops(root).Count > 0, SynchronizedCallsInParallel);
         var staticMutations = ThreadSafety.StaticFieldMutations(root);
         AddIf(staticMutations.Any(m => m.IsIncrement), RaceConditionIncrement);
         AddIf(staticMutations.Any(m => m.InStaticMethod), StaticMethodsAlterStaticState);
@@ -144,7 +149,10 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
         AddIf(nodes.Any(n => n is ThrowStatementSyntax or ThrowExpressionSyntax), SpecificExceptions);
         AddIf(nodes.Any(n => n is CatchClauseSyntax), CatchOnlyHandled);
         AddIf(nodes.OfType<MemberAccessExpressionSyntax>().Any(m => m.Name.Identifier.ValueText is "Result" or "Wait" or "WaitAll" or "WaitAny" or "GetResult"), BlockingTasks);
+        // 迴圈中逐一執行 EF Core 查詢時改送 N+1 的規範：同一個 DbContext 不能同時執行多個查詢，WhenAll 不適用。
+        AddIf(!loadsRelatedDataInLoop && AwaitsEachItemInLoop(nodes), WaitForMultipleTasks);
         AddIf(methods.Any(IsAsyncMethod), AsyncSuffix);
+        AddIf(DeclaresCoreTypeName(nodes), CoreTypeNameConflicts);
         AddIf(methods.Any(m => m.Identifier.ValueText.EndsWith("Ex", StringComparison.Ordinal) || char.IsDigit(m.Identifier.ValueText[^1])), NewVersionNames);
         AddIf(methods.Any(m => Words(m.Identifier.ValueText).Any(LanguageSpecificWords.Contains)), LanguageSpecificNames);
         AddIf(identifiers.Any(id => HungarianPrefix().IsMatch(id)), HungarianNotation);
@@ -226,8 +234,10 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
 
     private static readonly string[] Priority =
     [
-        ParameterizedCommands, AuthorizeAttribute, EagerLoading, LazyLoading, CartesianExplosion, ProjectOnlyNeeded, RemoveStaleCacheEntries,
-        SharedMemoryInParallel, NonThreadSafeCallsInParallel, ConcurrentCollections, RaceConditionIncrement, StaticMethodsAlterStaticState, StaticDataThreadSafe, SpecificExceptions, CatchOnlyHandled, BlockingTasks, AsyncSuffix, DerivedClassNames, NewVersionNames, LanguageSpecificNames,
+        ParameterizedCommands, AuthorizeAttribute, EagerLoading, LazyLoading, CartesianExplosion, ProjectOnlyNeeded, ColumnExpressionFilters, KeysetPagination,
+        RemoveStaleCacheEntries, ServiceDisposal, MiddlewareScopedServices,
+        SharedMemoryInParallel, NonThreadSafeCallsInParallel, ConcurrentCollections, SynchronizedCallsInParallel, RaceConditionIncrement, StaticMethodsAlterStaticState, StaticDataThreadSafe,
+        SpecificExceptions, CatchOnlyHandled, BlockingTasks, WaitForMultipleTasks, AsyncSuffix, CoreTypeNameConflicts, DerivedClassNames, NewVersionNames, LanguageSpecificNames,
         HungarianNotation, BooleanProperties, CollectionProperties, PropertiesMatchingGetMethods, EventBeforeAfter, EventNames,
         FlagsEnumNames, EnumNames, EnumFlagsSuffix, EnumSuffix, EnumValuePrefix, GenericTypeParameters, ClassPrefix, TypeNames, InterfaceNames,
         MethodNames, PropertyNames, ParameterNames, VariableNames, Abbreviations, Readability, AsyncGuidelines,
