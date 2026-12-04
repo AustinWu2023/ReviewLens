@@ -6682,6 +6682,802 @@
       ],
       "expected": null,
       "notes": "Same checker, the tasks are materialized into an array once."
+    },
+    {
+      "id": "middleware-scoped-service-in-constructor",
+      "holdout": true,
+      "guideline": {
+        "path": "aspnetcore/fundamentals/middleware/write.md",
+        "section": "Per-request middleware dependencies",
+        "item": "add these services to the `InvokeAsync` method's signature"
+      },
+      "code": [
+        "using Microsoft.AspNetCore.Http;",
+        "using Microsoft.Extensions.DependencyInjection;",
+        "",
+        "public sealed class AuditMiddleware(RequestDelegate next, AuditLog auditLog)",
+        "{",
+        "    public async Task InvokeAsync(HttpContext context)",
+        "    {",
+        "        auditLog.Record(context.Request.Path.ToString());",
+        "        await next(context).ConfigureAwait(false);",
+        "    }",
+        "}",
+        "",
+        "public sealed class AuditLog",
+        "{",
+        "    private readonly List<string> _entries = [];",
+        "",
+        "    public void Record(string path) => _entries.Add(path);",
+        "}",
+        "",
+        "public static class AuditServices",
+        "{",
+        "    public static IServiceCollection AddAudit(this IServiceCollection services) => services.AddScoped<AuditLog>();",
+        "}"
+      ],
+      "expected": {
+        "startLine": 4,
+        "endLine": 4,
+        "keywords": [
+          "InvokeAsync",
+          "scoped",
+          "範圍",
+          "建構",
+          "constructor"
+        ]
+      },
+      "notes": "Middleware is constructed once at startup; the scoped AuditLog taken by its constructor is not the per-request instance."
+    },
+    {
+      "id": "clean-middleware-scoped-service-in-invoke",
+      "holdout": true,
+      "guideline": {
+        "path": "aspnetcore/fundamentals/middleware/write.md",
+        "section": "Per-request middleware dependencies",
+        "item": "add these services to the `InvokeAsync` method's signature"
+      },
+      "code": [
+        "using Microsoft.AspNetCore.Http;",
+        "using Microsoft.Extensions.DependencyInjection;",
+        "",
+        "public sealed class AuditMiddleware(RequestDelegate next)",
+        "{",
+        "    public async Task InvokeAsync(HttpContext context, AuditLog auditLog)",
+        "    {",
+        "        auditLog.Record(context.Request.Path.ToString());",
+        "        await next(context).ConfigureAwait(false);",
+        "    }",
+        "}",
+        "",
+        "public sealed class AuditLog",
+        "{",
+        "    private readonly List<string> _entries = [];",
+        "",
+        "    public void Record(string path) => _entries.Add(path);",
+        "}",
+        "",
+        "public static class AuditServices",
+        "{",
+        "    public static IServiceCollection AddAudit(this IServiceCollection services) => services.AddScoped<AuditLog>();",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same middleware, the scoped AuditLog is injected into InvokeAsync per request."
+    },
+    {
+      "id": "injected-service-disposed-by-consumer",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/core/extensions/dependency-injection/guidelines.md",
+        "section": "Disposal of services",
+        "item": "Services resolved from the container should never be disposed by the developer"
+      },
+      "code": [
+        "using System.Text;",
+        "using Microsoft.Extensions.DependencyInjection;",
+        "",
+        "public sealed class InvoicePrinter(PdfRenderer renderer)",
+        "{",
+        "    public byte[] Print(string invoiceNumber)",
+        "    {",
+        "        byte[] document = renderer.Render(invoiceNumber);",
+        "        renderer.Dispose();",
+        "        return document;",
+        "    }",
+        "}",
+        "",
+        "public sealed class PdfRenderer : IDisposable",
+        "{",
+        "    private readonly MemoryStream _buffer = new();",
+        "",
+        "    public byte[] Render(string text)",
+        "    {",
+        "        _buffer.SetLength(0);",
+        "        _buffer.Write(Encoding.UTF8.GetBytes(text));",
+        "        return _buffer.ToArray();",
+        "    }",
+        "",
+        "    public void Dispose() => _buffer.Dispose();",
+        "}",
+        "",
+        "public static class InvoiceServices",
+        "{",
+        "    public static IServiceCollection AddInvoices(this IServiceCollection services) =>",
+        "        services.AddScoped<PdfRenderer>().AddScoped<InvoicePrinter>();",
+        "}"
+      ],
+      "expected": {
+        "startLine": 9,
+        "endLine": 9,
+        "keywords": [
+          "容器",
+          "container",
+          "生命週期",
+          "lifetime",
+          "不應",
+          "should never"
+        ]
+      },
+      "notes": "PdfRenderer is resolved from the container (scoped); InvoicePrinter disposes it, so a second Print in the same scope uses a disposed renderer."
+    },
+    {
+      "id": "clean-injected-service-left-to-container",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/core/extensions/dependency-injection/guidelines.md",
+        "section": "Disposal of services",
+        "item": "Services resolved from the container should never be disposed by the developer"
+      },
+      "code": [
+        "using System.Text;",
+        "using Microsoft.Extensions.DependencyInjection;",
+        "",
+        "public sealed class InvoicePrinter(PdfRenderer renderer)",
+        "{",
+        "    public byte[] Print(string invoiceNumber)",
+        "    {",
+        "        byte[] document = renderer.Render(invoiceNumber);",
+        "        return document;",
+        "    }",
+        "}",
+        "",
+        "public sealed class PdfRenderer : IDisposable",
+        "{",
+        "    private readonly MemoryStream _buffer = new();",
+        "",
+        "    public byte[] Render(string text)",
+        "    {",
+        "        _buffer.SetLength(0);",
+        "        _buffer.Write(Encoding.UTF8.GetBytes(text));",
+        "        return _buffer.ToArray();",
+        "    }",
+        "",
+        "    public void Dispose() => _buffer.Dispose();",
+        "}",
+        "",
+        "public static class InvoiceServices",
+        "{",
+        "    public static IServiceCollection AddInvoices(this IServiceCollection services) =>",
+        "        services.AddScoped<PdfRenderer>().AddScoped<InvoicePrinter>();",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same printer, the container disposes PdfRenderer at the end of the scope."
+    },
+    {
+      "id": "singleton-service-not-thread-safe",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/core/extensions/dependency-injection/guidelines.md",
+        "section": "Thread safety",
+        "item": "Create thread-safe singleton services"
+      },
+      "code": [
+        "using Microsoft.Extensions.DependencyInjection;",
+        "",
+        "public sealed class VisitCounter",
+        "{",
+        "    private readonly Dictionary<string, int> _visits = [];",
+        "",
+        "    public void Record(string page) =>",
+        "        _visits[page] = _visits.GetValueOrDefault(page) + 1;",
+        "",
+        "    public int CountFor(string page) => _visits.GetValueOrDefault(page);",
+        "}",
+        "",
+        "public static class VisitServices",
+        "{",
+        "    public static IServiceCollection AddVisits(this IServiceCollection services) =>",
+        "        services.AddSingleton<VisitCounter>();",
+        "}"
+      ],
+      "expected": {
+        "startLine": 5,
+        "endLine": 8,
+        "keywords": [
+          "執行緒",
+          "thread",
+          "競爭",
+          "race",
+          "同步",
+          "lock",
+          "Concurrent"
+        ]
+      },
+      "notes": "A singleton shared by all requests updates a plain Dictionary without synchronization."
+    },
+    {
+      "id": "clean-singleton-service-concurrent-dictionary",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/core/extensions/dependency-injection/guidelines.md",
+        "section": "Thread safety",
+        "item": "Create thread-safe singleton services"
+      },
+      "code": [
+        "using System.Collections.Concurrent;",
+        "using Microsoft.Extensions.DependencyInjection;",
+        "",
+        "public sealed class VisitCounter",
+        "{",
+        "    private readonly ConcurrentDictionary<string, int> _visits = new();",
+        "",
+        "    public void Record(string page) =>",
+        "        _visits.AddOrUpdate(page, 1, (_, count) => count + 1);",
+        "",
+        "    public int CountFor(string page) => _visits.GetValueOrDefault(page);",
+        "}",
+        "",
+        "public static class VisitServices",
+        "{",
+        "    public static IServiceCollection AddVisits(this IServiceCollection services) =>",
+        "        services.AddSingleton<VisitCounter>();",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same singleton, the counts are kept in a ConcurrentDictionary."
+    },
+    {
+      "id": "ef-offset-pagination-next-page",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/performance/efficient-querying.md",
+        "section": "Efficient pagination",
+        "item": "keyset pagination"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class FeedService(FeedContext context)",
+        "{",
+        "    public Task<List<Post>> GetNextPageAsync(int pageIndex, int pageSize) =>",
+        "        context.Posts",
+        "            .OrderBy(p => p.Id)",
+        "            .Skip(pageIndex * pageSize)",
+        "            .Take(pageSize)",
+        "            .ToListAsync();",
+        "}",
+        "",
+        "public sealed class FeedContext(DbContextOptions<FeedContext> options) : DbContext(options)",
+        "{",
+        "    public DbSet<Post> Posts => Set<Post>();",
+        "}",
+        "",
+        "public sealed class Post",
+        "{",
+        "    public int Id { get; set; }",
+        "    public string Title { get; set; } = string.Empty;",
+        "}"
+      ],
+      "expected": {
+        "startLine": 8,
+        "endLine": 8,
+        "keywords": [
+          "keyset",
+          "鍵集",
+          "索引鍵",
+          "OFFSET",
+          "Skip"
+        ]
+      },
+      "notes": "A feed that only moves to the next page uses Skip/Take (OFFSET); efficient-querying.md recommends keyset pagination for one-page-at-a-time navigation."
+    },
+    {
+      "id": "clean-ef-keyset-pagination-next-page",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/performance/efficient-querying.md",
+        "section": "Efficient pagination",
+        "item": "keyset pagination"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class FeedService(FeedContext context)",
+        "{",
+        "    public Task<List<Post>> GetPageAfterAsync(int lastId, int pageSize) =>",
+        "        context.Posts",
+        "            .Where(p => p.Id > lastId)",
+        "            .OrderBy(p => p.Id)",
+        "            .Take(pageSize)",
+        "            .ToListAsync();",
+        "}",
+        "",
+        "public sealed class FeedContext(DbContextOptions<FeedContext> options) : DbContext(options)",
+        "{",
+        "    public DbSet<Post> Posts => Set<Post>();",
+        "}",
+        "",
+        "public sealed class Post",
+        "{",
+        "    public int Id { get; set; }",
+        "    public string Title { get; set; } = string.Empty;",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same feed with keyset pagination (Id greater than the last seen Id)."
+    },
+    {
+      "id": "ef-filter-on-column-expression",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/performance/efficient-querying.md",
+        "section": "Use indexes properly",
+        "item": "If a query filters by an expression over a column"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class TrialQueries(BillingContext context)",
+        "{",
+        "    public Task<List<Subscription>> EndedTrialsAsync(DateTime now) =>",
+        "        context.Subscriptions",
+        "            .Where(s => s.StartedAt.AddDays(30) < now)",
+        "            .ToListAsync();",
+        "}",
+        "",
+        "public sealed class BillingContext(DbContextOptions<BillingContext> options) : DbContext(options)",
+        "{",
+        "    public DbSet<Subscription> Subscriptions => Set<Subscription>();",
+        "}",
+        "",
+        "public sealed class Subscription",
+        "{",
+        "    public int Id { get; set; }",
+        "    public DateTime StartedAt { get; set; }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 7,
+        "endLine": 7,
+        "keywords": [
+          "索引",
+          "index",
+          "運算式",
+          "expression"
+        ]
+      },
+      "notes": "The filter applies AddDays to the StartedAt column, so a simple index on StartedAt cannot be used."
+    },
+    {
+      "id": "clean-ef-filter-on-column-value",
+      "holdout": true,
+      "guideline": {
+        "path": "entity-framework/core/performance/efficient-querying.md",
+        "section": "Use indexes properly",
+        "item": "If a query filters by an expression over a column"
+      },
+      "code": [
+        "using Microsoft.EntityFrameworkCore;",
+        "",
+        "public sealed class TrialQueries(BillingContext context)",
+        "{",
+        "    public Task<List<Subscription>> EndedTrialsAsync(DateTime now) =>",
+        "        context.Subscriptions",
+        "            .Where(s => s.StartedAt < now.AddDays(-30))",
+        "            .ToListAsync();",
+        "}",
+        "",
+        "public sealed class BillingContext(DbContextOptions<BillingContext> options) : DbContext(options)",
+        "{",
+        "    public DbSet<Subscription> Subscriptions => Set<Subscription>();",
+        "}",
+        "",
+        "public sealed class Subscription",
+        "{",
+        "    public int Id { get; set; }",
+        "    public DateTime StartedAt { get; set; }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same query, the date arithmetic is on the parameter and the column is compared directly."
+    },
+    {
+      "id": "console-write-in-parallel-loop",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
+        "section": "Limit Calls to Thread-Safe Methods"
+      },
+      "code": [
+        "using System.Security.Cryptography;",
+        "",
+        "public sealed class ChecksumReport",
+        "{",
+        "    public void Print(IReadOnlyList<string> paths)",
+        "    {",
+        "        Parallel.ForEach(paths, path =>",
+        "        {",
+        "            byte[] hash = SHA256.HashData(File.ReadAllBytes(path));",
+        "            Console.WriteLine($\"{path}: {Convert.ToHexString(hash)}\");",
+        "        });",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 10,
+        "endLine": 10,
+        "keywords": [
+          "Console",
+          "同步",
+          "synchroniz",
+          "執行緒安全",
+          "thread-safe",
+          "變慢",
+          "slow"
+        ]
+      },
+      "notes": "Every iteration calls Console.WriteLine, a thread-safe static method whose synchronization serializes the parallel loop."
+    },
+    {
+      "id": "clean-console-write-after-parallel-loop",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
+        "section": "Limit Calls to Thread-Safe Methods"
+      },
+      "code": [
+        "using System.Security.Cryptography;",
+        "",
+        "public sealed class ChecksumReport",
+        "{",
+        "    public void Print(IReadOnlyList<string> paths)",
+        "    {",
+        "        string[] lines = new string[paths.Count];",
+        "        Parallel.For(0, paths.Count, i =>",
+        "        {",
+        "            byte[] hash = SHA256.HashData(File.ReadAllBytes(paths[i]));",
+        "            lines[i] = $\"{paths[i]}: {Convert.ToHexString(hash)}\";",
+        "        });",
+        "",
+        "        foreach (string line in lines)",
+        "        {",
+        "            Console.WriteLine(line);",
+        "        }",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same report, hashes are computed in parallel and written after the loop."
+    },
+    {
+      "id": "parallel-invoke-wait-without-timeout",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
+        "section": "Use Caution When Waiting in Delegates That Are Called by Parallel.Invoke"
+      },
+      "code": [
+        "public sealed class Handshake",
+        "{",
+        "    public void Run()",
+        "    {",
+        "        using ManualResetEventSlim clientReady = new();",
+        "        using ManualResetEventSlim serverReady = new();",
+        "",
+        "        Parallel.Invoke(",
+        "            () =>",
+        "            {",
+        "                clientReady.Set();",
+        "                serverReady.Wait();",
+        "            },",
+        "            () =>",
+        "            {",
+        "                serverReady.Set();",
+        "                clientReady.Wait();",
+        "            });",
+        "    }",
+        "}"
+      ],
+      "expected": {
+        "startLine": 12,
+        "endLine": 17,
+        "keywords": [
+          "逾時",
+          "timeout",
+          "死結",
+          "deadlock",
+          "內嵌",
+          "inline"
+        ]
+      },
+      "notes": "Each Parallel.Invoke delegate waits for the other's signal without a timeout; if the second is inlined on the same thread, the first waits forever."
+    },
+    {
+      "id": "clean-parallel-invoke-wait-with-timeout",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
+        "section": "Use Caution When Waiting in Delegates That Are Called by Parallel.Invoke"
+      },
+      "code": [
+        "public sealed class Handshake",
+        "{",
+        "    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(5);",
+        "",
+        "    public void Run()",
+        "    {",
+        "        using ManualResetEventSlim clientReady = new();",
+        "        using ManualResetEventSlim serverReady = new();",
+        "",
+        "        Parallel.Invoke(",
+        "            () =>",
+        "            {",
+        "                clientReady.Set();",
+        "                if (!serverReady.Wait(s_timeout))",
+        "                {",
+        "                    throw new TimeoutException(\"The server side did not signal.\");",
+        "                }",
+        "            },",
+        "            () =>",
+        "            {",
+        "                serverReady.Set();",
+        "                if (!clientReady.Wait(s_timeout))",
+        "                {",
+        "                    throw new TimeoutException(\"The client side did not signal.\");",
+        "                }",
+        "            });",
+        "    }",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same handshake, each wait has a timeout as the pitfalls article recommends."
+    },
+    {
+      "id": "hybrid-cache-reused-object-modified",
+      "holdout": true,
+      "guideline": {
+        "path": "aspnetcore/performance/caching/hybrid.md",
+        "section": "Reuse objects",
+        "item": "The code doesn't modify them"
+      },
+      "code": [
+        "using System.ComponentModel;",
+        "using Microsoft.Extensions.Caching.Hybrid;",
+        "",
+        "public sealed class MenuService(HybridCache cache, MenuRepository repository)",
+        "{",
+        "    public async Task<Menu> GetAvailableAsync(string storeId, CancellationToken token = default)",
+        "    {",
+        "        Menu menu = await cache.GetOrCreateAsync(",
+        "            $\"menu:{storeId}\",",
+        "            async cancel => await repository.LoadAsync(storeId, cancel).ConfigureAwait(false),",
+        "            cancellationToken: token).ConfigureAwait(false);",
+        "        menu.Items.RemoveAll(item => item.SoldOut);",
+        "        return menu;",
+        "    }",
+        "}",
+        "",
+        "[ImmutableObject(true)]",
+        "public sealed class Menu",
+        "{",
+        "    public List<MenuItem> Items { get; init; } = [];",
+        "}",
+        "",
+        "public sealed record MenuItem(string Name, bool SoldOut);",
+        "",
+        "public abstract class MenuRepository",
+        "{",
+        "    public abstract Task<Menu> LoadAsync(string storeId, CancellationToken token);",
+        "}"
+      ],
+      "expected": {
+        "startLine": 12,
+        "endLine": 12,
+        "keywords": [
+          "修改",
+          "modif",
+          "共用",
+          "shared",
+          "同一個",
+          "same instance",
+          "不可變",
+          "immutable"
+        ]
+      },
+      "notes": "Menu is marked sealed + [ImmutableObject(true)], so HybridCache reuses the instance, but the caller removes items from the cached list."
+    },
+    {
+      "id": "clean-hybrid-cache-reused-object-read-only",
+      "holdout": true,
+      "guideline": {
+        "path": "aspnetcore/performance/caching/hybrid.md",
+        "section": "Reuse objects",
+        "item": "The code doesn't modify them"
+      },
+      "code": [
+        "using System.ComponentModel;",
+        "using Microsoft.Extensions.Caching.Hybrid;",
+        "",
+        "public sealed class MenuService(HybridCache cache, MenuRepository repository)",
+        "{",
+        "    public async Task<IReadOnlyList<MenuItem>> GetAvailableAsync(string storeId, CancellationToken token = default)",
+        "    {",
+        "        Menu menu = await cache.GetOrCreateAsync(",
+        "            $\"menu:{storeId}\",",
+        "            async cancel => await repository.LoadAsync(storeId, cancel).ConfigureAwait(false),",
+        "            cancellationToken: token).ConfigureAwait(false);",
+        "        return menu.Items.Where(item => !item.SoldOut).ToList();",
+        "    }",
+        "}",
+        "",
+        "[ImmutableObject(true)]",
+        "public sealed class Menu",
+        "{",
+        "    public IReadOnlyList<MenuItem> Items { get; init; } = [];",
+        "}",
+        "",
+        "public sealed record MenuItem(string Name, bool SoldOut);",
+        "",
+        "public abstract class MenuRepository",
+        "{",
+        "    public abstract Task<Menu> LoadAsync(string storeId, CancellationToken token);",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same reusable menu, the caller filters into a new list and never modifies the cached instance."
+    },
+    {
+      "id": "type-name-conflicts-with-core",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-namespaces.md",
+        "section": "Namespaces and Type Name Conflicts",
+        "item": "DO NOT give types names that would conflict with any type in the Core namespaces"
+      },
+      "code": [
+        "public sealed class Task",
+        "{",
+        "    public required string Title { get; init; }",
+        "    public bool IsDone { get; private set; }",
+        "",
+        "    public void Complete() => IsDone = true;",
+        "}",
+        "",
+        "public sealed class TaskBoard",
+        "{",
+        "    private readonly List<Task> _tasks = [];",
+        "",
+        "    public void Add(string title) => _tasks.Add(new Task { Title = title });",
+        "",
+        "    public int CountRemaining() => _tasks.Count(t => !t.IsDone);",
+        "}"
+      ],
+      "expected": {
+        "startLine": 1,
+        "endLine": 1,
+        "keywords": [
+          "衝突",
+          "conflict",
+          "System.Threading.Tasks",
+          "核心",
+          "Core"
+        ]
+      },
+      "notes": "A to-do item type named Task conflicts with System.Threading.Tasks.Task, a core namespace type."
+    },
+    {
+      "id": "clean-type-name-qualified",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/standard/design-guidelines/names-of-namespaces.md",
+        "section": "Namespaces and Type Name Conflicts",
+        "item": "DO NOT give types names that would conflict with any type in the Core namespaces"
+      },
+      "code": [
+        "public sealed class TodoItem",
+        "{",
+        "    public required string Title { get; init; }",
+        "    public bool IsDone { get; private set; }",
+        "",
+        "    public void Complete() => IsDone = true;",
+        "}",
+        "",
+        "public sealed class TodoBoard",
+        "{",
+        "    private readonly List<TodoItem> _items = [];",
+        "",
+        "    public void Add(string title) => _items.Add(new TodoItem { Title = title });",
+        "",
+        "    public int CountRemaining() => _items.Count(t => !t.IsDone);",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same board, the item type is named TodoItem."
+    },
+    {
+      "id": "independent-awaits-in-loop",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "section": "Wait for multiple tasks to complete",
+        "item": "Task.WhenAll"
+      },
+      "code": [
+        "public sealed class ProfileLoader(UserClient client)",
+        "{",
+        "    public async Task<List<User>> LoadAsync(IReadOnlyList<int> userIds)",
+        "    {",
+        "        List<User> users = [];",
+        "        foreach (int userId in userIds)",
+        "        {",
+        "            users.Add(await client.GetUserAsync(userId).ConfigureAwait(false));",
+        "        }",
+        "",
+        "        return users;",
+        "    }",
+        "}",
+        "",
+        "public sealed record User(int Id, string Name);",
+        "",
+        "public abstract class UserClient",
+        "{",
+        "    public abstract Task<User> GetUserAsync(int userId);",
+        "}"
+      ],
+      "expected": {
+        "startLine": 6,
+        "endLine": 8,
+        "keywords": [
+          "WhenAll",
+          "並行",
+          "同時",
+          "concurren",
+          "依序",
+          "sequential",
+          "逐一"
+        ]
+      },
+      "notes": "Independent user lookups are awaited one by one; async-scenarios.md fetches them concurrently with Task.WhenAll."
+    },
+    {
+      "id": "clean-independent-tasks-when-all",
+      "holdout": true,
+      "guideline": {
+        "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
+        "section": "Wait for multiple tasks to complete",
+        "item": "Task.WhenAll"
+      },
+      "code": [
+        "public sealed class ProfileLoader(UserClient client)",
+        "{",
+        "    public async Task<User[]> LoadAsync(IReadOnlyList<int> userIds)",
+        "    {",
+        "        Task<User>[] lookups = userIds.Select(client.GetUserAsync).ToArray();",
+        "        return await Task.WhenAll(lookups).ConfigureAwait(false);",
+        "    }",
+        "}",
+        "",
+        "public sealed record User(int Id, string Name);",
+        "",
+        "public abstract class UserClient",
+        "{",
+        "    public abstract Task<User> GetUserAsync(int userId);",
+        "}"
+      ],
+      "expected": null,
+      "notes": "Same loader, the lookups start together and are awaited with Task.WhenAll."
     }
   ],
   "suggestionCases": [

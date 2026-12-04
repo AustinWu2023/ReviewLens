@@ -44,8 +44,8 @@
 | 類別 | 數量 | 說明 |
 | --- | --- | --- |
 | 違規程式碼：Roslyn 確定性檢查（`roslynRule`） | 23 段 | 驗證 Roslyn 在預期行號回報該規則，不計入 LLM 的指標 |
-| 違規程式碼：需要語意判斷 | 111 段 | 其中 18 段是驗證案例（`holdout`） |
-| 乾淨程式碼 | 131 段 | 其中 41 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
+| 違規程式碼：需要語意判斷 | 121 段 | 其中 28 段是驗證案例（`holdout`） |
+| 乾淨程式碼 | 141 段 | 其中 51 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
 | 改善建議（`suggestionCases`） | 15 個 | Roslyn 診斷的建議是否包含預期內容，其中 1 個以只審查異動的方式送出。RL1001～RL1006 的 7 個案例自 2026-12-02 起由規則直接產生新名稱；由 LLM 撰寫的有 RL0001 的 2 個與 CA 規則的 6 個（CA2007、CA1849、CA2000、CA2100、CA1816、CA1031，2026-12-03 加入） |
 
 - **驗證案例**：調整完成、查詢與 Prompt 固定之後才撰寫的案例，另外統計，用來檢查是否只針對調整用的案例最佳化。驗證案例一旦用於調整，就改為一般案例，再撰寫新的一批。
@@ -659,6 +659,27 @@ LLM 挑選規範的穩定性：`Temperature` 為 0，章節目錄的順序固定
 - 試跑 3 次（18 次建議）全部包含預期內容，但 CA1849 有 2 次寫成 `File.WriteAllLinesAsync(lines, token)`，漏掉 `path`。診斷訊息本身就寫了 `WriteAllLinesAsync`，因此這個案例改為要求保留原本的引數；以此計算，試跑為 16/18。
 - 完整評估（develop `33e13ef`，兩輪）的改善建議正確率為 94.4%：其他 5 個 CA 案例 6 次都正確，`blocking-file-write-in-async` 只有 1/6，模型多半漏掉 `path`。
 - #95 在 prompt 中為每個診斷附上它標示的程式碼，並要求替換呼叫時保留原本的引數。試跑改善建議案例 3 次（15 個案例、45 次建議）全部正確，`blocking-file-write-in-async` 3 次都寫成 `WriteAllLinesAsync(path, lines, token)`；尚未完整評估。
+
+### 第五批驗證案例（2026-12-04）
+
+#91 評估顯示驗證案例的瓶頸一半在檢索，因此再撰寫一批。第四批沒有用於調整（#94 只處理非驗證案例的誤報），維持驗證案例。在 develop `f6813d6` 新增違規 10 段、乾淨 10 段，涵蓋之前沒有案例的規範章節：
+
+| 主題 | 違規案例 | 乾淨案例 |
+| --- | --- | --- |
+| Middleware | `middleware-scoped-service-in-constructor`：scoped 服務由 middleware 的建構函式注入（Per-request middleware dependencies） | `clean-middleware-scoped-service-in-invoke`：注入 `InvokeAsync` |
+| DI 處置 | `injected-service-disposed-by-consumer`：自己處置由容器解析的服務（Disposal of services） | `clean-injected-service-left-to-container` |
+| DI 執行緒安全 | `singleton-service-not-thread-safe`：singleton 服務以一般 `Dictionary` 計數 | `clean-singleton-service-concurrent-dictionary` |
+| EF Core 分頁 | `ef-offset-pagination-next-page`：只往下一頁的動態消息以 `Skip`／`Take` 分頁（Efficient pagination） | `clean-ef-keyset-pagination-next-page`：keyset 分頁 |
+| EF Core 索引 | `ef-filter-on-column-expression`：篩選條件對欄位做運算（`StartedAt.AddDays(30) < now`） | `clean-ef-filter-on-column-value`：運算移到參數 |
+| 平行迴圈 | `console-write-in-parallel-loop`：每次迭代呼叫 `Console.WriteLine`（Limit Calls to Thread-Safe Methods） | `clean-console-write-after-parallel-loop`：迴圈結束後再輸出 |
+| `Parallel.Invoke` | `parallel-invoke-wait-without-timeout`：兩個委派互相等待對方的訊號且沒有逾時 | `clean-parallel-invoke-wait-with-timeout` |
+| HybridCache | `hybrid-cache-reused-object-modified`：標示可重用（`sealed`＋`[ImmutableObject(true)]`）的快取物件被修改（Reuse objects） | `clean-hybrid-cache-reused-object-read-only`：篩選成新的清單 |
+| 型別名稱衝突 | `type-name-conflicts-with-core`：待辦事項型別命名為 `Task` | `clean-type-name-qualified`：`TodoItem` |
+| 等待多個工作 | `independent-awaits-in-loop`：互不相依的查詢在迴圈中逐一 `await` | `clean-independent-tasks-when-all`：`Task.WhenAll` |
+
+- 和前幾批相同：標註的章節與條目原文都確認存在於知識庫，沒有對照查詢產生器與 LLM 挑選的結果，也沒有先跑過；評估之後不針對它們調整。
+- 乾淨案例都通過「沒有任何 Roslyn 診斷」的單元測試；違規案例也沒有任何 Roslyn 診斷，只由 AI 判斷。
+- 尚未完整評估。驗證案例共違規 28 段、乾淨 51 段。
 
 ## 語言問題與更正
 
