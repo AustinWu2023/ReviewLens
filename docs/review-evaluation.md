@@ -658,6 +658,7 @@ LLM 挑選規範的穩定性：`Temperature` 為 0，章節目錄的順序固定
 - 新增單元測試：每個改善建議案例的診斷都在指定的行回報，CA 規則的診斷沒有規則產生的建議（評估的確實是 LLM）。
 - 試跑 3 次（18 次建議）全部包含預期內容，但 CA1849 有 2 次寫成 `File.WriteAllLinesAsync(lines, token)`，漏掉 `path`。診斷訊息本身就寫了 `WriteAllLinesAsync`，因此這個案例改為要求保留原本的引數；以此計算，試跑為 16/18。
 - 完整評估（develop `33e13ef`，兩輪）的改善建議正確率為 94.4%：其他 5 個 CA 案例 6 次都正確，`blocking-file-write-in-async` 只有 1/6，模型多半漏掉 `path`。
+- #95 在 prompt 中為每個診斷附上它標示的程式碼，並要求替換呼叫時保留原本的引數。試跑改善建議案例 3 次（15 個案例、45 次建議）全部正確，`blocking-file-write-in-async` 3 次都寫成 `WriteAllLinesAsync(path, lines, token)`；尚未完整評估。
 
 ## 語言問題與更正
 

@@ -30,6 +30,7 @@ public sealed partial class OllamaReviewAdvisor(IChatClient chatClient, OllamaOp
         Rules:
         - Roslyn diagnostics are already confirmed and will be shown to the user as they are.
           "diagnosticSuggestions" must contain exactly one entry for EACH diagnostic (D1, D2, ...): a short, concrete fix.
+          Base each fix on the diagnostic's flagged code: when you replace a call, keep its original arguments and only add what the new API needs.
         - "findings" is ONLY for additional problems that NO diagnostic already covers. Never restate or rephrase a diagnostic there.
           Most files need 0 to 2 findings. Use exact line numbers from the numbered code. If there is nothing else, return [].
         - In "evidence", cite only the given labels (E1, E2, ...) whose excerpt directly supports the finding. Never invent labels, rule IDs, or URLs. If no excerpt supports it, use an empty array.
@@ -420,13 +421,36 @@ public sealed partial class OllamaReviewAdvisor(IChatClient chatClient, OllamaOp
             prompt.AppendLine("(none)");
         }
 
+        var lines = request.Code.ReplaceLineEndings("\n").Split('\n');
         foreach (var (label, d) in request.Diagnostics.Select(d => (d.Label, d.Diagnostic)))
         {
             prompt.AppendLine(CultureInfo.InvariantCulture, $"{label}: line {d.StartLine}, {d.Id} ({d.Severity}) {d.Message}");
+            if (FlaggedCode(lines, d.StartLine, d.EndLine) is { } flagged)
+            {
+                prompt.AppendLine(CultureInfo.InvariantCulture, $"    Flagged code: {flagged}");
+            }
         }
 
         prompt.AppendLine();
     }
+
+    /// <summary>
+    /// 診斷標示的程式碼（去掉縮排、多行以空白相接），讓模型照著原本的寫法修正：
+    /// 只給行號時，模型常改寫成少了引數的呼叫（例如 CA1849 的 File.WriteAllLinesAsync(lines, token) 漏掉 path）。
+    /// 超過 <see cref="MaxFlaggedLines"/> 行（例如整個類別）時不附上，程式碼本身已有行號。
+    /// </summary>
+    public static string? FlaggedCode(IReadOnlyList<string> lines, int startLine, int endLine)
+    {
+        if (startLine < 1 || endLine < startLine || endLine > lines.Count || endLine - startLine + 1 > MaxFlaggedLines)
+        {
+            return null;
+        }
+
+        var text = string.Join(' ', lines.Skip(startLine - 1).Take(endLine - startLine + 1).Select(l => l.Trim()).Where(l => l.Length > 0));
+        return text.Length == 0 ? null : text;
+    }
+
+    public const int MaxFlaggedLines = 3;
 
     private static string StripCodeFence(string text)
     {
