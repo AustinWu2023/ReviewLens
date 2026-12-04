@@ -388,6 +388,7 @@ public sealed class ReviewAdviceValidatorTests
     [InlineData("name", "參數名稱 'name' 過於通用，未能反映其具體含義。")]
     [InlineData("options", "參數名稱 'options' 過於通用，未能反映其具體含義。")]
     [InlineData("min", "參數名稱 'min' 過於簡略，未能清晰表達其具體含義。")]
+    [InlineData("values", "參數名稱 'values' 僅描述了資料的集合，未明確表達其語義含義。")]
     public void GenericNameClaims_OnBclConventionalParameters_AreRejected(string name, string message)
     {
         CodeDeclaration[] declarations = [new(name, DeclarationKind.Parameter, 1, TypeName: "string")];
@@ -1274,6 +1275,28 @@ public sealed class ReviewAdviceValidatorTests
         AdvisedFinding[] findings =
         [
             Finding(1, [], end: 3, message: "ErrorCatalog 持有可變的共享狀態 (_messages)，但未實作任何同步邏輯以確保執行緒安全。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+
+        Assert.Equal(kept, result.Findings.Count);
+    }
+
+    [Theory]
+    [InlineData("public IReadOnlyList<string> Get() =>\n    cache.GetOrCreate(\"categories\", entry =>\n    {\n        entry.SlidingExpiration = TimeSpan.FromMinutes(10);\n        return (IReadOnlyList<string>)[\"Books\", \"Games\"];\n    })!;", 0)]
+    [InlineData("public int Get() => cache.GetOrCreate(\"limit\", _ => 42);", 0)]
+    [InlineData("public Task<List<int>> Get() => cache.GetOrCreateAsync(\"ids\", _ => Task.FromResult(new List<int> { 1, 2 }))!;", 0)]
+    [InlineData("public Task<Product?> Get(int id) =>\n    cache.GetOrCreateAsync(id, entry =>\n    {\n        entry.SlidingExpiration = TimeSpan.FromMinutes(10);\n        return repository.FindAsync(id);\n    });", 1)]
+    [InlineData("public async Task<string?> Get() =>\n    await cache.GetOrCreateAsync(\"page\", async _ => await client.GetStringAsync(\"/page\"));", 1)]
+    [InlineData("public int Get() => cache.GetOrCreate(\"limit\", _ => 42);\npublic Report Load() => cache.GetOrCreate(\"report\", _ => BuildReport())!;", 1)]
+    [InlineData("public int Get() => cache.Get<int>(\"limit\");", 1)]
+    public void StampedeClaims_OnCheapCacheFactory_AreRejected(string code, int kept)
+    {
+        var request = Request with { Code = code };
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "GetOrCreate 不是原子操作，當多個請求同時 misses 同一個 key 時，每個請求都會執行 factory，導致重複呼叫。建議使用 HybridCache 來提供 stampede protection。"),
         ];
 
         var result = ReviewAdviceValidator.Validate(
