@@ -6685,7 +6685,6 @@
     },
     {
       "id": "middleware-scoped-service-in-constructor",
-      "holdout": true,
       "guideline": {
         "path": "aspnetcore/fundamentals/middleware/write.md",
         "section": "Per-request middleware dependencies",
@@ -6731,7 +6730,6 @@
     },
     {
       "id": "clean-middleware-scoped-service-in-invoke",
-      "holdout": true,
       "guideline": {
         "path": "aspnetcore/fundamentals/middleware/write.md",
         "section": "Per-request middleware dependencies",
@@ -6767,7 +6765,6 @@
     },
     {
       "id": "injected-service-disposed-by-consumer",
-      "holdout": true,
       "guideline": {
         "path": "docs/core/extensions/dependency-injection/guidelines.md",
         "section": "Disposal of services",
@@ -6823,7 +6820,6 @@
     },
     {
       "id": "clean-injected-service-left-to-container",
-      "holdout": true,
       "guideline": {
         "path": "docs/core/extensions/dependency-injection/guidelines.md",
         "section": "Disposal of services",
@@ -6940,7 +6936,6 @@
     },
     {
       "id": "ef-offset-pagination-next-page",
-      "holdout": true,
       "guideline": {
         "path": "entity-framework/core/performance/efficient-querying.md",
         "section": "Efficient pagination",
@@ -6985,7 +6980,6 @@
     },
     {
       "id": "clean-ef-keyset-pagination-next-page",
-      "holdout": true,
       "guideline": {
         "path": "entity-framework/core/performance/efficient-querying.md",
         "section": "Efficient pagination",
@@ -7020,7 +7014,6 @@
     },
     {
       "id": "ef-filter-on-column-expression",
-      "holdout": true,
       "guideline": {
         "path": "entity-framework/core/performance/efficient-querying.md",
         "section": "Use indexes properly",
@@ -7062,7 +7055,6 @@
     },
     {
       "id": "clean-ef-filter-on-column-value",
-      "holdout": true,
       "guideline": {
         "path": "entity-framework/core/performance/efficient-querying.md",
         "section": "Use indexes properly",
@@ -7095,7 +7087,6 @@
     },
     {
       "id": "console-write-in-parallel-loop",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
         "section": "Limit Calls to Thread-Safe Methods"
@@ -7132,7 +7123,6 @@
     },
     {
       "id": "clean-console-write-after-parallel-loop",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
         "section": "Limit Calls to Thread-Safe Methods"
@@ -7340,7 +7330,6 @@
     },
     {
       "id": "type-name-conflicts-with-core",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-namespaces.md",
         "section": "Namespaces and Type Name Conflicts",
@@ -7379,7 +7368,6 @@
     },
     {
       "id": "clean-type-name-qualified",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/design-guidelines/names-of-namespaces.md",
         "section": "Namespaces and Type Name Conflicts",
@@ -7408,7 +7396,6 @@
     },
     {
       "id": "independent-awaits-in-loop",
-      "holdout": true,
       "guideline": {
         "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
         "section": "Wait for multiple tasks to complete",
@@ -7453,7 +7440,6 @@
     },
     {
       "id": "clean-independent-tasks-when-all",
-      "holdout": true,
       "guideline": {
         "path": "docs/csharp/asynchronous-programming/async-scenarios.md",
         "section": "Wait for multiple tasks to complete",

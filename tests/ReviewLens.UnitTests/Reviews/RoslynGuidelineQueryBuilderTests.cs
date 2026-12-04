@@ -599,4 +599,173 @@ public sealed class RoslynGuidelineQueryBuilderTests
         Assert.Equal(["ef-include-two-collections"], matched.Where(c => c.Queries.Contains(Q.CartesianExplosion)).Select(c => c.Id).Order());
         Assert.Equal(["ef-load-entities-for-one-column", "ef-read-only-report-tracking"], matched.Where(c => c.Queries.Contains(Q.ProjectOnlyNeeded)).Select(c => c.Id).Order());
     }
+
+    [Theory]
+    // Where 的比較一側是對欄位的方法呼叫或算術運算：回報。
+    [InlineData("s => s.StartedAt.AddDays(30) < now", true)]
+    [InlineData("p => p.Price / 2 > 10m", true)]
+    [InlineData("c => c.Email.ToLower() == \"a@b.c\"", true)]
+    // 運算在另一側的值上、直接比較欄位、或集合導覽屬性的子查詢：不回報。
+    [InlineData("s => s.StartedAt < now.AddDays(-30)", false)]
+    [InlineData("s => s.Id > 10", false)]
+    [InlineData("s => s.Lines.Count() > 0", false)]
+    public void FilteringOnColumnExpressions_MapsToIndexQuery(string predicate, bool expected)
+    {
+        var code = $$"""
+            using Microsoft.EntityFrameworkCore;
+
+            public sealed class Queries(ShopContext db)
+            {
+                public Task<List<Item>> FindAsync(DateTime now) => db.Items.Where({{predicate}}).ToListAsync();
+            }
+            """;
+
+        Assert.Equal(expected, Builder.BuildQueries(code).Contains(Q.ColumnExpressionFilters));
+    }
+
+    [Theory]
+    [InlineData("db.Posts.OrderBy(p => p.Id).Skip(page * size).Take(size).ToListAsync()", true)]
+    [InlineData("db.Posts.Where(p => p.Id > lastId).OrderBy(p => p.Id).Take(size).ToListAsync()", false)]
+    public void SkipThenTake_MapsToKeysetPaginationQuery(string query, bool expected)
+    {
+        var code = $$"""
+            using Microsoft.EntityFrameworkCore;
+
+            public sealed class Feed(FeedContext db)
+            {
+                public Task<List<Post>> PageAsync(int page, int size, int lastId) => {{query}};
+            }
+            """;
+
+        Assert.Equal(expected, Builder.BuildQueries(code).Contains(Q.KeysetPagination));
+    }
+
+    [Theory]
+    // 處置建構函式注入的參數，或由參數指派的欄位：回報。
+    [InlineData("public sealed class Printer(Renderer renderer) { public void Print() { renderer.Render(); renderer.Dispose(); } }", true)]
+    [InlineData("public sealed class Printer { private readonly Renderer _renderer; public Printer(Renderer renderer) { _renderer = renderer; } public async Task PrintAsync() { await _renderer.DisposeAsync(); } }", true)]
+    // 在自己的 Dispose 中處置（取得所有權的包裝類別）、或處置自己建立的物件：不回報。
+    [InlineData("public sealed class Printer(Renderer renderer) : IDisposable { public void Dispose() => renderer.Dispose(); }", false)]
+    [InlineData("public sealed class Printer { public void Print() { var renderer = new Renderer(); renderer.Dispose(); } }", false)]
+    public void DisposingInjectedServices_MapsToServiceDisposalQuery(string code, bool expected)
+    {
+        Assert.Equal(expected, Builder.BuildQueries(code).Contains(Q.ServiceDisposal));
+    }
+
+    [Theory]
+    [InlineData("RequestDelegate next, AuditLog auditLog", "HttpContext context", true)]
+    // 建構函式只有 RequestDelegate 與通常是 singleton 的框架服務、或服務由 InvokeAsync 注入：不回報。
+    [InlineData("RequestDelegate next, ILogger<AuditMiddleware> logger, IOptions<AuditOptions> options", "HttpContext context", false)]
+    [InlineData("RequestDelegate next", "HttpContext context, AuditLog auditLog", false)]
+    public void ServicesInMiddlewareConstructor_MapToPerRequestDependencyQuery(string constructorParameters, string invokeParameters, bool expected)
+    {
+        var code = $$"""
+            public sealed class AuditMiddleware({{constructorParameters}})
+            {
+                public Task InvokeAsync({{invokeParameters}}) => Task.CompletedTask;
+            }
+            """;
+
+        Assert.Equal(expected, Builder.BuildQueries(code).Contains(Q.MiddlewareScopedServices));
+    }
+
+    [Theory]
+    [InlineData("Parallel.ForEach(paths, path => Console.WriteLine(path));", true)]
+    [InlineData("Parallel.For(0, paths.Count, i => { System.Diagnostics.Debug.WriteLine(paths[i]); });", true)]
+    // 迴圈結束後才輸出：不回報。
+    [InlineData("Parallel.ForEach(paths, path => File.ReadAllBytes(path));\n        foreach (var path in paths) { Console.WriteLine(path); }", false)]
+    public void ConsoleOutputInParallelLoops_MapsToThreadSafeCallsQuery(string body, bool expected)
+    {
+        var code = $$"""
+            public sealed class Report
+            {
+                public void Print(IReadOnlyList<string> paths)
+                {
+                    {{body}}
+                }
+            }
+            """;
+
+        Assert.Equal(expected, Builder.BuildQueries(code).Contains(Q.SynchronizedCallsInParallel));
+    }
+
+    [Theory]
+    // 迴圈中逐一 await 以迴圈變數呼叫的方法並使用結果：回報。
+    [InlineData("foreach (int id in ids) { users.Add(await client.GetUserAsync(id).ConfigureAwait(false)); }", true)]
+    [InlineData("for (int i = 0; i < ids.Count; i++) { var user = await client.GetUserAsync(ids[i]); users.Add(user); }", true)]
+    // 只 await、不使用結果（依序寫入），或 await 的呼叫與迴圈變數無關：不回報。
+    [InlineData("foreach (int id in ids) { await writer.WriteLineAsync(id.ToString()); }", false)]
+    [InlineData("foreach (int id in ids) { users.Add(await client.GetDefaultAsync()); }", false)]
+    public void AwaitingEachItemInLoops_MapsToWhenAllQuery(string body, bool expected)
+    {
+        var code = $$"""
+            public sealed class Loader(UserClient client, TextWriter writer)
+            {
+                public async Task<List<User>> LoadAsync(IReadOnlyList<int> ids)
+                {
+                    List<User> users = [];
+                    {{body}}
+                    return users;
+                }
+            }
+            """;
+
+        Assert.Equal(expected, Builder.BuildQueries(code).Contains(Q.WaitForMultipleTasks));
+    }
+
+    [Fact]
+    public void QueriesPerItemInEfCoreLoops_DoNotMapToWhenAllQuery()
+    {
+        var queries = Builder.BuildQueries("""
+            using Microsoft.EntityFrameworkCore;
+
+            public sealed class Totals(ShopContext db)
+            {
+                public async Task<List<int>> CountAsync(IReadOnlyList<int> customerIds)
+                {
+                    List<int> counts = [];
+                    foreach (int id in customerIds)
+                    {
+                        counts.Add(await db.Orders.CountAsync(o => o.CustomerId == id));
+                    }
+
+                    return counts;
+                }
+            }
+            """);
+
+        Assert.Contains(Q.EagerLoading, queries);
+        Assert.DoesNotContain(Q.WaitForMultipleTasks, queries);
+    }
+
+    [Theory]
+    [InlineData("public sealed class Task { }", true)]
+    [InlineData("public enum Path { Root }", true)]
+    [InlineData("public sealed class TodoItem { }", false)]
+    // 領域模型中常見的 Range、Timer 不列入。
+    [InlineData("public readonly record struct Range(int Start, int End);", false)]
+    public void TypeNamesOfCoreTypes_MapToTypeNameConflictQuery(string code, bool expected)
+    {
+        Assert.Equal(expected, Builder.BuildQueries(code).Contains(Q.CoreTypeNameConflicts));
+    }
+
+    [Fact]
+    public void BatchFiveQueries_OnlyApplyToTheMatchingEvaluationCases()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "ReviewEval", "cases.json");
+        using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+        var matched = document.RootElement.GetProperty("guidelineCases").EnumerateArray()
+            .Concat(document.RootElement.GetProperty("suggestionCases").EnumerateArray())
+            .Select(c => (Id: c.GetProperty("id").GetString()!, Queries: Builder.BuildQueries(string.Join('\n', c.GetProperty("code").EnumerateArray().Select(l => l.GetString())))))
+            .ToList();
+        string[] Matching(string query) => [.. matched.Where(c => c.Queries.Contains(query)).Select(c => c.Id).Order()];
+
+        Assert.Equal(["ef-filter-on-column-expression"], Matching(Q.ColumnExpressionFilters));
+        Assert.Equal(["ef-offset-pagination-next-page"], Matching(Q.KeysetPagination));
+        Assert.Equal(["injected-service-disposed-by-consumer"], Matching(Q.ServiceDisposal));
+        Assert.Equal(["middleware-scoped-service-in-constructor"], Matching(Q.MiddlewareScopedServices));
+        Assert.Equal(["console-write-in-parallel-loop"], Matching(Q.SynchronizedCallsInParallel));
+        Assert.Equal(["independent-awaits-in-loop"], Matching(Q.WaitForMultipleTasks));
+        Assert.Equal(["type-name-conflicts-with-core"], Matching(Q.CoreTypeNameConflicts));
+    }
 }

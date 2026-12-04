@@ -46,8 +46,8 @@
 | 類別 | 數量 | 說明 |
 | --- | --- | --- |
 | 違規程式碼：Roslyn 確定性檢查（`roslynRule`） | 23 段 | 驗證 Roslyn 在預期行號回報該規則，不計入 LLM 的指標 |
-| 違規程式碼：需要語意判斷 | 121 段 | 其中 28 段是驗證案例（`holdout`） |
-| 乾淨程式碼 | 141 段 | 其中 51 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
+| 違規程式碼：需要語意判斷 | 121 段 | 其中 21 段是驗證案例（`holdout`） |
+| 乾淨程式碼 | 141 段 | 其中 44 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
 | 改善建議（`suggestionCases`） | 15 個 | Roslyn 診斷的建議是否包含預期內容，其中 1 個以只審查異動的方式送出。RL1001～RL1006 的 7 個案例自 2026-12-02 起由規則直接產生新名稱；由 LLM 撰寫的有 RL0001 的 2 個與 CA 規則的 6 個（CA2007、CA1849、CA2000、CA2100、CA1816、CA1031，2026-12-03 加入） |
 
 - **驗證案例**：調整完成、查詢與 Prompt 固定之後才撰寫的案例，另外統計，用來檢查是否只針對調整用的案例最佳化。驗證案例一旦用於調整，就改為一般案例，再撰寫新的一批。
@@ -701,6 +701,39 @@ LLM 挑選規範的穩定性：`Temperature` 為 0，章節目錄的順序固定
 
 - 違規案例 10 段找到 31.7%（33.3%／30.0%）。預期條目有送出的 3 段中 2 段 6 次都找到；其餘 7 段只有 `hybrid-cache-reused-object-modified` 找到，瓶頸主要在檢索。
 - 乾淨案例 60 次中誤報 2 次，都是 `clean-middleware-scoped-service-in-invoke`。
+
+### 補上第五批驗證案例的檢索漏抓（2026-12-04）
+
+#96 的完整評估中，第五批 10 段違規案例有 7 段的預期條目從沒送給模型。這 7 段都是查詢產生器沒有對應的訊號：送出的 6 個「相關規範」多半是通用的命名規範，LLM 挑選的 2 個則挑到同一份文件的其他章節。查詢產生器新增 7 個訊號，查詢文字都以規範原句撰寫，並確認在知識庫中以 Review 的條件檢索時第一名就是預期條目：
+
+| 訊號 | 查詢的規範 | 案例 |
+| --- | --- | --- |
+| EF Core 的 Where 條件對欄位做運算後再比較（`s.StartedAt.AddDays(30) < now`）；運算放在另一側的值上、集合導覽屬性的子查詢不算 | Use indexes properly（filters by an expression over a column） | `ef-filter-on-column-expression` |
+| EF Core 查詢 Skip 之後 Take | Efficient pagination（keyset pagination） | `ef-offset-pagination-next-page` |
+| 處置建構函式注入的物件（參數，或由參數指派的欄位）；在型別自己的 `Dispose` 中處置不算 | Disposal of services | `injected-service-disposed-by-consumer` |
+| 慣例式 middleware 的建構函式除了 `RequestDelegate` 還注入其他服務；`ILogger`、`IOptions` 等通常是 singleton 的框架服務不算 | Per-request middleware dependencies | `middleware-scoped-service-in-constructor` |
+| 平行迴圈的委派呼叫 `Console`／`Debug`／`Trace` 的 Write 方法 | Limit Calls to Thread-Safe Methods | `console-write-in-parallel-loop` |
+| 迴圈中逐一 await 以迴圈變數呼叫的方法並使用結果；只 await 不使用結果（依序寫入）、EF Core 的 N+1 迴圈（同一個 DbContext 不能同時查詢）不算 | Wait for multiple tasks to complete（`Task.WhenAll`） | `independent-awaits-in-loop` |
+| 宣告的型別與 Core 命名空間的常用型別同名（`Task`、`Stream` 等）；`Range`、`Timer` 等在領域模型中也常見的名稱不列入 | Namespaces and Type Name Conflicts | `type-name-conflicts-with-core` |
+
+- 單元測試確認：整個評估集中，每個新查詢只在對應的違規案例產生，成對的乾淨案例都不會產生。
+- 依驗證案例的規則，這 7 段與成對的 7 段乾淨案例改為一般案例，驗證案例剩下違規 21 段、乾淨 44 段。
+- `hybrid-cache-reused-object-modified` 的預期條目同樣沒有送出，但模型 6 次都找到，這次不處理。
+
+受影響的 14 段案例各跑 3 次（開啟 AI 額外問題，未執行完整評估）：
+
+| 違規案例 | 修正前（#96 兩輪）：條目送出／找到 | 修正後：條目送出／找到 |
+| --- | --- | --- |
+| `console-write-in-parallel-loop` | 0／0（6 次） | 3／3 |
+| `ef-offset-pagination-next-page` | 0／0 | 3／3 |
+| `injected-service-disposed-by-consumer` | 0／0 | 3／3 |
+| `type-name-conflicts-with-core` | 0／0 | 3／3 |
+| `middleware-scoped-service-in-constructor` | 0／1 | 3／0：3 次都指出建構函式注入 scoped 服務、應改由 `InvokeAsync` 注入，但標在第 6 行的 `InvokeAsync`，不是預期的第 4 行 |
+| `ef-filter-on-column-expression` | 3／0 | 3／0：條目送出後，模型判斷沒有違反 |
+| `independent-awaits-in-loop` | 0／0 | 3／0：條目送出後，模型判斷沒有違反 |
+
+- 預期條目都送出了；剩下的 3 段沒找到，瓶頸改在模型。
+- 成對的乾淨案例 21 次中誤報 6 次，都是參數名稱、DI 註冊等與新查詢無關的說法（乾淨案例不會產生新查詢，送給模型的片段與修正前相同）。
 
 ## 語言問題與更正
 
