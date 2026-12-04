@@ -72,6 +72,31 @@ public sealed class OllamaReviewAdvisorTests
     }
 
     [Theory]
+    [InlineData(2, 2, "File.WriteAllLines(path, lines);")]
+    [InlineData(2, 3, "File.WriteAllLines(path, lines); await notifier.NotifyAsync(path);")]
+    [InlineData(1, 4, null)]
+    [InlineData(5, 5, null)]
+    [InlineData(4, 4, null)]
+    public void FlaggedCode_IsTheTrimmedDiagnosticLines(int start, int end, string? expected)
+    {
+        string[] lines = ["public async Task ExportAsync(string path)", "    File.WriteAllLines(path, lines);", "    await notifier.NotifyAsync(path);", "   "];
+
+        Assert.Equal(expected, OllamaReviewAdvisor.FlaggedCode(lines, start, end));
+    }
+
+    [Fact]
+    public async Task AdviseAsync_SendsFlaggedCodeOfEachDiagnostic()
+    {
+        var chat = new FakeChatClient("""{"diagnosticSuggestions":[{"diagnostic":"D1","suggestion":"改名"}],"findings":[]}""");
+        var advisor = new OllamaReviewAdvisor(chat, new OllamaOptions(), NullLogger<OllamaReviewAdvisor>.Instance);
+
+        await advisor.AdviseAsync(Request, CancellationToken.None);
+
+        var line = Request.Code.ReplaceLineEndings("\n").Split('\n')[Request.Diagnostics[0].Diagnostic.StartLine - 1].Trim();
+        Assert.Contains($"    Flagged code: {line}", chat.LastMessages!.Last().Text);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task AdviseAsync_SendsThinkSetting(bool think)

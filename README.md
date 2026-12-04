@@ -471,7 +471,7 @@ JUDGE_URL=http://localhost:11434 JUDGE_MODEL=qwen3.6:35b-a3b \
 - 與上一次共同的 101 段案例找到率為 85.5%（上一次 82.0%），共同的 121 段乾淨程式碼誤報率為 3.3%（上一次 4.6%）。
 - 第四批驗證案例（違規、乾淨各 10 段）：違規案例找到 45%，乾淨案例 60 次中誤報 29 次，整體誤報率因此超過目標。依驗證案例的規則不針對它們調整。
 - 多條驗證規則是看過評估的誤報後才加入的，原有案例的數字可能偏樂觀；乾淨驗證案例（41 段）的誤報率為 15.9%，比較接近實際使用時的情況。
-- 改善建議正確率 94.4%：由 LLM 撰寫建議的 CA1849 案例多半漏掉原本的 `path` 引數。
+- 改善建議正確率 94.4%：由 LLM 撰寫建議的 CA1849 案例多半漏掉原本的 `path` 引數；#95 在 prompt 附上診斷標示的程式碼後，試跑 45 次建議全部正確（尚未完整評估）。
 - 誤報率超過目標，AI 額外問題維持預設關閉。各次調整的過程與結果見[調整歷程](docs/review-evaluation.md#調整歷程)。
 - 完整評估需要本機 Ollama、兩輪約 6.5 小時，不在 CI 執行。CI 改以[驗證器回歸測試](docs/review-evaluation.md#驗證器回歸測試ci)重放過去評估中 AI 實際提出的問題（[`advice-regression.json`](datasets/review-eval/advice-regression.json)），確認擋誤報的規則沒有被改壞、命中的違規沒有被誤刪，不需要呼叫模型。
 
@@ -601,11 +601,11 @@ flowchart TB
 dotnet test
 ```
 
-目前共 863 個測試：
+目前共 869 個測試：
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 766 | Domain 不變條件、Value Object、Mapper；文件白名單、DocFX 語法清除與切塊；檢索查詢與 RRF 合併；Roslyn 分析與 RL 規則的正反例（含 Review 評估案例）；SQL 字串的判斷與注入類規則；N+1、授權、執行緒與快取的規範查詢；DbContext 生命週期與 DI 規則；快取期限規則；多個 repo 的白名單；LLM 的 Prompt、JSON Schema、回應驗證與 rejection telemetry；重放過去評估的 AI 問題（驗證器回歸測試）；評估案例本身的檢查（乾淨案例沒有診斷、改善建議案例的診斷位置）；台灣用語轉換 |
+| `ReviewLens.UnitTests` | 772 | Domain 不變條件、Value Object、Mapper；文件白名單、DocFX 語法清除與切塊；檢索查詢與 RRF 合併；Roslyn 分析與 RL 規則的正反例（含 Review 評估案例）；SQL 字串的判斷與注入類規則；N+1、授權、執行緒與快取的規範查詢；DbContext 生命週期與 DI 規則；快取期限規則；多個 repo 的白名單；LLM 的 Prompt、JSON Schema、回應驗證與 rejection telemetry；重放過去評估的 AI 問題（驗證器回歸測試）；評估案例本身的檢查（乾淨案例沒有診斷、改善建議案例的診斷位置）；台灣用語轉換 |
 | `ReviewLens.IntegrationTests` | 97 | 所有 API 與驗證錯誤、只審查異動行、除錯資訊、健康檢查、Swagger、架構規則、資料庫儲存與三種檢索模式、連不上 Ollama 時的 Review、Controller 參數流入 SQL 與檔案路徑、匯入其他官方 repo 的文件 |
 
 有些測試需要外部服務，偵測不到時會自動略過：
