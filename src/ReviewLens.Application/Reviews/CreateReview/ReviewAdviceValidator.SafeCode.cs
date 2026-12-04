@@ -202,6 +202,77 @@ public static partial class ReviewAdviceValidator
         return lines.Contains("GetOrCreate", StringComparison.Ordinal) && !StatefulFactory().IsMatch(lines);
     }
 
+    /// <summary>
+    /// 說 IMemoryCache 的 GetOrCreate(Async) 不是原子操作、多個請求會重複執行工廠，應改用 HybridCache 的防重複呼叫（stampede protection），
+    /// 但程式碼中每個 GetOrCreate 的工廠都很便宜：除了設定快取項目（entry.SlidingExpiration = ...）之外沒有任何方法呼叫或 await，
+    /// 只是回傳常數或集合常值。in-memory caching 文件指出這個問題是「For an expensive data source」才會造成重複呼叫；
+    /// 工廠呼叫資料庫、HTTP 或其他方法時照常回報。
+    /// </summary>
+    internal static bool ClaimsStampedeOnCheapCacheFactory(AdvisedFinding item, string message, IReadOnlyList<string> codeLines)
+    {
+        var text = $"{message} {item.Suggestion}";
+        if (!ContainsAny(text, "原子", "atomic", "stampede", "防重複", "重複呼叫", "重複執行", "多次執行", "duplicate call") ||
+            !ContainsAny(text, "GetOrCreate", "HybridCache", "factory", "工廠"))
+        {
+            return false;
+        }
+
+        // 模型常把問題標在類別宣告而不是 GetOrCreate 那一行，因此看整個檔案：每個 GetOrCreate 的工廠都便宜才捨棄。
+        var factories = CacheFactoryCalls(string.Join('\n', codeLines)).ToList();
+        return factories.Count > 0 && factories.All(IsCheapFactory);
+    }
+
+    /// <summary>每個 GetOrCreate(Async)( 之後到對應右括號為止的引數文字。</summary>
+    private static IEnumerable<string> CacheFactoryCalls(string code)
+    {
+        foreach (Match match in GetOrCreateCall().Matches(code))
+        {
+            var depth = 1;
+            var end = match.Index + match.Length;
+            while (end < code.Length && depth > 0)
+            {
+                depth += code[end] switch { '(' => 1, ')' => -1, _ => 0 };
+                end++;
+            }
+
+            yield return code[(match.Index + match.Length)..Math.Max(end - 1, match.Index + match.Length)];
+        }
+    }
+
+    /// <summary>
+    /// 工廠沒有昂貴的工作：去掉第一個引數（快取鍵）與設定快取項目的陳述式後，沒有 await，也沒有方法呼叫
+    /// （TimeSpan.FromXxx、Task.FromResult 這類只建立值的呼叫不算）。
+    /// </summary>
+    private static bool IsCheapFactory(string arguments)
+    {
+        var lambda = arguments.IndexOf("=>", StringComparison.Ordinal);
+        if (lambda < 0)
+        {
+            return false;
+        }
+
+        var body = EntrySetting().Replace(arguments[(lambda + 2)..], string.Empty);
+        return !AwaitKeyword().IsMatch(body) &&
+            !MethodCall().Matches(body).Any(m => !CheapCalls().IsMatch(m.Value));
+    }
+
+    [GeneratedRegex(@"\bGetOrCreate(Async)?\s*(<[^>(]*>)?\s*\(")]
+    private static partial Regex GetOrCreateCall();
+
+    /// <summary>設定快取項目的陳述式：entry.SlidingExpiration = ...; entry.SetSize(1);</summary>
+    [GeneratedRegex(@"\b\w+\.(\w+\s*=[^;]*|Set\w*\s*\([^;]*\)|Register\w*\s*\([^;]*\))\s*;")]
+    private static partial Regex EntrySetting();
+
+    [GeneratedRegex(@"\bawait\b")]
+    private static partial Regex AwaitKeyword();
+
+    /// <summary>方法呼叫：識別碼（可有成員存取與泛型引數）接左括號；不含建構式（new Xxx(...)）與 typeof、return、if 這類關鍵字。</summary>
+    [GeneratedRegex(@"(?<![\w.])(?<!\bnew\s+)(?!(new|typeof|nameof|sizeof|default|return|throw|if|while|for|foreach|switch|using|lock|catch|when)\b)[A-Za-z_][\w.]*(<[^>(]*>)?\s*\(")]
+    private static partial Regex MethodCall();
+
+    [GeneratedRegex(@"^(TimeSpan\.From\w+|Task\.FromResult|ValueTask\.FromResult)\b")]
+    private static partial Regex CheapCalls();
+
     /// <summary>帶 state 的工廠 lambda：(state, cancel) =&gt;。</summary>
     [GeneratedRegex(@"\(\s*\w+\s*,\s*\w+\s*\)\s*=>")]
     private static partial Regex StatefulFactory();

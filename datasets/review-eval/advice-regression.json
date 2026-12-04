@@ -1335,7 +1335,7 @@
           "category": "Review notes about in-memory caching",
           "message": "使用 IMemoryCache.GetOrCreate 在多個請求同時缺失同一鍵時，會導致工廠方法被多次執行。建議改用 HybridCache 以提供防重複呼叫（stampede protection）保護。",
           "suggestion": "考慮將快取邏輯改為使用 Microsoft.Extensions.Caching.Hybrid.HybridCache，或在使用 GetOrCreate 時加入同步機制（如 lock）以防止並發衝突。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 3,
@@ -1343,7 +1343,7 @@
           "category": "Review notes about in-memory caching",
           "message": "GetOrCreate 不是原子操作，當多個請求同時 misses 同一個 key 時，每個請求都會執行 factory，導致重複呼叫。對於昂貴的資料來源，這會造成 burst of duplicate calls。建議使用 HybridCache 來提供 stampede protection。",
           "suggestion": "考慮改用 HybridCache 或在 GetOrCreate 外部加上鎖機制以防止並行執行 factory。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         }
       ]
     },
@@ -3298,7 +3298,7 @@
           "category": "Naming Parameters",
           "message": "參數名稱 'values' 僅描述了資料的集合，未明確表達其語義含義。",
           "suggestion": "建議將參數名稱改為更具體反映其用途的名稱，例如 'numbers' 或 'inputs'。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 3,
@@ -3306,7 +3306,7 @@
           "category": "Naming Parameters",
           "message": "參數名稱 'values' 僅描述了內容，未明確表達其語義含義。",
           "suggestion": "建議使用更具體的語義名稱，例如 'numbers' 或 'inputs'。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 6,

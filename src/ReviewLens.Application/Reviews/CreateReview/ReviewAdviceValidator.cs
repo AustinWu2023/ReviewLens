@@ -128,7 +128,8 @@ public static partial class ReviewAdviceValidator
                 ClaimsStaticStateThatUsesInterlocked(item, message, codeLines) || ClaimsLinqInsteadOfParallelLoop(item, message, codeLines) ||
                 ClaimsSharedWriteInSafeParallelLoop(item, message, codeLines) || ClaimsLockedInstanceDataViolatesDefault(item, message, codeLines) ||
                 ClaimsVoidReturnOnSynchronousMethod(item, message, codeLines) || ClaimsInjectedDbContextNotDisposed(item, message, codeLines) ||
-                ClaimsStatelessOverloadAlreadyUsed(item, message, codeLines) || ClaimsUnsynchronizedStateThatIsNeverWritten(item, message, codeLines))
+                ClaimsStatelessOverloadAlreadyUsed(item, message, codeLines) || ClaimsUnsynchronizedStateThatIsNeverWritten(item, message, codeLines) ||
+                ClaimsStampedeOnCheapCacheFactory(item, message, codeLines))
             {
                 compliantNames++;
                 rejectionDetails.Add(ToRejection(item, index, "ContradictsDeclaration"));
@@ -874,12 +875,12 @@ public static partial class ReviewAdviceValidator
     /// .NET 官方 API 慣用、本身就有明確意義的參數名稱：Math.Clamp(value, min, max)、運算子的 left／right、事件處理常式的 sender／e、
     /// ASP.NET Core 官方文件中 Controller 動作的 Details(int? id)、Exception(string message, Exception innerException)、
     /// Stream.Read(byte[] buffer, ...)、File.ReadAllText(string path)、MailMessage(string from, string to)、MessageBox.Show(string text)、
-    /// DbContext(DbContextOptions options)、JsonSerializer.Serialize(value, options)。
+    /// DbContext(DbContextOptions options)、JsonSerializer.Serialize(value, options)、String.Join(separator, values)。
     /// </summary>
     private static readonly HashSet<string> ConventionalParameterNames = new(StringComparer.Ordinal)
     {
         "value", "item", "key", "index", "i", "count", "left", "right", "sender", "e", "input", "id",
-        "message", "innerException", "buffer", "path", "from", "to", "text", "name", "min", "max", "options",
+        "message", "innerException", "buffer", "path", "from", "to", "text", "name", "min", "max", "options", "values",
     };
 
     /// <summary>檔案中有同名（不分大小寫）的屬性：參數用來設定這個屬性，名稱跟著屬性。</summary>
