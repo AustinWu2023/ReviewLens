@@ -120,8 +120,7 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
             .Concat(nodes.OfType<VariableDeclaratorSyntax>().Select(v => v.Identifier.ValueText));
 
         AddIf(SqlStrings.ContainsDynamicSql(root), ParameterizedCommands);
-        var included = IncludedNavigations(nodes);
-        var loadsRelatedDataInLoop = UsesEfCore(nodes) && nodes.OfType<CommonForEachStatementSyntax>().Any(loop => LoadsDataPerItem(loop, included));
+        var loadsRelatedDataInLoop = LoadsRelatedDataInLoop(nodes);
         AddIf(loadsRelatedDataInLoop, EagerLoading);
         AddIf(loadsRelatedDataInLoop, LazyLoading);
         var usesEfCore = UsesEfCore(nodes);
@@ -268,6 +267,11 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
         if (QueryShapeFocus(code, heading) is { } queryShape)
         {
             return queryShape;
+        }
+
+        if (SignalFocus(code, heading) is { } signal)
+        {
+            return signal;
         }
 
         if (!(heading.Contains("eagerly", StringComparison.OrdinalIgnoreCase) || heading.Contains("lazy loading", StringComparison.OrdinalIgnoreCase)))
@@ -468,6 +472,13 @@ public sealed partial class RoslynGuidelineQueryBuilder : IGuidelineQueryBuilder
                     .Select(i => ((SyntaxNode)v, v.Identifier.ValueText, i));
             })
             .ToList();
+
+    /// <summary>EF Core 程式碼在迴圈中逐筆讀取相關資料（N+1）：由 eager／lazy loading 的規範處理，不再送出 Task.WhenAll 的規範。</summary>
+    private static bool LoadsRelatedDataInLoop(IReadOnlyList<SyntaxNode> nodes)
+    {
+        var included = IncludedNavigations(nodes);
+        return UsesEfCore(nodes) && nodes.OfType<CommonForEachStatementSyntax>().Any(loop => LoadsDataPerItem(loop, included));
+    }
 
     /// <summary>EF Core 查詢的訊號：using Microsoft.EntityFrameworkCore、DbContext／DbSet 型別，或 Include、ToListAsync 等 EF Core 特有的方法。</summary>
     private static bool UsesEfCore(IReadOnlyList<SyntaxNode> nodes) =>

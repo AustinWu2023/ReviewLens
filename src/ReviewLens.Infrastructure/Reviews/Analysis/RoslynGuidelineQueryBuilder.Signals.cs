@@ -58,14 +58,17 @@ public sealed partial class RoslynGuidelineQueryBuilder
     /// Where 的條件對欄位做運算後再比較（<c>s.StartedAt.AddDays(30) &lt; now</c>、<c>p.Price / 2 &gt; limit</c>）：資料庫無法使用欄位上的索引。
     /// 比較的一側是以 lambda 參數開頭的方法呼叫或算術運算才算；運算放在另一側的值上（<c>s.StartedAt &lt; now.AddDays(-30)</c>）不算。
     /// </summary>
-    private static bool FiltersOnColumnExpression(IReadOnlyList<SyntaxNode> nodes) =>
+    private static bool FiltersOnColumnExpression(IReadOnlyList<SyntaxNode> nodes) => ColumnExpressionComparisons(nodes).Any();
+
+    /// <summary>Where 條件中，一側對欄位做運算的比較式（見 <see cref="FiltersOnColumnExpression"/>）。</summary>
+    private static IEnumerable<BinaryExpressionSyntax> ColumnExpressionComparisons(IReadOnlyList<SyntaxNode> nodes) =>
         nodes.OfType<InvocationExpressionSyntax>()
             .Where(i => i.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Where" })
             .SelectMany(i => i.ArgumentList.Arguments.Select(a => a.Expression).OfType<SimpleLambdaExpressionSyntax>())
-            .Any(lambda => lambda.Body.DescendantNodesAndSelf().OfType<BinaryExpressionSyntax>()
+            .SelectMany(lambda => lambda.Body.DescendantNodesAndSelf().OfType<BinaryExpressionSyntax>()
                 .Where(b => ComparisonKinds.Contains(b.Kind()))
-                .Any(b => IsColumnExpression(b.Left, lambda.Parameter.Identifier.ValueText) ||
-                          IsColumnExpression(b.Right, lambda.Parameter.Identifier.ValueText)));
+                .Where(b => IsColumnExpression(b.Left, lambda.Parameter.Identifier.ValueText) ||
+                            IsColumnExpression(b.Right, lambda.Parameter.Identifier.ValueText)));
 
     private static bool IsColumnExpression(ExpressionSyntax side, string parameter)
     {
@@ -155,19 +158,77 @@ public sealed partial class RoslynGuidelineQueryBuilder
     /// 迴圈中逐一 await 以迴圈變數呼叫的非同步方法，並使用它的結果（<c>users.Add(await client.GetUserAsync(id))</c>）：
     /// 互不相依的工作可以同時開始，再以 Task.WhenAll 等待。只 await、不使用結果的呼叫（依序寫入等）不算。
     /// </summary>
-    private static bool AwaitsEachItemInLoop(IReadOnlyList<SyntaxNode> nodes) =>
+    private static bool AwaitsEachItemInLoop(IReadOnlyList<SyntaxNode> nodes) => AwaitedPerItemCalls(nodes).Any();
+
+    /// <summary>迴圈中逐一 await、以迴圈變數呼叫且使用結果的非同步呼叫（見 <see cref="AwaitsEachItemInLoop"/>），連同所在的迴圈與迴圈變數。</summary>
+    private static IEnumerable<(StatementSyntax Loop, string Variable, AwaitExpressionSyntax Await)> AwaitedPerItemCalls(IReadOnlyList<SyntaxNode> nodes) =>
         nodes.OfType<StatementSyntax>()
             .Select(loop => loop switch
             {
-                ForEachStatementSyntax { AwaitKeyword.RawKind: 0 } f => (Variable: f.Identifier.ValueText, Body: f.Statement),
-                ForStatementSyntax { Declaration.Variables: [var v] } f => (Variable: v.Identifier.ValueText, Body: f.Statement),
-                _ => (Variable: (string?)null, Body: (StatementSyntax?)null),
+                ForEachStatementSyntax { AwaitKeyword.RawKind: 0 } f => (Loop: loop, Variable: f.Identifier.ValueText, Body: f.Statement),
+                ForStatementSyntax { Declaration.Variables: [var v] } f => (Loop: loop, Variable: v.Identifier.ValueText, Body: f.Statement),
+                _ => (Loop: loop, Variable: (string?)null, Body: (StatementSyntax?)null),
             })
             .Where(l => l.Variable is not null)
-            .Any(l => l.Body!.DescendantNodes().OfType<AwaitExpressionSyntax>().Any(a =>
-                a.Parent is not ExpressionStatementSyntax &&
-                a.Expression.DescendantNodesAndSelf().OfType<ArgumentSyntax>()
-                    .Any(arg => arg.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>().Any(id => id.Identifier.ValueText == l.Variable))));
+            .SelectMany(l => l.Body!.DescendantNodes().OfType<AwaitExpressionSyntax>()
+                .Where(a => a.Parent is not ExpressionStatementSyntax &&
+                            a.Expression.DescendantNodesAndSelf().OfType<ArgumentSyntax>()
+                                .Any(arg => arg.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>().Any(id => id.Identifier.ValueText == l.Variable)))
+                .Select(a => (l.Loop, l.Variable!, a)));
+
+    /// <summary>
+    /// 「Use indexes properly」指出 Where 條件中對欄位做運算後再比較的行；「Wait for multiple tasks to complete」指出迴圈中逐一 await 的呼叫。
+    /// 和其他重點說明一樣只陳述程式碼的結構，是否違反仍由模型依片段判斷。
+    /// </summary>
+    private static string? SignalFocus(string code, string heading)
+    {
+        var indexes = heading.Contains("Use indexes properly", StringComparison.OrdinalIgnoreCase);
+        var multipleTasks = heading.Contains("Wait for multiple tasks", StringComparison.OrdinalIgnoreCase);
+        if (!indexes && !multipleTasks)
+        {
+            return null;
+        }
+
+        var tree = CSharpSyntaxTree.ParseText(code, ParseOptions);
+        var nodes = tree.GetRoot().DescendantNodes().ToList();
+        int Line(SyntaxNode node) => tree.GetLineSpan(node.Span).StartLinePosition.Line + 1;
+
+        if (indexes)
+        {
+            if (!UsesEfCore(nodes))
+            {
+                return null;
+            }
+
+            var filters = ColumnExpressionComparisons(nodes)
+                .Select(b => $"line {Line(b)} (`{b}`)")
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+            return filters.Count == 0
+                ? null
+                : $"This excerpt was selected because a query filter compares the result of an expression over a column instead of the column itself: {string.Join("; ", filters)}. " +
+                  "Check those statements against this excerpt.";
+        }
+
+        if (LoadsRelatedDataInLoop(nodes))
+        {
+            return null;
+        }
+
+        var calls = AwaitedPerItemCalls(nodes)
+            .Select(c =>
+            {
+                var span = tree.GetLineSpan(c.Loop.Span);
+                var loop = c.Loop is ForEachStatementSyntax f ? $"the loop over `{f.Expression}`" : "the loop";
+                return $"line {Line(c.Await)} (`{c.Await}` in {loop}, lines {span.StartLinePosition.Line + 1}-{span.EndLinePosition.Line + 1})";
+            })
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        return calls.Count == 0
+            ? null
+            : "This excerpt was selected because the code awaits an asynchronous call for each item of a loop and uses its result, " +
+              $"so each call starts only after the previous one has finished: {string.Join("; ", calls)}. Check those statements against this excerpt.";
+    }
 
     /// <summary>宣告的型別與 Core 命名空間的常用型別同名（例如待辦事項命名為 Task）。</summary>
     private static bool DeclaresCoreTypeName(IReadOnlyList<SyntaxNode> nodes) =>

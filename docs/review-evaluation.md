@@ -734,6 +734,8 @@ LLM 挑選規範的穩定性：`Temperature` 為 0，章節目錄的順序固定
 
 - 預期條目都送出了；剩下的 3 段沒找到，瓶頸改在模型。
 - 成對的乾淨案例 21 次中誤報 6 次，都是參數名稱、DI 註冊等與新查詢無關的說法（乾淨案例不會產生新查詢，送給模型的片段與修正前相同）。
+- 條目送出、模型卻沒有回報的 2 段，再加上 `Focus` 說明（#99）：`ef-filter-on-column-expression` 指出 `Where` 條件中對欄位做運算的比較式，`independent-awaits-in-loop` 指出迴圈中逐一 `await` 的呼叫。後者的模型其實 3 次都判定違反，但把 `Focus` 的文字當成 `quote`，被驗證器捨棄，因此 `Focus` 改為標明不是規範原文。各跑 3 次：`ef-filter-on-column-expression` 2/3（另 1 次模型的判斷寫違反、`violates` 卻是 false），`independent-awaits-in-loop` 2/3（另 1 次仍引用 `Focus`）。其他附有 `Focus` 的 15 段違規案例與 9 段乾淨案例同樣各跑 3 次，乾淨案例沒有誤報；違規案例的找到率與 #96 兩輪相近，`cache-stale-after-sql-update` 少了 1 次（模型回傳空的結果），`synchronized-arraylist` 由 1/6 變成 0/3（驗證案例，之前就幾乎找不到）。
+- `middleware-scoped-service-in-constructor` 的違規同時落在第 4 行（建構函式注入）與第 6 行（應改由 `InvokeAsync` 注入的位置），標在 `InvokeAsync` 也能讓人找到問題，因此預期行號改為第 4～6 行。上表的「找到」仍是依原本第 4 行計算。
 
 ## 語言問題與更正
 
