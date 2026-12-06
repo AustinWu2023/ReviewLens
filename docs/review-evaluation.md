@@ -11,33 +11,31 @@
 
 ## 目前結果
 
-> 2026-12-04｜`qwen3.6:35b-a3b`（關閉思考模式）＋獨立規範檢查＋LLM 挑選規範｜開啟 AI 額外問題｜每個案例 3 次、整輪重跑兩輪｜develop `2f6c227`（#92～#96）｜Apple M5 Pro 64 GB
+> 2026-12-06｜`qwen3.6:35b-a3b`（關閉思考模式）＋獨立規範檢查＋LLM 挑選規範｜開啟 AI 額外問題｜每個案例 3 次、整輪重跑兩輪｜develop `dd83cdb`（#98～#100）｜Apple M5 Pro 64 GB
 
 | 指標 | 結果 | 計畫目標 |
 | --- | --- | --- |
-| 規範檢查：找到率（121 段） | **77.3%**（兩輪 77.1%／77.4%） | ≥ 60% |
-| 其中：與上一次共同的 111 段 | 81.4%（上一次 81.8%） | — |
-| 驗證案例找到率（28 段） | 36.3%（35.7%／36.9%） | — |
-| 驗證案例：預期條目送給模型的比例 | 38.1% | — |
-| 送出預期條目後的找到率 | 89.5%（89.5%／89.6%） | — |
-| 預期條目送給模型的比例 | 79.1%（78.8%／79.3%） | — |
-| 乾淨程式碼誤報率（141 段） | **7.7%**（7.3%／8.0%） | ≤ 5% |
-| 其中：與上一次共同的 131 段 | 8.0%（上一次 6.7%） | — |
-| 其中：非驗證的 90 段 | 2.2%（上一次 2.6%） | — |
-| 其中：乾淨驗證案例誤報率（51 段） | 17.3%（15.7%／19.0%） | — |
-| 乾淨程式碼有爭議（不計入誤報） | 1.2%（0.9%／1.4%） | — |
+| 規範檢查：找到率（121 段） | **79.6%**（兩輪 78.5%／80.7%；上一次 77.3%） | ≥ 60% |
+| 其中：非驗證的 100 段 | 88.2%（上一次 83.5%） | — |
+| 驗證案例找到率（21 段） | 38.9%（33.3%／44.4%；上一次 47.6%） | — |
+| 驗證案例：預期條目送給模型的比例 | 57.1% | — |
+| 送出預期條目後的找到率 | 88.9%（88.4%／89.4%） | — |
+| 預期條目送給模型的比例 | 85.6%（85.4%／85.7%；上一次 79.1%） | — |
+| 乾淨程式碼誤報率（141 段） | **7.3%**（6.9%／7.6%；上一次 7.7%） | ≤ 5% |
+| 其中：非驗證的 101 段 | 2.8%（上一次 4.8%） | — |
+| 其中：乾淨驗證案例誤報率（40 段） | 18.3%（17.5%／19.2%；上一次 15.0%） | — |
+| 乾淨程式碼有爭議（不計入誤報） | 1.1%（1.2%／0.9%） | — |
 | 改善建議正確率 | 100%（100%／100%） | — |
 | 中文比例 | 100% | — |
 | Roslyn 確定性案例 | 100%（23 段都在預期行號回報） | — |
 
-上一次為 develop `33e13ef`（#86～#91）的兩輪評估。
+上一次為 develop `2f6c227`（#92～#96）的兩輪評估，案例相同。#98、#100 把用於調整的案例改為一般案例，「上一次」的驗證／非驗證數字都以目前的分組重新計算。
 
 判讀：
 
-- **非驗證案例持平**：共同的 93 段非驗證違規案例找到 500/558 次（上一次 498），共同的 90 段非驗證乾淨案例誤報 12/540 次（上一次 14）。#94 針對的 `clean-cache-absolute-expiration`、`clean-memory-cache-removed-after-delete` 由 3 次變成 0 次。整體找到率下降，是因為新加入的第五批驗證案例找到率較低。
-- **改善建議全部正確**：#95 之後 CA1849 的建議 6 次都保留了原本的 `path` 引數（上一次 1/6），15 個改善建議案例兩輪都是 45/45。
-- **乾淨驗證案例的誤報增加，不是這次的修改造成的**：共同的 41 段乾淨驗證案例由 39 次增加到 51 次，主要是 `clean-static-member-via-declaring-class`（2 → 6）、`clean-rates-loaded-by-hosted-service`（0 → 4）、`clean-concurrent-audit-trail`（1 → 4）。這些案例沒有 Roslyn 診斷，送給模型的 prompt 與上一次相同；#94 只會捨棄問題，不會新增問題。依驗證案例的規則不針對它們調整。「AI 額外問題」維持預設關閉。
-- **新驗證案例仍是弱點，瓶頸在檢索**：第五批 10 段違規案例找到 31.7%，7 段的預期條目從沒送給模型，見[第五批驗證案例](#第五批驗證案例2026-12-04)。
+- **#98、#99 處理的第五批 7 段違規案例大多找到**：兩輪合計由 1/42 次變成 36/42 次，見[補上第五批驗證案例的檢索漏抓](#補上第五批驗證案例的檢索漏抓2026-12-04)。其餘 93 段非驗證違規案例由 500 次變成 493 次，變動 2 次以上的有升有降（`async-lambda-list-foreach` 4 → 0、`dbcontext-parallel-queries` 6 → 3，`class-verb-name` 2 → 6、`cache-stale-after-update` 4 → 6）；其中 `dbcontext-parallel-queries` 是 LLM 挑選的 DbContext 章節不同。
+- **#100 針對的誤報大多消失**：用於歸納規則的 4 段乾淨案例由 15 次變成 2 次，非驗證的 101 段乾淨案例由 29 次變成 17 次。
+- **驗證案例變差**：違規 21 段由 60 次降為 49 次，主要是 `hybrid-cache-reused-object-modified` 6 → 0（這次送出了預期條目 Reuse objects，取代原本的記憶體快取章節，模型卻判斷沒有違反）與 `ef-save-changes-not-awaited` 6 → 2（LLM 挑選的 DbContext 章節不同）。乾淨 40 段由 36 次增加到 44 次，主要是 `clean-public-product-catalog` 0 → 5（說控制器沒有套用 `[Authorize]`）、`clean-memory-cache-entry-size` 2 → 6（說外部輸入不應當作快取金鑰）、`clean-parallel-outer-loop-only` 1 → 4（說應改用 `ThreadLocal`）；前兩段送給模型的片段與上一次相同，屬於模型的變動。「AI 額外問題」維持預設關閉。
 
 ## 評估方式
 
@@ -75,7 +73,7 @@ RUNS=3 scripts/evaluate-review.sh http://localhost:5080
 
 ### 驗證器回歸測試（CI）
 
-完整評估需要本機的 Ollama，兩輪約 7 小時，無法在每個 PR 執行。驗證器（`ReviewAdviceValidator`）擋誤報的規則則可以不呼叫模型就確認：
+完整評估需要本機的 Ollama，兩輪約 6～7 小時，無法在每個 PR 執行。驗證器（`ReviewAdviceValidator`）擋誤報的規則則可以不呼叫模型就確認：
 [`datasets/review-eval/advice-regression.json`](../datasets/review-eval/advice-regression.json) 收錄過去完整評估中 AI 實際提出的問題與當時的程式碼，
 單元測試 `AdviceRegressionTests` 以 Roslyn 解析宣告後逐筆重放，隨 CI 的單元測試執行（約 4 秒）。
 
@@ -572,7 +570,7 @@ RL1001～RL1006 的新名稱是機械式轉換（大小寫、底線、前置詞�
 | #86 | 注入的 DbContext 被說成沒有處置（#85 評估之後合併；#91 評估兩輪都沒有這類誤報） |
 | #90 | 已經是無狀態多載的 `GetOrCreateAsync` 被建議改用無狀態多載；`readonly` 且建立後沒有寫入的欄位（只讀取的 `Dictionary`）被說成需要同步的共用狀態（#85 評估之後合併，`clean-error-catalog` 因此改為一般案例；#91 評估兩輪都沒有這類誤報） |
 | #94 | 工廠只回傳常數（除了設定快取項目之外沒有方法呼叫或 `await`）的 `GetOrCreate` 被說成不是原子操作、應改用 `HybridCache` 防重複呼叫（文件說的是昂貴的資料來源）；`values` 參數被說成太通用（與 `String.Join(separator, values)` 同名）（#91 評估之後合併；#96 評估中 `clean-cache-absolute-expiration` 兩輪都沒有誤報） |
-| #100 | 只有 `const` 與不可變型別 `static readonly`（例如 `TimeSpan`）的類別、或沒有靜態欄位的擴充方法類別，被說成有狀態的靜態成員；事件處理常式（`object sender, XxxEventArgs e`，例如 `OnImportClicked`）被說成方法名稱應為動詞；`this IServiceCollection services` 被說成參數名稱太通用（集合型別以元素的複數命名）；`BackgroundService` 的衍生類別以 `Worker` 結尾被說成沒有以基底類別名稱結尾（官方 Worker Service 範本的類別就叫 `Worker`）。依據 #96 評估中乾淨驗證案例的誤報歸納，`clean-static-member-via-declaring-class`、`clean-parallel-loop-off-ui-thread`、`clean-scoped-service-in-worker-scope`、`clean-scoped-shipment-tracker` 因此改為一般案例（乾淨驗證案例 44 段 → 40 段）；重放所有評估結果，命中預期違規的問題只有 1 項被捨棄（`static-member-via-derived-class` 說成全域狀態、理由錯誤的一項），25 項 knownFalsePositive 改為 reject |
+| #100 | 只有 `const` 與不可變型別 `static readonly`（例如 `TimeSpan`）的類別、或沒有靜態欄位的擴充方法類別，被說成有狀態的靜態成員；事件處理常式（`object sender, XxxEventArgs e`，例如 `OnImportClicked`）被說成方法名稱應為動詞；`this IServiceCollection services` 被說成參數名稱太通用（集合型別以元素的複數命名）；`BackgroundService` 的衍生類別以 `Worker` 結尾被說成沒有以基底類別名稱結尾（官方 Worker Service 範本的類別就叫 `Worker`）。依據 #96 評估中乾淨驗證案例的誤報歸納，`clean-static-member-via-declaring-class`、`clean-parallel-loop-off-ui-thread`、`clean-scoped-service-in-worker-scope`、`clean-scoped-shipment-tracker` 因此改為一般案例（乾淨驗證案例 44 段 → 40 段）；重放所有評估結果，命中預期違規的問題只有 1 項被捨棄（`static-member-via-derived-class` 說成全域狀態、理由錯誤的一項），25 項 knownFalsePositive 改為 reject。#100 評估中這 4 段乾淨案例兩輪共誤報 2 次（上一次 15 次） |
 
 - #84 同時修正了一段標記有誤的乾淨案例：`TotalForMonthAsync` 確實是名詞片語（與 `method-noun-total` 一致），改為 `GetTotalForMonthAsync`。
 - #85 加入[驗證器回歸測試](#驗證器回歸測試ci)，之後的規則調整都在 CI 中確認沒有擋掉命中的違規；同時放寬縮寫規則，C# 型別名稱也算完整拼法（`str` → `string`）。
@@ -737,6 +735,20 @@ LLM 挑選規範的穩定性：`Temperature` 為 0，章節目錄的順序固定
 - 成對的乾淨案例 21 次中誤報 6 次，都是參數名稱、DI 註冊等與新查詢無關的說法（乾淨案例不會產生新查詢，送給模型的片段與修正前相同）。
 - 條目送出、模型卻沒有回報的 2 段，再加上 `Focus` 說明（#99）：`ef-filter-on-column-expression` 指出 `Where` 條件中對欄位做運算的比較式，`independent-awaits-in-loop` 指出迴圈中逐一 `await` 的呼叫。後者的模型其實 3 次都判定違反，但把 `Focus` 的文字當成 `quote`，被驗證器捨棄，因此 `Focus` 改為標明不是規範原文。各跑 3 次：`ef-filter-on-column-expression` 2/3（另 1 次模型的判斷寫違反、`violates` 卻是 false），`independent-awaits-in-loop` 2/3（另 1 次仍引用 `Focus`）。其他附有 `Focus` 的 15 段違規案例與 9 段乾淨案例同樣各跑 3 次，乾淨案例沒有誤報；違規案例的找到率與 #96 兩輪相近，`cache-stale-after-sql-update` 少了 1 次（模型回傳空的結果），`synchronized-arraylist` 由 1/6 變成 0/3（驗證案例，之前就幾乎找不到）。
 - `middleware-scoped-service-in-constructor` 的違規同時落在第 4 行（建構函式注入）與第 6 行（應改由 `InvokeAsync` 注入的位置），標在 `InvokeAsync` 也能讓人找到問題，因此預期行號改為第 4～6 行。上表的「找到」仍是依原本第 4 行計算。
+
+完整評估（develop `dd83cdb`，#98～#100，兩輪）：
+
+| 違規案例 | #96 兩輪：條目送出／找到 | #100 兩輪：條目送出／找到 |
+| --- | --- | --- |
+| `console-write-in-parallel-loop` | 0／0（6 次） | 6／6 |
+| `ef-offset-pagination-next-page` | 0／0 | 6／6 |
+| `injected-service-disposed-by-consumer` | 0／0 | 6／6 |
+| `type-name-conflicts-with-core` | 0／0 | 6／6 |
+| `ef-filter-on-column-expression` | 3／0 | 6／5 |
+| `middleware-scoped-service-in-constructor` | 0／1 | 6／4：另 1 次只有行號對 |
+| `independent-awaits-in-loop` | 0／0 | 6／3：第 1 輪 0/3、第 2 輪 3/3 |
+
+- 7 段合計由 1/42 次變成 36/42 次；成對的 7 段乾淨案例 42 次中誤報 6 次（#96 為 2 次），都是參數名稱、`Async` 尾碼、非泛型的 `DbContextOptions`、DI 處置等與新查詢無關的說法。
 
 ## 語言問題與更正
 
