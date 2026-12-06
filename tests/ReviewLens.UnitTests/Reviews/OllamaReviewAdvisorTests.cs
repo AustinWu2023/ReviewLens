@@ -203,6 +203,21 @@ public sealed class OllamaReviewAdvisorTests
         Assert.DoesNotContain("Declared names:", OllamaReviewAdvisor.BuildGuidelineCheckPrompt(Request, Request.Evidence[0]));
     }
 
+    [Fact]
+    public void GuidelineCheckPrompt_MarksTheFocusAsNotPartOfTheExcerpt()
+    {
+        var hit = new KnowledgeSearchHit(Guid.NewGuid(), Guid.NewGuid(), "Async", "Wait for multiple tasks to complete", "Use Task.WhenAll.", "https://x", null, 1);
+        var request = Request with
+        {
+            Code = "class L\n{\n    async Task<List<int>> M(int[] ids, Store s)\n    {\n        List<int> r = [];\n        foreach (var id in ids) { r.Add(await s.GetAsync(id)); }\n        return r;\n    }\n}",
+            Evidence = [new LabeledEvidence("E1", hit)],
+        };
+
+        var prompt = OllamaReviewAdvisor.BuildGuidelineCheckPrompt(request, request.Evidence[0]);
+
+        Assert.Contains("Focus (written by the reviewer, not part of the excerpt; never use it as \"quote\"): This excerpt was selected because", prompt, StringComparison.Ordinal);
+    }
+
     private sealed class ScriptedChatClient(Func<IReadOnlyList<ChatMessage>, string> reply) : IChatClient
     {
         public List<(IReadOnlyList<ChatMessage> Messages, ChatOptions? Options)> Calls { get; } = [];

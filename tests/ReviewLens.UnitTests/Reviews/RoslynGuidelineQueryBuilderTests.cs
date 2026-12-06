@@ -768,4 +768,41 @@ public sealed class RoslynGuidelineQueryBuilderTests
         Assert.Equal(["independent-awaits-in-loop"], Matching(Q.WaitForMultipleTasks));
         Assert.Equal(["type-name-conflicts-with-core"], Matching(Q.CoreTypeNameConflicts));
     }
+
+    [Fact]
+    public void BatchFiveFocus_PointsAtTheFlaggedStatementsOfTheMatchingCasesOnly()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "ReviewEval", "cases.json");
+        using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+        var cases = document.RootElement.GetProperty("guidelineCases").EnumerateArray()
+            .Concat(document.RootElement.GetProperty("suggestionCases").EnumerateArray())
+            .Select(c => (Id: c.GetProperty("id").GetString()!, Code: string.Join('\n', c.GetProperty("code").EnumerateArray().Select(l => l.GetString()))))
+            .ToList();
+        Dictionary<string, string> Focus(string heading) => cases
+            .Select(c => (c.Id, Focus: Q.DescribeFocus(c.Code, heading)))
+            .Where(c => c.Focus is not null)
+            .ToDictionary(c => c.Id, c => c.Focus!);
+
+        var indexes = Focus("Use indexes properly");
+        var tasks = Focus("Wait for multiple tasks to complete");
+
+        Assert.Equal(["ef-filter-on-column-expression"], indexes.Keys);
+        Assert.Contains("line 7 (`s.StartedAt.AddDays(30) < now`)", indexes["ef-filter-on-column-expression"], StringComparison.Ordinal);
+        Assert.Equal(["independent-awaits-in-loop"], tasks.Keys);
+        Assert.Contains("line 8 (`await client.GetUserAsync(userId).ConfigureAwait(false)` in the loop over `userIds`, lines 6-9)", tasks["independent-awaits-in-loop"], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    // 運算放在比較的另一側、或沒有使用 EF Core：沒有重點說明。
+    [InlineData("using Microsoft.EntityFrameworkCore;\nclass Q(Db db) { object M(DateTime now) => db.Subs.Where(s => s.StartedAt < now.AddDays(-30)).ToListAsync(); }")]
+    [InlineData("class Q { object M(List<Sub> subs, DateTime now) => subs.Where(s => s.StartedAt.AddDays(30) < now).ToList(); }")]
+    public void IndexFocus_IgnoresFiltersThatKeepTheColumnBare(string code) =>
+        Assert.Null(Q.DescribeFocus(code, "Use indexes properly"));
+
+    [Theory]
+    // 只 await、不使用結果（依序寫入），或 await 的呼叫與迴圈變數無關：沒有重點說明。
+    [InlineData("class L { async Task M(int[] ids, Store s) { foreach (var id in ids) { await s.SaveAsync(id); } } }")]
+    [InlineData("class L { async Task<int> M(int[] ids, Store s) { var n = 0; foreach (var id in ids) { n += await s.CountAsync(); } return n; } }")]
+    public void MultipleTasksFocus_IgnoresSequentialWritesAndUnrelatedAwaits(string code) =>
+        Assert.Null(Q.DescribeFocus(code, "Wait for multiple tasks to complete"));
 }

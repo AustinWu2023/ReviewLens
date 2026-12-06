@@ -289,7 +289,8 @@ public sealed partial class OllamaReviewAdvisor(IChatClient chatClient, OllamaOp
         if (RoslynGuidelineQueryBuilder.DescribeFocus(request.Code, evidence.Hit.Heading) is { } focus)
         {
             prompt.AppendLine();
-            prompt.AppendLine(CultureInfo.InvariantCulture, $"Focus: {focus}");
+            // 重點說明是 ReviewLens 寫的，不是規範原文；模型曾把它當成 quote，被驗證器以規範原文不符捨棄。
+            prompt.AppendLine(CultureInfo.InvariantCulture, $"Focus (written by the reviewer, not part of the excerpt; never use it as \"quote\"): {focus}");
         }
 
         return prompt.ToString();
