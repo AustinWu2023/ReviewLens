@@ -129,7 +129,7 @@ public static partial class ReviewAdviceValidator
                 ClaimsSharedWriteInSafeParallelLoop(item, message, codeLines) || ClaimsLockedInstanceDataViolatesDefault(item, message, codeLines) ||
                 ClaimsVoidReturnOnSynchronousMethod(item, message, codeLines) || ClaimsInjectedDbContextNotDisposed(item, message, codeLines) ||
                 ClaimsStatelessOverloadAlreadyUsed(item, message, codeLines) || ClaimsUnsynchronizedStateThatIsNeverWritten(item, message, codeLines) ||
-                ClaimsStampedeOnCheapCacheFactory(item, message, codeLines))
+                ClaimsStampedeOnCheapCacheFactory(item, message, codeLines) || ClaimsStaticStateThatIsImmutable(item, message, codeLines))
             {
                 compliantNames++;
                 rejectionDetails.Add(ToRejection(item, index, "ContradictsDeclaration"));
@@ -344,12 +344,13 @@ public static partial class ReviewAdviceValidator
         // 說型別沒有以基底型別的名稱結尾，但名稱已經有每個基底型別應有的尾碼（例如 EncryptedDataStream : MemoryStream）。
         var baseSuffixes = onLines
             .Where(d => d.Kind == DeclarationKind.Type && d.TypeName is not null)
-            .Select(d => (d.Name, Suffix: ExpectedSuffix(d.TypeName!)))
+            .Select(d => (d.Name, Base: d.TypeName!, Suffix: ExpectedSuffix(d.TypeName!)))
             .Where(b => b.Suffix is not null)
             .ToList();
         if (ContainsAny(text, SuffixTerms) && baseSuffixes.Count > 0 &&
             baseSuffixes.All(b => b.Name.Length > b.Suffix!.Length &&
-                (b.Name.EndsWith(b.Suffix, StringComparison.Ordinal) || b.Name.EndsWith(b.Suffix + "s", StringComparison.Ordinal))))
+                (b.Name.EndsWith(b.Suffix, StringComparison.Ordinal) || b.Name.EndsWith(b.Suffix + "s", StringComparison.Ordinal) ||
+                 (AlternativeSuffixes.TryGetValue(b.Base, out var alternative) && b.Name.EndsWith(alternative, StringComparison.Ordinal)))))
         {
             return true;
         }
@@ -381,7 +382,8 @@ public static partial class ReviewAdviceValidator
         var methods = onLines.Where(d => d.Kind == DeclarationKind.Method).ToList();
         var namedMethods = methods.Where(d => StandaloneWord(named, d.Name)).ToList();
         var claimedMethods = namedMethods.Count > 0 ? namedMethods : methods;
-        if (ContainsAny(text, VerbTerms) && claimedMethods.Count > 0 && claimedMethods.All(d => d.IsTestHelper))
+        // 事件處理常式（object sender, XxxEventArgs e）依事件命名（OnImportClicked、SaveButton_Click），同樣不採用。
+        if (ContainsAny(text, VerbTerms) && claimedMethods.Count > 0 && claimedMethods.All(d => d.IsTestHelper || d.IsEventHandler))
         {
             return true;
         }
@@ -460,8 +462,16 @@ public static partial class ReviewAdviceValidator
 
         var type = typeName.Length > 2 && typeName[0] == 'I' && char.IsUpper(typeName[1]) ? typeName[1..] : typeName;
         return string.Equals(name, type, StringComparison.OrdinalIgnoreCase) ||
-               (name.Length > 3 && string.Equals(name, LastWord(type), StringComparison.OrdinalIgnoreCase));
+               (name.Length > 3 && string.Equals(name, LastWord(type), StringComparison.OrdinalIgnoreCase)) ||
+               NamesCollectionItems(name, type);
     }
+
+    /// <summary>
+    /// 集合型別以元素的複數命名：IServiceCollection services、HeaderCollection headers（官方擴充方法與範本都以 services 命名）。
+    /// </summary>
+    private static bool NamesCollectionItems(string name, string type) =>
+        type.Length > "Collection".Length && type.EndsWith("Collection", StringComparison.Ordinal) &&
+        string.Equals(name, type[..^"Collection".Length] + "s", StringComparison.OrdinalIgnoreCase);
 
     private static readonly string[] FieldTerms = ["欄位", "field"];
 
@@ -624,6 +634,12 @@ public static partial class ReviewAdviceValidator
 
     [GeneratedRegex("[A-Za-z][A-Za-z0-9]*")]
     private static partial Regex AsciiToken();
+
+    /// <summary>
+    /// 基底型別尾碼的慣用替代：BackgroundService 的衍生類別以 Worker 結尾（官方 Worker Service 範本的類別就叫 Worker）。
+    /// 衍生類別以基底名稱結尾在設計指南中只是 CONSIDER。
+    /// </summary>
+    private static readonly Dictionary<string, string> AlternativeSuffixes = new(StringComparer.Ordinal) { ["BackgroundService"] = "Worker" };
 
     /// <summary>
     /// 衍生型別名稱應有的尾碼（設計指南 Names of Common Types 與「以基底類別名稱結尾」）：

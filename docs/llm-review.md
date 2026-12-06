@@ -107,8 +107,10 @@
 | 布林屬性是動詞片語，或不是名詞／形容詞 | 名稱以 `Is`／`Can`／`Has`／`Should`／`Supports`／`Allows` 開頭的肯定說法（後面接 `Not`／`No`／`Never` 的否定說法不算；提到「否定」的說法仍會採用） |
 | 介面名稱應使用形容詞片語 | 規範同樣允許名詞（說名稱是動詞的仍會採用；「動詞轉名詞」仍算是在說名詞） |
 | 方法名稱應為動詞 | 方法是 ASP.NET Core Controller 的 action（public、非 static、沒有 `[NonAction]`）：action 名稱對應路由與 View，官方文件以 `Index`、`Details`、`Edit` 命名 |
+| 方法名稱應為動詞 | 方法是事件處理常式（參數為 `object sender` 與 `XxxEventArgs e`）：名稱依事件命名（例如 `OnImportClicked`、`SaveButton_Click`） |
 | 參數名稱太籠統 | `value`、`item`、`key`、`input`、`id`、`message`、`buffer`、`path`、`to` 等 .NET 官方 API 慣用的名稱（例如 `Exception(string message)`、`Stream.Read(byte[] buffer, ...)`、`File.ReadAllText(string path)`、`MailMessage(string from, string to)`；`id` 依 ASP.NET Core 官方文件 Controller 動作的寫法） |
 | 參數依型別命名 | 名稱不像它的型別（例如 `string message`） |
+| 參數名稱太籠統 | 集合型別的參數以元素的複數命名（例如 `this IServiceCollection services`，官方擴充方法與範本都以 `services` 命名） |
 | 名稱的種類講錯（例如說「類別名稱」） | 點名的識別碼其實是另一種宣告（例如方法 `CountWords`） |
 | 布林屬性應使用肯定說法 | 點名的屬性不是 `bool`（例如 `DateTime? ExpiresAt`）；名稱像布林的（例如 `string IsActive`）仍會採用 |
 | 名稱語序不好讀 | 建議的名稱只是把單字換順序，而原本名稱不是以形容詞結尾（例如 `ShipmentStatus` → `StatusShipment`）；`AlignmentHorizontal` → `HorizontalAlignment` 仍會採用 |
@@ -117,7 +119,7 @@
 | 類別名稱應為名詞（說它是動詞片語） | 名稱的最後一個字是常見的名詞結尾（`Response`、`Request`、`ViewModel`、`Dto`、`Command`、`Handler`、`Tests` 等），整個名稱就是名詞片語（例如 `DeleteItemResponse`） |
 | 不應攔截一般例外 | 這幾行的 `catch` 區塊會重新丟出（`throw;`），沒有吞掉例外，CA1031 也不回報 |
 | 應使用更具體的例外 | 這幾行丟出的已是特定的例外（例如物件狀態不對時的 `InvalidOperationException`）；程式碼慣例針對的是丟出 `Exception`、`SystemException`、`ApplicationException` |
-| 衍生類別應以基底名稱結尾 | 只實作介面，或基底是以 `Base` 開頭、整個分層共用的超型別（例如 `Device : BaseEntity`）；基底是 `XxxBase` 時，名稱以 `Xxx` 或複數 `Xxxs` 結尾都算（例如 `CreateItemTests : TestBase`） |
+| 衍生類別應以基底名稱結尾 | 只實作介面，或基底是以 `Base` 開頭、整個分層共用的超型別（例如 `Device : BaseEntity`）；基底是 `XxxBase` 時，名稱以 `Xxx` 或複數 `Xxxs` 結尾都算（例如 `CreateItemTests : TestBase`）；`BackgroundService` 的衍生類別以 `Worker` 結尾也算（官方 Worker Service 範本的類別就叫 `Worker`） |
 
 通過驗證的問題：
 

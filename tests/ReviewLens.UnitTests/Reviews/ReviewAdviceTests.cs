@@ -1305,6 +1305,76 @@ public sealed class ReviewAdviceValidatorTests
         Assert.Equal(kept, result.Findings.Count);
     }
 
+    [Fact]
+    public void VerbClaimsOnEventHandlers_AreRejected()
+    {
+        CodeDeclaration[] declarations =
+        [
+            new("OnImportClicked", DeclarationKind.Method, 1, IsEventHandler: true),
+            new("OnImport", DeclarationKind.Method, 2),
+        ];
+        AdvisedFinding[] findings =
+        [
+            Finding(1, [], message: "方法名稱應為動詞或動詞片語。'OnImportClicked' 是介系詞片語，不符合規範。"),
+            Finding(2, [], message: "方法名稱應為動詞或動詞片語。'OnImport' 是介系詞片語，不符合規範。"),
+        ];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal([2], result.Findings.Select(f => f.Lines.Start).ToList());
+    }
+
+    [Theory]
+    [InlineData("services", "IServiceCollection", 0)]
+    [InlineData("headers", "HeaderCollection", 0)]
+    [InlineData("items", "IServiceCollection", 1)]
+    public void GenericNameClaims_OnParametersNamedAfterCollectionItems_AreRejected(string name, string type, int kept)
+    {
+        CodeDeclaration[] declarations = [new(name, DeclarationKind.Parameter, 1, TypeName: type)];
+        AdvisedFinding[] findings = [Finding(1, [], message: $"參數名稱 '{name}' 過於通用，未能清楚表達其具體含義。")];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal(kept, result.Findings.Count);
+    }
+
+    [Theory]
+    [InlineData("CartCleanupWorker", "BackgroundService", 0)]
+    [InlineData("CartCleanupService", "BackgroundService", 0)]
+    [InlineData("CartCleanup", "BackgroundService", 1)]
+    [InlineData("InvoiceWorker", "OrderService", 1)]
+    public void BaseSuffixClaims_AcceptWorkerForBackgroundService(string name, string baseType, int kept)
+    {
+        CodeDeclaration[] declarations = [new(name, DeclarationKind.Type, 1, TypeName: baseType)];
+        AdvisedFinding[] findings = [Finding(1, [], message: "類別名稱未以基底類別名稱結尾。")];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), Request, [], new Dictionary<(int, string), double>(), declarations);
+
+        Assert.Equal(kept, result.Findings.Count);
+    }
+
+    [Theory]
+    // 只有 const 與不可變型別的 static readonly、或完全沒有靜態欄位：捨棄。
+    [InlineData("public class Shipping\n{\n    public static readonly TimeSpan DefaultCutoff = TimeSpan.FromHours(15);\n    public const int Days = 3;\n}", 0)]
+    [InlineData("public static class AuditServices\n{\n    public static IServiceCollection AddAudit(this IServiceCollection services) => services;\n}", 0)]
+    // 可寫入的靜態欄位、可變的集合、可寫入的靜態屬性：保留。
+    [InlineData("public class Counter\n{\n    private static int s_count;\n}", 1)]
+    [InlineData("public class Cache\n{\n    private static readonly Dictionary<int, string> Items = [];\n}", 1)]
+    [InlineData("public static class Settings\n{\n    public static string Name { get; set; } = \"\";\n}", 1)]
+    public void StatefulStaticClaims_OnImmutableStaticMembers_AreRejected(string code, int kept)
+    {
+        var request = Request with { Code = code };
+        AdvisedFinding[] findings = [Finding(1, [], end: 3, message: "類別包含靜態成員，屬於全域狀態。規範建議避免使用有狀態的靜態類別或成員。")];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+
+        Assert.Equal(kept, result.Findings.Count);
+    }
+
     private static AdvisedFinding Finding(int start, IReadOnlyList<string> evidence, int? end = null, string message = "訊息") =>
         new(start, end ?? start, "Warning", "Design", message, "建議", evidence);
 }

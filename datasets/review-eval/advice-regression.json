@@ -3005,7 +3005,7 @@
           "category": "Naming Parameters",
           "message": "參數名稱 'services' 過於通用，未反映其作為依賴注入服務集合的具體含義。",
           "suggestion": "建議將參數命名為更具描述性的名稱，例如 'serviceCollection' 或 'builder'，以明確表示這是用於配置服務的集合。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 22,
@@ -3021,7 +3021,7 @@
           "category": "Naming Parameters",
           "message": "參數名稱 'services' 過於通用，未能根據其含義命名。",
           "suggestion": "建議將參數名稱改為更具描述性的名稱，例如 'serviceCollection' 或 'builder'，以反映其具體含義。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 20,
@@ -3029,7 +3029,7 @@
           "category": "Design services for dependency injection",
           "message": "類別 'AuditServices' 是靜態的，這違反了避免使用靜態類別和成員的規範。",
           "suggestion": "請將 'AuditServices' 改為非靜態類別，並透過依賴注入來實例化它，或者將其中的方法移至服務類別內部。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         }
       ]
     },
@@ -3666,7 +3666,7 @@
           "category": "Names of Methods",
           "message": "方法名稱應為動詞或動詞片語。",
           "suggestion": "考慮將方法名稱改為更直接的動詞形式，例如 'Import' 或 'ProcessImport'。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 3,
@@ -3674,7 +3674,7 @@
           "category": "Names of Methods",
           "message": "方法名稱應為動詞或動詞片語。'OnImportClicked' 是介詞片語結構，不符合規範。",
           "suggestion": "建議將方法名稱改為純動詞或動詞片語，例如 'ImportFiles' 或 'ProcessImport'。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 3,
@@ -3682,7 +3682,7 @@
           "category": "Names of Methods",
           "message": "方法名稱應為動詞或動詞片語。'OnImportClicked' 以介系詞 'On' 開頭，構成介系詞片語，不符合動詞或動詞片語的命名要求。",
           "suggestion": "建議將方法名稱改為直接的動詞或動詞片語，例如 'Import' 或 'HandleImportClick'（若強調處理點擊動作），避免使用介系詞開頭。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         }
       ]
     },
@@ -4076,7 +4076,7 @@
           "category": "Names of Classes, Structs, and Interfaces",
           "message": "類別名稱未以基底類別名稱結尾。",
           "suggestion": "考慮將類別重新命名為 CartCleanupService 或類似名稱，以反映其繼承自 BackgroundService 的事實。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 4,
@@ -4084,7 +4084,7 @@
           "category": "Names of Classes, Structs, and Interfaces",
           "message": "類別名稱未以基底類別名稱結尾。",
           "suggestion": "考慮將類別重新命名為 CartCleanupService 或類似名稱，以反映其繼承自 BackgroundService 的事實。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 12,
@@ -4100,7 +4100,7 @@
           "category": "Names of Classes, Structs, and Interfaces",
           "message": "建議將衍生類別的名稱結尾設為基底類別的名稱。",
           "suggestion": "考慮將類別名稱改為 CartCleanupBackgroundService 或類似名稱，以明確表示其繼承自 BackgroundService。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 4,
@@ -4139,7 +4139,7 @@
           "category": "Naming Parameters",
           "message": "參數名稱 'services' 過於通用，未能清楚表達該參數的具體含義或角色。",
           "suggestion": "建議使用更具描述性的名稱，例如 'serviceProvider' 或 'container'，以反映其作為服務容器的意義。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 5,
@@ -4147,7 +4147,7 @@
           "category": "Naming Parameters",
           "message": "參數名稱 'services' 過於通用，未反映其具體含義。",
           "suggestion": "考慮使用更具描述性的名稱，例如 'shippingServiceCollection' 或 'serviceProvider'，以反映其作為服務註冊容器的具體用途。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         }
       ]
     },
@@ -4439,7 +4439,7 @@
           "category": "Design services for dependency injection",
           "message": "類別 Shipping 包含靜態欄位 DefaultCutoff，屬於有狀態的靜態類別。規範建議避免使用有狀態的靜態類別或成員，並設計應用程式以使用單例服務來取代全域狀態。",
           "suggestion": "考慮將 DefaultCutoff 移至配置設定中，或將其作為參數傳遞給服務，而不是作為靜態欄位儲存。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 3,
@@ -4447,7 +4447,7 @@
           "category": "Design services for dependency injection",
           "message": "欄位 DefaultCutoff 是靜態成員且持有狀態。規範建議避免使用有狀態的靜態類別或成員。",
           "suggestion": "將此狀態移除靜態上下文，例如改為實例屬性並透過依賴注入提供，或使用配置系統管理。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 1,
@@ -4455,7 +4455,7 @@
           "category": "Design services for dependency injection",
           "message": "類別 Shipping 包含靜態欄位 DefaultCutoff，屬於有狀態的靜態類別，違反了避免使用有狀態靜態類別的規範。",
           "suggestion": "建議將 'Shipping' 改為非靜態類別，並透過依賴注入 (DI) 註冊為單例服務來管理狀態。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 3,
@@ -4463,7 +4463,7 @@
           "category": "Design services for dependency injection",
           "message": "欄位 DefaultCutoff 是靜態成員並持有狀態，違反了避免使用有狀態靜態成員的規範。",
           "suggestion": "建議將 'DefaultCutoff' 移至非靜態類別中，或透過服務配置注入來提供該值。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 1,
@@ -4471,7 +4471,7 @@
           "category": "Design services for dependency injection",
           "message": "類別 'Shipping' 包含靜態成員 'DefaultCutoff'，這屬於全局狀態。規範建議避免使用具有狀態的靜態類別或成員。",
           "suggestion": "考慮將 'Shipping' 改為非靜態類別，並透過依賴注入提供其實例，或者將 'DefaultCutoff' 移至配置服務中。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 3,
@@ -4479,7 +4479,7 @@
           "category": "Design services for dependency injection",
           "message": "欄位 'DefaultCutoff' 是靜態成員，這屬於全局狀態。規範建議避免使用具有狀態的靜態類別或成員。",
           "suggestion": "考慮將 'DefaultCutoff' 移至配置服務中，或在非靜態類別中作為實例屬性提供。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 1,
@@ -4487,7 +4487,7 @@
           "category": "Design services for dependency injection",
           "message": "類別 Shipping 包含靜態欄位 DefaultCutoff，形成了全域狀態。根據規範，應避免建立具有狀態的靜態類別或成員。",
           "suggestion": "考慮將 DefaultCutoff 移至配置服務中，或將其作為參數傳遞，而不是作為靜態欄位儲存。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 3,
@@ -4495,7 +4495,7 @@
           "category": "Design services for dependency injection",
           "message": "欄位 DefaultCutoff 是一個靜態成員，這違反了避免狀態性靜態成員的規範。",
           "suggestion": "移除靜態修飾符，或將該值移至非靜態的服務實例中。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 3,
@@ -4503,7 +4503,7 @@
           "category": "Design services for dependency injection",
           "message": "此欄位為靜態成員，會建立全域狀態。",
           "suggestion": "請考慮將此值設計為單例服務 (singleton service) 的一部分，或透過依賴注入提供，以避免使用靜態成員。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 12,
@@ -4511,7 +4511,7 @@
           "category": "Design services for dependency injection",
           "message": "此方法存取靜態欄位 DefaultCutoff，依賴全域狀態。",
           "suggestion": "請將 DefaultCutoff 改為透過依賴注入提供的服務屬性或方法參數，以消除對靜態狀態的依賴。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 3,
@@ -4519,7 +4519,7 @@
           "category": "Design services for dependency injection",
           "message": "此欄位為靜態成員，違反了避免使用靜態成員的規範。",
           "suggestion": "請考慮將狀態移至單例服務或執行個體層級，而非使用靜態欄位。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 12,
@@ -4527,7 +4527,7 @@
           "category": "Design services for dependency injection",
           "message": "此方法存取了靜態欄位 DefaultCutoff，依賴於全域靜態狀態，違反了相關規範。",
           "suggestion": "請避免在服務中存取靜態狀態，改使用注入的單例服務來獲取配置。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 3,
@@ -4535,7 +4535,7 @@
           "category": "Design services for dependency injection",
           "message": "此欄位為靜態成員，會建立全域狀態。規範建議避免使用靜態類別和成員，並設計應用程式以使用單例服務來取代。",
           "suggestion": "考慮將此配置值移至依賴注入的服務中，或透過建構函式參數傳遞，而非使用靜態欄位。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 12,
@@ -4543,7 +4543,7 @@
           "category": "Design services for dependency injection",
           "message": "此方法存取了靜態欄位 DefaultCutoff，依賴於全域狀態。規範建議避免使用靜態成員並改用單例服務。",
           "suggestion": "將 DefaultCutoff 的取得方式改為透過注入的服務或參數傳遞，以消除對靜態狀態的依賴。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         }
       ]
     },

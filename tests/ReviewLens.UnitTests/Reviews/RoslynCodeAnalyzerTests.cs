@@ -661,6 +661,26 @@ public sealed class RoslynCodeAnalyzerTests
     }
 
     [Fact]
+    public async Task Declarations_MarkEventHandlers()
+    {
+        var result = await new RoslynCodeAnalyzer().AnalyzeAsync("A.cs", """
+            public sealed class ImportForm
+            {
+                private void OnImportClicked(object sender, EventArgs e) { }
+                private void SaveButton_Click(object? sender, RoutedEventArgs e) { }
+                private void OnImport(object state) { }
+                private void Handle(string sender, EventArgs e) { }
+            }
+            """, CancellationToken.None);
+
+        var declarations = result.Declarations.Where(d => d.Kind == DeclarationKind.Method).ToDictionary(d => d.Name);
+        Assert.True(declarations["OnImportClicked"].IsEventHandler);
+        Assert.True(declarations["SaveButton_Click"].IsEventHandler);
+        Assert.False(declarations["OnImport"].IsEventHandler);
+        Assert.False(declarations["Handle"].IsEventHandler);
+    }
+
+    [Fact]
     public async Task Declarations_IncludeFieldsWithTheirTypes()
     {
         var result = await AnalyzeAsync("""
