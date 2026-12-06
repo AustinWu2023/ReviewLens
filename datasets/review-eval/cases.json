@@ -4974,7 +4974,6 @@
     },
     {
       "id": "clean-scoped-shipment-tracker",
-      "holdout": true,
       "guideline": {
         "path": "docs/core/extensions/dependency-injection/guidelines.md",
         "section": "Captive dependency"
@@ -6086,7 +6085,6 @@
     },
     {
       "id": "clean-parallel-loop-off-ui-thread",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
         "section": "Avoid Executing Parallel Loops on the UI Thread"
@@ -6450,7 +6448,6 @@
     },
     {
       "id": "clean-scoped-service-in-worker-scope",
-      "holdout": true,
       "guideline": {
         "path": "docs/core/extensions/dependency-injection/guidelines.md",
         "section": "Scoped service as singleton"
@@ -6583,7 +6580,6 @@
     },
     {
       "id": "clean-static-member-via-declaring-class",
-      "holdout": true,
       "guideline": {
         "path": "docs/csharp/fundamentals/coding-style/coding-conventions.md",
         "section": "Static members"

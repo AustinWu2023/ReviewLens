@@ -47,7 +47,7 @@
 | --- | --- | --- |
 | 違規程式碼：Roslyn 確定性檢查（`roslynRule`） | 23 段 | 驗證 Roslyn 在預期行號回報該規則，不計入 LLM 的指標 |
 | 違規程式碼：需要語意判斷 | 121 段 | 其中 21 段是驗證案例（`holdout`） |
-| 乾淨程式碼 | 141 段 | 其中 44 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
+| 乾淨程式碼 | 141 段 | 其中 40 段是驗證案例，4 段標註了有爭議的範圍（`disputed`） |
 | 改善建議（`suggestionCases`） | 15 個 | Roslyn 診斷的建議是否包含預期內容，其中 1 個以只審查異動的方式送出。RL1001～RL1006 的 7 個案例自 2026-12-02 起由規則直接產生新名稱；由 LLM 撰寫的有 RL0001 的 2 個與 CA 規則的 6 個（CA2007、CA1849、CA2000、CA2100、CA1816、CA1031，2026-12-03 加入） |
 
 - **驗證案例**：調整完成、查詢與 Prompt 固定之後才撰寫的案例，另外統計，用來檢查是否只針對調整用的案例最佳化。驗證案例一旦用於調整，就改為一般案例，再撰寫新的一批。
@@ -572,6 +572,7 @@ RL1001～RL1006 的新名稱是機械式轉換（大小寫、底線、前置詞�
 | #86 | 注入的 DbContext 被說成沒有處置（#85 評估之後合併；#91 評估兩輪都沒有這類誤報） |
 | #90 | 已經是無狀態多載的 `GetOrCreateAsync` 被建議改用無狀態多載；`readonly` 且建立後沒有寫入的欄位（只讀取的 `Dictionary`）被說成需要同步的共用狀態（#85 評估之後合併，`clean-error-catalog` 因此改為一般案例；#91 評估兩輪都沒有這類誤報） |
 | #94 | 工廠只回傳常數（除了設定快取項目之外沒有方法呼叫或 `await`）的 `GetOrCreate` 被說成不是原子操作、應改用 `HybridCache` 防重複呼叫（文件說的是昂貴的資料來源）；`values` 參數被說成太通用（與 `String.Join(separator, values)` 同名）（#91 評估之後合併；#96 評估中 `clean-cache-absolute-expiration` 兩輪都沒有誤報） |
+| #100 | 只有 `const` 與不可變型別 `static readonly`（例如 `TimeSpan`）的類別、或沒有靜態欄位的擴充方法類別，被說成有狀態的靜態成員；事件處理常式（`object sender, XxxEventArgs e`，例如 `OnImportClicked`）被說成方法名稱應為動詞；`this IServiceCollection services` 被說成參數名稱太通用（集合型別以元素的複數命名）；`BackgroundService` 的衍生類別以 `Worker` 結尾被說成沒有以基底類別名稱結尾（官方 Worker Service 範本的類別就叫 `Worker`）。依據 #96 評估中乾淨驗證案例的誤報歸納，`clean-static-member-via-declaring-class`、`clean-parallel-loop-off-ui-thread`、`clean-scoped-service-in-worker-scope`、`clean-scoped-shipment-tracker` 因此改為一般案例（乾淨驗證案例 44 段 → 40 段）；重放所有評估結果，命中預期違規的問題只有 1 項被捨棄（`static-member-via-derived-class` 說成全域狀態、理由錯誤的一項），25 項 knownFalsePositive 改為 reject |
 
 - #84 同時修正了一段標記有誤的乾淨案例：`TotalForMonthAsync` 確實是名詞片語（與 `method-noun-total` 一致），改為 `GetTotalForMonthAsync`。
 - #85 加入[驗證器回歸測試](#驗證器回歸測試ci)，之後的規則調整都在 CI 中確認沒有擋掉命中的違規；同時放寬縮寫規則，C# 型別名稱也算完整拼法（`str` → `string`）。

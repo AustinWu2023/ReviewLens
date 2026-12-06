@@ -311,6 +311,46 @@ public static partial class ReviewAdviceValidator
         });
     }
 
+    /// <summary>
+    /// DI 設計指南「避免有狀態的靜態類別與成員」：說靜態類別或靜態成員是有狀態的全域狀態，但檔案中的靜態欄位都是 const，
+    /// 或型別不可變的 static readonly（例如 static readonly TimeSpan DefaultCutoff），也沒有可寫入的靜態屬性：
+    /// 這些值建立後就不會改變，不是狀態。沒有任何靜態欄位的靜態類別（例如 IServiceCollection 的擴充方法類別）也一樣。
+    /// </summary>
+    internal static bool ClaimsStaticStateThatIsImmutable(AdvisedFinding item, string message, IReadOnlyList<string> codeLines)
+    {
+        var text = $"{message} {item.Suggestion}";
+        if (!ContainsAny(text, "靜態", "static") ||
+            !(ContainsAny(text, "狀態", "state", "全域", "全局", "global") || ContainsAny(text, "靜態類別", "static class")))
+        {
+            return false;
+        }
+
+        if (codeLines.Any(line => StaticAutoPropertySetter().IsMatch(line)))
+        {
+            return false;
+        }
+
+        return codeLines.Select(line => StaticFieldDeclaration().Match(line)).Where(m => m.Success).All(m =>
+            Regex.IsMatch(m.Groups["modifiers"].Value, @"\bconst\b") ||
+            (Regex.IsMatch(m.Groups["modifiers"].Value, @"\breadonly\b") && ImmutableTypes.Contains(m.Groups["type"].Value.TrimEnd('?'))));
+    }
+
+    /// <summary>建立後不會改變的型別：數值、字串、日期時間與識別碼。</summary>
+    private static readonly HashSet<string> ImmutableTypes = new(StringComparer.Ordinal)
+    {
+        "int", "long", "short", "byte", "uint", "ulong", "ushort", "sbyte", "bool", "char", "double", "float", "decimal", "string",
+        "Int32", "Int64", "Boolean", "Double", "Decimal", "String", "TimeSpan", "DateTime", "DateTimeOffset", "DateOnly", "TimeOnly",
+        "Guid", "Uri", "Version",
+    };
+
+    /// <summary>靜態欄位或常數的宣告：取出修飾詞、型別與名稱。</summary>
+    [GeneratedRegex(@"^\s*(?<modifiers>(?:(?:private|public|protected|internal|static|readonly|const|volatile|new)\s+)*(?:static|const)\s+(?:(?:readonly|volatile)\s+)?)(?<type>[\w.]+(<[^;=]*>)?[\[\]?]*)\s+(?<name>\w+)\s*(=[^;]*)?;\s*$")]
+    private static partial Regex StaticFieldDeclaration();
+
+    /// <summary>可寫入的靜態自動屬性（public static int Count { get; set; }）。</summary>
+    [GeneratedRegex(@"\bstatic\b[^;{]*\{[^}]*\b(set|init)\s*;")]
+    private static partial Regex StaticAutoPropertySetter();
+
     private const string CollectionMutation =
         "(Add|AddRange|AddFirst|AddLast|Remove|RemoveAt|RemoveAll|RemoveRange|Insert|InsertRange|Clear|Enqueue|Dequeue|TryDequeue|Push|Pop|TryPop|" +
         "TryAdd|TryRemove|TryUpdate|TryTake|AddOrUpdate|GetOrAdd|Sort|Reverse|Set|SetValue|Update|TrimExcess|EnsureCapacity|Write)";

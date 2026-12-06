@@ -180,7 +180,7 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
                 MethodDeclarationSyntax m => [new CodeDeclaration(
                     m.Identifier.ValueText, DeclarationKind.Method, LineOf(m.Identifier), IsControllerAction: IsControllerAction(m),
                     RequiresAuthorization: IsControllerAction(m) && AuthorizationAnalyzer.RequiresAuthorization(m), IsOverride: IsInheritedName(m),
-                    IsTestMethod: TestMethods.IsTestMethod(m), IsTestHelper: IsTestHelper(m))],
+                    IsTestMethod: TestMethods.IsTestMethod(m), IsTestHelper: IsTestHelper(m), IsEventHandler: IsEventHandler(m))],
                 LocalFunctionStatementSyntax f => [new CodeDeclaration(f.Identifier.ValueText, DeclarationKind.Method, LineOf(f.Identifier))],
                 FieldDeclarationSyntax fd => fd.Declaration.Variables
                     .Select(v => new CodeDeclaration(v.Identifier.ValueText, DeclarationKind.Field, LineOf(v.Identifier), TypeName: TypeNameOf(fd.Declaration.Type))).ToArray(),
@@ -208,6 +208,15 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
     private static bool IsTestHelper(MethodDeclarationSyntax method) =>
         !method.Modifiers.Any(SyntaxKind.PublicKeyword) && !TestMethods.IsTestMethod(method) &&
         method.Ancestors().OfType<ClassDeclarationSyntax>().Any(c => c.Members.OfType<MethodDeclarationSyntax>().Any(TestMethods.IsTestMethod));
+
+    /// <summary>
+    /// 事件處理常式：兩個參數，第一個是 object（sender），第二個的型別以 EventArgs 結尾。
+    /// 名稱依事件處理常式的慣例（OnImportClicked、SaveButton_Click），由事件決定，不是描述動作的動詞片語。
+    /// </summary>
+    private static bool IsEventHandler(MethodDeclarationSyntax method) =>
+        method.ParameterList.Parameters is [var sender, var args] &&
+        sender.Type is PredefinedTypeSyntax { Keyword.RawKind: (int)SyntaxKind.ObjectKeyword } or NullableTypeSyntax { ElementType: PredefinedTypeSyntax { Keyword.RawKind: (int)SyntaxKind.ObjectKeyword } } &&
+        args.Type is { } argsType && TypeNameOf(argsType) is { } argsName && argsName.EndsWith("EventArgs", StringComparison.Ordinal);
 
     /// <summary>名稱由基底型別或框架決定的方法：override、明確介面實作，以及程式進入點 static Main。</summary>
     private static bool IsInheritedName(MethodDeclarationSyntax method) =>
