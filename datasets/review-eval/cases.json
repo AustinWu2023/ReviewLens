@@ -6717,7 +6717,7 @@
       ],
       "expected": {
         "startLine": 4,
-        "endLine": 4,
+        "endLine": 6,
         "keywords": [
           "InvokeAsync",
           "scoped",
