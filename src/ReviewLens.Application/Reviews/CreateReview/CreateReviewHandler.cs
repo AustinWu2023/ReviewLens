@@ -45,8 +45,8 @@ public sealed class CreateReviewHandler(
     public async Task<ReviewDetails> HandleAsync(CreateReviewCommand command, ReviewTrace? trace, CancellationToken cancellationToken)
     {
         var createdAt = timeProvider.GetUtcNow();
-        var analysis = await analyzer.AnalyzeAsync(command.FileName, command.Code, cancellationToken);
-        return await ReviewAsync(command, analysis, createdAt, trace, cancellationToken);
+        var analyses = await analyzer.AnalyzeAsync([new SourceFile(command.FileName, command.Code)], command.Settings, cancellationToken);
+        return await ReviewAsync(command, analyses[0], createdAt, trace, cancellationToken);
     }
 
     /// <summary>
@@ -63,7 +63,7 @@ public sealed class CreateReviewHandler(
         }
 
         var createdAt = timeProvider.GetUtcNow();
-        var analyses = await analyzer.AnalyzeAsync(command.Files.Select(f => new SourceFile(f.FileName, f.Code)).ToList(), cancellationToken);
+        var analyses = await analyzer.AnalyzeAsync(command.Files.Select(f => new SourceFile(f.FileName, f.Code)).ToList(), command.Settings, cancellationToken);
 
         // 依序處理：LLM 一次只處理一個請求（本機 Ollama），平行送出只會排隊。
         var reviews = new List<ReviewDetails>(command.Files.Count);
@@ -71,7 +71,7 @@ public sealed class CreateReviewHandler(
         {
             var file = command.Files[i];
             reviews.Add(await ReviewAsync(
-                new CreateReviewCommand(file.FileName, file.Code, command.TargetFramework, file.ChangedLines),
+                new CreateReviewCommand(file.FileName, file.Code, command.TargetFramework, file.ChangedLines, command.Settings),
                 analyses[i],
                 createdAt,
                 traces?[i],
@@ -101,7 +101,7 @@ public sealed class CreateReviewHandler(
 
         var (findings, adviceNote, modelName) = await AdviseAsync(command, analysis, labeled, roslynFindings, references, trace, cancellationToken);
 
-        review.Complete(Summarize(analysis, references, RuleSuggestionNote(analysis) + adviceNote, scopeNote), modelName, findings, timeProvider.GetUtcNow());
+        review.Complete(Summarize(analysis, references, RuleSuggestionNote(analysis) + adviceNote, scopeNote + command.Settings?.Describe()), modelName, findings, timeProvider.GetUtcNow());
 
         await repository.AddAsync(review, cancellationToken);
         return ReviewMapper.ToDetails(review);

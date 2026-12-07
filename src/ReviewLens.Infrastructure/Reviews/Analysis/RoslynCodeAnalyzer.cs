@@ -75,19 +75,6 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
 
     private static readonly IReadOnlySet<string> MissingPartialImplementation = new HashSet<string>(StringComparer.Ordinal) { "CS8795", "CS9248" };
 
-    /// <summary>與 Microsoft.NET.Sdk 的 ImplicitUsings 相同，讓省略 using 的現代 C# 程式碼也能解析。</summary>
-    private const string ImplicitUsings = """
-        global using global::System;
-        global using global::System.Collections.Generic;
-        global using global::System.IO;
-        global using global::System.Linq;
-        global using global::System.Net.Http;
-        global using global::System.Threading;
-        global using global::System.Threading.Tasks;
-        """;
-
-    private static readonly CSharpParseOptions ParseOptions = new(LanguageVersion.Latest);
-
     private readonly Lazy<ImmutableArray<MetadataReference>> _references = new(LoadReferences);
     private readonly Lazy<ImmutableArray<DiagnosticAnalyzer>> _analyzers;
 
@@ -103,28 +90,43 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
     public int AnalyzerCount => _analyzers.Value.Length;
 
     public async Task<CodeAnalysisResult> AnalyzeAsync(string fileName, string code, CancellationToken cancellationToken) =>
-        (await AnalyzeAsync([new SourceFile(fileName, code)], cancellationToken).ConfigureAwait(false))[0];
+        (await AnalyzeAsync([new SourceFile(fileName, code)], settings: null, cancellationToken).ConfigureAwait(false))[0];
 
-    public async Task<IReadOnlyList<CodeAnalysisResult>> AnalyzeAsync(IReadOnlyList<SourceFile> files, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<CodeAnalysisResult>> AnalyzeAsync(
+        IReadOnlyList<SourceFile> files, ProjectSettings? settings, CancellationToken cancellationToken)
     {
         // 同時提交的檔案放進同一個 Compilation：彼此的型別（包含 partial 類別的其他部分）都能解析。
+        var project = settings?.ProjectFile;
+        var parseOptions = ProjectCompilation.ParseOptions(project);
         var trees = files
-            .Select(file => CSharpSyntaxTree.ParseText(file.Code, ParseOptions, path: file.FileName, cancellationToken: cancellationToken))
+            .Select(file => CSharpSyntaxTree.ParseText(file.Code, parseOptions, path: ProjectCompilation.TreePath(file.FileName), cancellationToken: cancellationToken))
             .ToList();
-        var globalUsings = CSharpSyntaxTree.ParseText(ImplicitUsings, ParseOptions, path: "ImplicitUsings.g.cs", cancellationToken: cancellationToken);
+        var globalUsings = CSharpSyntaxTree.ParseText(
+            ProjectCompilation.GlobalUsings(project), parseOptions, path: ProjectCompilation.TreePath("ImplicitUsings.g.cs"), cancellationToken: cancellationToken);
 
-        // 看不到專案的 Nullable 設定：只開啟註記，讓 string? 不會產生 CS8632 誤報，
-        // 但不回報 null 警告（例如 CS8602），以免對沒有開啟 Nullable 的專案誤報。
+        // Nullable 沒有設定時只開啟註記（見 ProjectCompilation.Nullable）；.csproj 開啟 Nullable 時才回報 null 警告（例如 CS8602）。
         // 有頂層陳述式（Program.cs）時以可執行檔編譯，否則必然出現 CS8805。
         var outputKind = trees.Any(tree => tree.GetRoot(cancellationToken).ChildNodes().OfType<GlobalStatementSyntax>().Any())
             ? OutputKind.ConsoleApplication
             : OutputKind.DynamicallyLinkedLibrary;
-        var options = new CSharpCompilationOptions(outputKind)
-            .WithNullableContextOptions(NullableContextOptions.Annotations)
-            .WithSpecificDiagnosticOptions(EnabledRules);
+        var options = new CSharpCompilationOptions(outputKind).WithNullableContextOptions(ProjectCompilation.Nullable(project));
+        var analyzerOptions = new AnalyzerOptions([]);
+        if (settings?.EditorConfig is { } editorConfig)
+        {
+            // 預設啟用的規則改由每個檔案的設定提供，.editorconfig 才能調整（例如把 CA2007 改為 warning）；NoWarn 仍然優先。
+            var (treeOptions, analyzerConfigOptions) = ProjectCompilation.EditorConfig(editorConfig, trees, EnabledRules);
+            options = options
+                .WithSpecificDiagnosticOptions(ProjectCompilation.DiagnosticOptions(new Dictionary<string, ReportDiagnostic>(), project))
+                .WithSyntaxTreeOptionsProvider(treeOptions);
+            analyzerOptions = new AnalyzerOptions([], analyzerConfigOptions);
+        }
+        else
+        {
+            options = options.WithSpecificDiagnosticOptions(ProjectCompilation.DiagnosticOptions(EnabledRules, project));
+        }
 
         var compilation = CSharpCompilation.Create("ReviewLensSubmission", [globalUsings, .. trees], _references.Value, options);
-        var withAnalyzers = compilation.WithAnalyzers(_analyzers.Value, new AnalyzerOptions([]));
+        var withAnalyzers = compilation.WithAnalyzers(_analyzers.Value, analyzerOptions);
         var all = await withAnalyzers.GetAllDiagnosticsAsync(cancellationToken);
 
         return trees.Select(tree => AnalyzeTree(compilation, tree, all, cancellationToken)).ToList();
@@ -363,10 +365,13 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
         return simple.EndsWith("Attribute", StringComparison.Ordinal) ? simple[..^"Attribute".Length] : simple;
     }
 
-    /// <summary>回報 Warning 以上的診斷、明確啟用的規則（例如列為 Info 的 CA2007），以及所有 ReviewLens 自訂規則（RL1006 為 Info）。</summary>
+    /// <summary>
+    /// 回報 Warning 以上的診斷、明確啟用的規則（例如列為 Info 的 CA2007），以及所有 ReviewLens 自訂規則（RL1006 為 Info）。
+    /// Hidden 一律不回報（.editorconfig 設為 silent 的規則）。
+    /// </summary>
     private static bool IsReported(Diagnostic diagnostic) =>
-        diagnostic.Severity >= DiagnosticSeverity.Warning || EnabledRules.ContainsKey(diagnostic.Id) ||
-        ReviewLensRules.GuidelinePaths.ContainsKey(diagnostic.Id);
+        diagnostic.Severity != DiagnosticSeverity.Hidden &&
+        (diagnostic.Severity >= DiagnosticSeverity.Warning || EnabledRules.ContainsKey(diagnostic.Id) || ReviewLensRules.GuidelinePaths.ContainsKey(diagnostic.Id));
 
     private static DomainSeverity ToSeverity(DiagnosticSeverity severity) => severity switch
     {

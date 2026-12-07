@@ -11,6 +11,7 @@
 #   --html <檔案>    改為輸出 HTML 報告到這個檔案（終端機只顯示摘要）；分成多批送出時，第 2 批起為 <檔名>-2.html…
 #   --post-pr [編號] 把問題留言到 GitHub PR 對應的行（一則 PR review，類型為 Comment）；不指定編號時用目前分支的 PR
 #   --dry-run        搭配 --post-pr：只顯示會留言的內容，不實際留言
+#   --no-settings    不送出專案設定（.csproj 與 .editorconfig）
 #   -h, --help       顯示說明
 #
 # 例：
@@ -26,6 +27,9 @@
 #   - 只有刪除、沒有新增或修改的行的檔案不送出；尚未加入 Git 的新檔案審查整個檔案。
 #   - 超過 API 上限（每批 20 個檔案、總長 300,000 字元）或有同名檔案（不同資料夾的 Program.cs）時自動分批，
 #     同一批的檔案一起分析，不同批之間看不到彼此的型別。超過 100,000 字元的檔案略過。
+#   - 專案設定：每個檔案從所在的資料夾往上（到儲存庫根目錄為止）找最近的 .csproj，以及沿路的 .editorconfig
+#     （遇到 root = true 為止，由外而內合併），一起送出。不同專案（或 .editorconfig 不同）的檔案分在不同批。
+#     .editorconfig 中指定子資料夾的區段（例如 [tests/**.cs]）不會套用：API 收到的檔案名稱不含路徑。
 #   - --post-pr：比較基準固定為 PR 目標分支與 HEAD 的 merge-base（與 GitHub 的 PR 差異相同），因此不能再指定 --base；
 #     本機 HEAD 必須與 PR 最新的 commit 相同，且沒有尚未 commit 的 .cs 修改（行號才會與 GitHub 上的一致），
 #     尚未加入 Git 的檔案不審查。重新執行時，已經留言過的問題（同一個檔案、規則與行號）不會重複留言。
@@ -36,6 +40,7 @@ set -euo pipefail
 MAX_FILES=20
 MAX_TOTAL_CHARS=300000
 MAX_FILE_CHARS=100000
+MAX_SETTINGS_CHARS=100000
 
 fail() { echo "❌ $1" >&2; exit 1; }
 warn() { echo "⚠️  $1" >&2; }
@@ -53,6 +58,7 @@ BASE_SET=false
 POST_PR=false
 PR_NUMBER=""
 DRY_RUN=false
+SETTINGS=true
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -64,6 +70,7 @@ while [[ $# -gt 0 ]]; do
       shift
       if [[ $# -gt 0 && $1 =~ ^[0-9]+$ ]]; then PR_NUMBER="$1"; shift; fi ;;
     --dry-run) DRY_RUN=true; shift ;;
+    --no-settings) SETTINGS=false; shift ;;
     -h|--help) usage 0 ;;
     --) shift; FILES+=("$@"); break ;;
     -*) fail "不認得的選項：$1（--help 顯示說明）" ;;
@@ -114,9 +121,10 @@ BASE_URL="${BASE_URL%/}"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
+TOP=$(git rev-parse --show-toplevel)
+
 # 沒有指定檔案：與比較基準相比新增或修改的 .cs 檔案（排除已刪除的），加上尚未加入 Git 的新檔案。路徑轉為相對於目前目錄。
 if [[ ${#FILES[@]} -eq 0 ]]; then
-  TOP=$(git rev-parse --show-toplevel)
   while IFS= read -r path; do
     [[ -n $path ]] && FILES+=("$TOP/$path")
   done < <({
@@ -133,7 +141,42 @@ display_path() {
   echo "${absolute#"$(git rev-parse --show-toplevel)"/}"
 }
 
-# 每個要送出的檔案一行 JSON：{ path, fileName, code, changedLines? }。
+# 檔案所屬的專案：從檔案所在的資料夾往上到儲存庫根目錄，第一個有 .csproj 的資料夾（路徑相對於儲存庫根目錄）。
+# 同一個資料夾有多個 .csproj 時無法判斷是哪一個，不送出。
+find_project() {
+  local dir=$1 found
+  while :; do
+    found=$(find "$dir" -maxdepth 1 -type f -name '*.csproj' 2>/dev/null)
+    if [[ -n $found ]]; then
+      if [[ $(printf '%s\n' "$found" | wc -l) -eq 1 ]]; then
+        echo "${found#"$TOP"/}"
+      else
+        warn "${dir#"$TOP"/} 有多個 .csproj，無法判斷檔案屬於哪一個專案，不送出 .csproj"
+      fi
+      return
+    fi
+    [[ $dir == "$TOP" || $dir == / ]] && return
+    dir=$(dirname "$dir")
+  done
+}
+
+# 套用到檔案的 .editorconfig：從檔案所在的資料夾往上到儲存庫根目錄，遇到 root = true 為止；由外而內，以 : 分隔。
+find_editorconfigs() {
+  local dir=$1 list="" relative
+  while :; do
+    if [[ -f $dir/.editorconfig ]]; then
+      relative=${dir#"$TOP"}
+      relative=${relative#/}
+      list="${relative:+$relative/}.editorconfig${list:+:$list}"
+      grep -qiE '^[[:space:]]*root[[:space:]]*=[[:space:]]*true[[:space:]]*$' "$dir/.editorconfig" && break
+    fi
+    [[ $dir == "$TOP" || $dir == / ]] && break
+    dir=$(dirname "$dir")
+  done
+  echo "$list"
+}
+
+# 每個要送出的檔案一行 JSON：{ path, fileName, code, changedLines?, project, editorConfigs }。
 ENTRIES="$WORK/entries.jsonl"
 : > "$ENTRIES"
 for file in ${FILES[@]+"${FILES[@]}"}; do
@@ -166,24 +209,37 @@ for file in ${FILES[@]+"${FILES[@]}"}; do
     ranges=null
   fi
 
+  project=""
+  configs=""
+  if $SETTINGS; then
+    dir=$(cd "$(dirname "$file")" && pwd -P)
+    project=$(find_project "$dir")
+    configs=$(find_editorconfigs "$dir")
+  fi
+
   jq -n -c --arg path "$shown" --arg fileName "$(basename "$file")" --rawfile code "$file" --argjson changedLines "$ranges" \
-    '{path: $path, fileName: $fileName, code: $code} + (if $changedLines == null then {} else {changedLines: $changedLines} end)' >> "$ENTRIES"
+    --arg project "$project" --arg configs "$configs" \
+    '{path: $path, fileName: $fileName, code: $code, project: $project, editorConfigs: $configs}
+     + (if $changedLines == null then {} else {changedLines: $changedLines} end)' >> "$ENTRIES"
 done
 
 [[ -s $ENTRIES ]] || { echo "沒有需要審查的檔案。"; exit 0; }
 
-# 分批（first-fit）：每個檔案放進第一個還放得下的批次：不超過檔案數與總長度上限，且這一批沒有同名檔案
-# （API 不允許同一批的檔名重複，不分大小寫）。不同批之間看不到彼此的型別，所以盡量少分批。
+# 分批（first-fit）：每個檔案放進第一個還放得下的批次：專案設定相同（同一個 .csproj 與 .editorconfig）、
+# 不超過檔案數與總長度上限，且這一批沒有同名檔案（API 不允許同一批的檔名重複，不分大小寫）。
+# 不同批之間看不到彼此的型別，所以盡量少分批。
 BATCH=0
 COUNTS=()
 TOTALS=()
 NAMES=()
+KEYS=()
 while IFS= read -r entry; do
   name=$(jq -r '.fileName | ascii_downcase' <<<"$entry")
   chars=$(jq -r '.code | length' <<<"$entry")
+  key=$(jq -r '.project + "|" + .editorConfigs' <<<"$entry")
   target=0
   for ((b = 1; b <= BATCH; b++)); do
-    if [[ ${COUNTS[b]} -lt $MAX_FILES && $((TOTALS[b] + chars)) -le $MAX_TOTAL_CHARS && ${NAMES[b]} != *"|$name|"* ]]; then
+    if [[ ${KEYS[b]} == "$key" && ${COUNTS[b]} -lt $MAX_FILES && $((TOTALS[b] + chars)) -le $MAX_TOTAL_CHARS && ${NAMES[b]} != *"|$name|"* ]]; then
       target=$b
       break
     fi
@@ -194,6 +250,7 @@ while IFS= read -r entry; do
     COUNTS[target]=0
     TOTALS[target]=0
     NAMES[target]="|"
+    KEYS[target]=$key
   fi
   echo "$entry" >> "$WORK/batch-$target.jsonl"
   COUNTS[target]=$((COUNTS[target] + 1))
@@ -203,7 +260,7 @@ done < "$ENTRIES"
 
 FILE_TOTAL=$(wc -l < "$ENTRIES" | tr -d ' ')
 SPLIT=""
-[[ $BATCH -gt 1 ]] && SPLIT="（分 ${BATCH} 批送出，不同批之間看不到彼此的型別）"
+[[ $BATCH -gt 1 ]] && SPLIT="（分 ${BATCH} 批送出，不同批之間看不到彼此的型別；不同專案的檔案分在不同批）"
 echo "比較基準：${BASE}，審查 ${FILE_TOTAL} 個檔案${SPLIT}"
 
 # 第 n 批的 HTML 檔名：第 1 批用指定的檔名，之後為 <檔名>-n.html。
@@ -211,9 +268,62 @@ html_path() {
   if [[ $1 -eq 1 ]]; then echo "$HTML"; else echo "${HTML%.html}-$1.html"; fi
 }
 
+# 合併 .editorconfig（由外而內）：只取第一個區段之後的內容（區段之前只有 root = true 這類設定），
+# 內層的區段排在後面，與 .editorconfig 的規則相同：同一個設定以較內層（較後面）的為準。
+# 檔案開頭的 BOM 先去掉，否則第一行的區段標頭不會被認出來。
+merge_editorconfigs() {
+  local config
+  local IFS=:
+  for config in $1; do
+    printf '# ── %s ──\n' "$config"
+    LC_ALL=C awk 'NR == 1 && index($0, "\357\273\277") == 1 { $0 = substr($0, 4) }
+      found || /^[[:space:]]*\[/ { found = 1; print }' "$TOP/$config"
+    echo
+  done
+}
+
+# 第 n 批的專案設定：寫入 project-n.txt 與 editorconfig-n.txt（沒有時為空檔），並顯示送出的設定。
+prepare_settings() {
+  local n=$1 project configs shown=()
+  project=$(head -1 "$WORK/batch-$n.jsonl" | jq -r '.project')
+  configs=$(head -1 "$WORK/batch-$n.jsonl" | jq -r '.editorConfigs')
+  : > "$WORK/project-$n.txt"
+  : > "$WORK/editorconfig-$n.txt"
+
+  if [[ -n $project ]]; then
+    if [[ $(jq -Rs 'length' < "$TOP/$project") -gt $MAX_SETTINGS_CHARS ]]; then
+      warn "$project 超過 ${MAX_SETTINGS_CHARS} 字元，不送出"
+    else
+      cp "$TOP/$project" "$WORK/project-$n.txt"
+      shown+=("$project")
+    fi
+  fi
+
+  if [[ -n $configs ]]; then
+    merge_editorconfigs "$configs" > "$WORK/editorconfig-$n.txt"
+    if [[ $(jq -Rs 'length' < "$WORK/editorconfig-$n.txt") -gt $MAX_SETTINGS_CHARS ]]; then
+      warn "合併後的 .editorconfig 超過 ${MAX_SETTINGS_CHARS} 字元，不送出"
+      : > "$WORK/editorconfig-$n.txt"
+    else
+      shown+=("${configs//:/、}")
+    fi
+  fi
+
+  if [[ ${#shown[@]} -gt 0 ]]; then
+    local joined
+    joined=$(printf '%s、' "${shown[@]}")
+    echo "專案設定：${joined%、}"
+  fi
+}
+
 FINDINGS=0
 for ((n = 1; n <= BATCH; n++)); do
-  jq -s '{files: map({fileName, code} + (if .changedLines then {changedLines} else {} end))}' "$WORK/batch-$n.jsonl" > "$WORK/payload-$n.json"
+  [[ $BATCH -gt 1 ]] && echo && echo "── 第 ${n} 批"
+  prepare_settings "$n"
+  jq -s --rawfile projectFile "$WORK/project-$n.txt" --rawfile editorConfig "$WORK/editorconfig-$n.txt" '
+    {files: map({fileName, code} + (if .changedLines then {changedLines} else {} end))}
+    + (if $projectFile != "" then {projectFile: $projectFile} else {} end)
+    + (if $editorConfig != "" then {editorConfig: $editorConfig} else {} end)' "$WORK/batch-$n.jsonl" > "$WORK/payload-$n.json"
   format="json"
   output="$WORK/response-$n.json"
   if [[ -n $HTML ]]; then
@@ -223,7 +333,11 @@ for ((n = 1; n <= BATCH; n++)); do
 
   status=$(curl -sS -o "$output" -w '%{http_code}' -X POST "$BASE_URL/api/reviews/batch?format=$format" \
     -H 'Content-Type: application/json' --data-binary "@$WORK/payload-$n.json") || fail "API 無法連線：$BASE_URL"
-  [[ $status == 200 ]] || fail "API 回傳 HTTP ${status}：$(head -c 2000 "$output")"
+  if [[ $status != 200 ]]; then
+    [[ $status == 400 && ( -s $WORK/project-$n.txt || -s $WORK/editorconfig-$n.txt ) ]] &&
+      warn "若是專案設定無法解析，可以加上 --no-settings 不送出 .csproj 與 .editorconfig"
+    fail "API 回傳 HTTP ${status}：$(head -c 2000 "$output")"
+  fi
 
   if [[ -n $HTML ]]; then
     echo

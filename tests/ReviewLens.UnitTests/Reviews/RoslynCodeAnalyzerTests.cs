@@ -281,7 +281,7 @@ public sealed class RoslynCodeAnalyzerTests
 
         var together = await Analyzer.AnalyzeAsync(
             [new SourceFile("OrderService.cs", OrderServiceCode), new SourceFile("IOrderRepository.cs", OrderRepositoryCode)],
-            CancellationToken.None);
+            settings: null, CancellationToken.None);
 
         Assert.Equal(2, together.Count);
         var error = Assert.Single(together[0].Diagnostics);
@@ -298,7 +298,7 @@ public sealed class RoslynCodeAnalyzerTests
                 new SourceFile("Order.cs", "namespace Shop;\n\npublic sealed partial class Order\n{\n    public decimal Total => Price * Quantity;\n}"),
                 new SourceFile("Order.Fields.cs", "namespace Shop;\n\npublic sealed partial class Order\n{\n    public decimal Price { get; init; }\n\n    public int Quantity { get; init; }\n}"),
             ],
-            CancellationToken.None);
+            settings: null, CancellationToken.None);
 
         Assert.All(results, result => Assert.Empty(result.Diagnostics));
         Assert.All(results, result => Assert.Equal(0, result.SkippedDiagnostics));
@@ -312,7 +312,7 @@ public sealed class RoslynCodeAnalyzerTests
                 new SourceFile("A.cs", "public sealed class A\n{\n}"),
                 new SourceFile("B.cs", "public sealed class B\n{\n    public async void Save() => await Task.Delay(1);\n}"),
             ],
-            CancellationToken.None);
+            settings: null, CancellationToken.None);
 
         Assert.DoesNotContain(results[0].Diagnostics, d => d.Id == "RL0001");
         Assert.Contains(results[1].Diagnostics, d => d.Id == "RL0001" && d.StartLine == 3);

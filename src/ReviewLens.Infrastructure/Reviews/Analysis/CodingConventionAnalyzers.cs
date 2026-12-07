@@ -201,7 +201,8 @@ public sealed class LanguageGuidelinesAnalyzer : DiagnosticAnalyzer
 
             if (context.SemanticModel.GetDeclaredSymbol(variable, context.CancellationToken) is ILocalSymbol { Type: var type } && IsReportableType(type))
             {
-                var typeName = type.ToMinimalDisplayString(context.SemanticModel, variable.SpanStart);
+                var flowState = context.SemanticModel.GetTypeInfo(value, context.CancellationToken).Nullability.FlowState;
+                var typeName = ExplicitType(type, flowState == NullableFlowState.MaybeNull).ToMinimalDisplayString(context.SemanticModel, variable.SpanStart);
                 context.ReportDiagnostic(Diagnostic.Create(
                     ReviewLensRules.VarTypeNotApparent, variable.GetLocation(),
                     ReviewLensRules.Suggest($"將 'var' 改為明確型別，例如：{typeName} {variable.Identifier.ValueText} = ...;"),
@@ -222,12 +223,22 @@ public sealed class LanguageGuidelinesAnalyzer : DiagnosticAnalyzer
         }
 
         var location = Location.Create(loop.SyntaxTree, Microsoft.CodeAnalysis.Text.TextSpan.FromBounds(loop.Type.SpanStart, loop.Identifier.Span.End));
-        var typeName = type.ToMinimalDisplayString(context.SemanticModel, loop.SpanStart);
+        var elementType = context.SemanticModel.GetForEachStatementInfo(loop).ElementType;
+        var typeName = ExplicitType(type, elementType?.NullableAnnotation == NullableAnnotation.Annotated).ToMinimalDisplayString(context.SemanticModel, loop.SpanStart);
         context.ReportDiagnostic(Diagnostic.Create(
             ReviewLensRules.VarInForeach, location,
             ReviewLensRules.Suggest($"將 'var' 改為元素型別，例如：foreach ({typeName} {loop.Identifier.ValueText} in {loop.Expression})"),
             loop.Identifier.ValueText, typeName));
     }
+
+    /// <summary>
+    /// 建議的明確型別。開啟 Nullable 時 var 宣告的參考型別一律是可為 null（string?），
+    /// 只有右側可能是 null（或元素型別本身可為 null）時才保留 ?，否則建議 string 而不是 string?。
+    /// </summary>
+    private static ITypeSymbol ExplicitType(ITypeSymbol type, bool maybeNull) =>
+        type.IsReferenceType && type.NullableAnnotation == NullableAnnotation.Annotated && !maybeNull
+            ? type.WithNullableAnnotation(NullableAnnotation.NotAnnotated)
+            : type;
 
     /// <summary>排除名稱剛好是 var 的自訂型別。</summary>
     private static bool IsImplicitVar(SyntaxNodeAnalysisContext context, TypeSyntax type) =>
