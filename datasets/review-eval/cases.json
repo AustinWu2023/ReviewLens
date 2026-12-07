@@ -3730,7 +3730,17 @@
         "}"
       ],
       "expected": null,
-      "notes": "Dedicated System.Threading.Lock instance (lock statement guidelines)."
+      "notes": "Dedicated System.Threading.Lock instance (lock statement guidelines).",
+      "disputed": [
+        {
+          "startLine": 8,
+          "endLine": 11,
+          "keywords": [
+            "Interlocked"
+          ],
+          "reason": "A dedicated Lock is correct, but Managed Threading Best Practices says to consider Interlocked instead of the lock statement for simple state changes, and its example is lock(lockObject) { myField++; }."
+        }
+      ]
     },
     {
       "id": "cache-stale-after-update",
@@ -5694,7 +5704,6 @@
     },
     {
       "id": "clean-memory-cache-entry-size",
-      "holdout": true,
       "guideline": {
         "path": "aspnetcore/performance/caching/memory.md",
         "section": "Limit cache size with SetSize, Size, and SizeLimit"
@@ -6020,7 +6029,6 @@
     },
     {
       "id": "clean-parallel-outer-loop-only",
-      "holdout": true,
       "guideline": {
         "path": "docs/standard/parallel-programming/potential-pitfalls-in-data-and-task-parallelism.md",
         "section": "Avoid Over-Parallelization"

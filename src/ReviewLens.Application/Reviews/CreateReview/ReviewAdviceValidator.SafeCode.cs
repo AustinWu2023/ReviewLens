@@ -73,7 +73,7 @@ public static partial class ReviewAdviceValidator
 
     /// <summary>
     /// 說平行迴圈寫入共用狀態（競爭條件、應改用 ThreadLocal），但標示範圍內每個平行迴圈的本體都只做執行緒安全的寫入：
-    /// 以迴圈索引寫入陣列（每次迭代寫不同位置）、本體內宣告的區域變數、Interlocked／Volatile，或 Concurrent 集合的方法。
+    /// 以迴圈索引寫入陣列（每次迭代寫不同位置，多維陣列有一維是迴圈索引即可）、本體內宣告的區域變數、Interlocked／Volatile，或 Concurrent 集合的方法。
     /// 直接累加外部變數（total += x）或呼叫 List、Dictionary 的 Add 時照常回報。
     /// </summary>
     internal static bool ClaimsSharedWriteInSafeParallelLoop(AdvisedFinding item, string message, IReadOnlyList<string> codeLines)
@@ -86,7 +86,10 @@ public static partial class ReviewAdviceValidator
         var code = string.Join('\n', codeLines);
         var start = codeLines.Take(Math.Max(item.StartLine, 1) - 1).Sum(line => line.Length + 1);
         var end = codeLines.Take(Math.Min(item.EndLine, codeLines.Count)).Sum(line => line.Length + 1);
-        var loops = ParallelLoop().Matches(code).Where(m => m.Index >= start && m.Index < end).ToList();
+        // 標示範圍內開始的平行迴圈；模型只標出迴圈本體中寫入的那一行時，改看包住這幾行的平行迴圈。
+        var loops = ParallelLoop().Matches(code)
+            .Where(m => m.Index < end && (m.Index >= start || CallEnd(code, m.Index + m.Length) > start))
+            .ToList();
 
         return loops.Count > 0 && loops.All(loop => ParallelBody(code, loop.Index + loop.Length) is { } body && WritesOnlySafely(code, body.Parameter, body.Text));
     }
@@ -94,16 +97,27 @@ public static partial class ReviewAdviceValidator
     /// <summary>從 Parallel.For( 之後依括號取出整個呼叫，回傳 lambda 的參數名稱與本體。</summary>
     private static (string Parameter, string Text)? ParallelBody(string code, int openParen)
     {
+        if (CallEnd(code, openParen) is not { } close)
+        {
+            return null;
+        }
+
+        var call = code[openParen..close];
+        return LambdaArrow().Match(call) is { Success: true } arrow
+            ? (arrow.Groups[1].Value, call[(arrow.Index + arrow.Length)..])
+            : null;
+    }
+
+    /// <summary>左括號之後對應的右括號位置；括號沒有閉合時回傳 null。</summary>
+    private static int? CallEnd(string code, int openParen)
+    {
         var depth = 1;
         for (var i = openParen; i < code.Length; i++)
         {
             depth += code[i] switch { '(' => 1, ')' => -1, _ => 0 };
             if (depth == 0)
             {
-                var call = code[openParen..i];
-                return LambdaArrow().Match(call) is { Success: true } arrow
-                    ? (arrow.Groups[1].Value, call[(arrow.Index + arrow.Length)..])
-                    : null;
+                return i;
             }
         }
 
@@ -115,9 +129,11 @@ public static partial class ReviewAdviceValidator
         foreach (Match write in Assignment().Matches(body))
         {
             var name = write.Groups["name"].Value;
-            var index = write.Groups["index"].Success ? write.Groups["index"].Value.Trim() : null;
+            var indexes = write.Groups["index"].Success ? write.Groups["index"].Value.Split(',', StringSplitOptions.TrimEntries) : [];
             var declaredInBody = Regex.IsMatch(body, $@"\b[\w<>\[\],?]+\s+{Regex.Escape(name)}\s*=(?!=)");
-            var arrayAtLoopIndex = index == parameter &&
+
+            // 多維陣列（result[i, j]）只要有一維是迴圈索引，每次迭代寫入的元素就不會重疊。
+            var arrayAtLoopIndex = indexes.Contains(parameter) &&
                 Regex.IsMatch(code, $@"(\b{Regex.Escape(name)}\s*=\s*new\s+[\w.<>]+\s*\[|\[\]\s+{Regex.Escape(name)}\b)");
             if (!declaredInBody && !arrayAtLoopIndex)
             {
@@ -334,6 +350,53 @@ public static partial class ReviewAdviceValidator
             Regex.IsMatch(m.Groups["modifiers"].Value, @"\bconst\b") ||
             (Regex.IsMatch(m.Groups["modifiers"].Value, @"\breadonly\b") && ImmutableTypes.Contains(m.Groups["type"].Value.TrimEnd('?'))));
     }
+
+    /// <summary>
+    /// 說把外部輸入（使用者輸入）當成快取鍵、會讓記憶體用量無法預測，但這個快取有大小上限：
+    /// 程式碼設定了 SizeLimit，而且快取項目有指定大小（SetSize 或 Size =）。in-memory caching 文件把「不要插入外部輸入」
+    /// 與「以 SetSize、Size、SizeLimit 限制快取大小」並列為限制快取成長的方法；有上限時，超過上限的項目不會被快取，
+    /// 記憶體用量不會無限成長。沒有 SizeLimit（或項目沒有指定大小）時照常回報。
+    /// </summary>
+    internal static bool ClaimsExternalInputKeyInSizeLimitedCache(AdvisedFinding item, string message, IReadOnlyList<string> codeLines)
+    {
+        var text = $"{message} {item.Suggestion}";
+        if (!ContainsAny(text, "外部輸入", "使用者輸入", "使用者提供", "external input", "user input", "user-provided") ||
+            !ContainsAny(text, "快取", "cache"))
+        {
+            return false;
+        }
+
+        var code = string.Join('\n', codeLines);
+        return SizeLimitSetting().IsMatch(code) && EntrySizeSetting().IsMatch(code);
+    }
+
+    /// <summary>
+    /// 說程式碼用 SetSize／SizeLimit 違反「共用快取」的警告，但程式碼自己建立了 MemoryCache 執行個體（new MemoryCache(...)）：
+    /// 那則警告說的是從依賴注入取得、由多個架構或程式庫共用的 IMemoryCache；文件建議要限制大小時正是「建立一個專用的快取單一執行個體」。
+    /// 只在快取項目也有指定大小（SetSize 或 Size =）時採用。
+    /// </summary>
+    internal static bool ClaimsSharedCacheOnOwnMemoryCache(AdvisedFinding item, string message, IReadOnlyList<string> codeLines)
+    {
+        var text = $"{message} {item.Suggestion}";
+        if (!ContainsAny(text, "共用快取", "共享快取", "shared cache") || !ContainsAny(text, "SetSize", "SizeLimit", "大小"))
+        {
+            return false;
+        }
+
+        // 項目沒有指定大小時不採用：那段程式碼本身就違反 SizeLimit 的規定，說法即使理由不對也指向了同一段問題。
+        var code = string.Join('\n', codeLines);
+        return OwnMemoryCache().IsMatch(code) && EntrySizeSetting().IsMatch(code);
+    }
+
+    [GeneratedRegex(@"\bSizeLimit\s*=(?!=)")]
+    private static partial Regex SizeLimitSetting();
+
+    [GeneratedRegex(@"\.SetSize\s*\(|\.Size\s*=(?!=)")]
+    private static partial Regex EntrySizeSetting();
+
+    /// <summary>自己建立的 MemoryCache：new MemoryCache(...)，或欄位型別為 MemoryCache 的 new(...)。</summary>
+    [GeneratedRegex(@"\bnew\s+MemoryCache\s*\(|\bMemoryCache\s+\w+\s*=\s*new\s*\(")]
+    private static partial Regex OwnMemoryCache();
 
     /// <summary>建立後不會改變的型別：數值、字串、日期時間與識別碼。</summary>
     private static readonly HashSet<string> ImmutableTypes = new(StringComparer.Ordinal)

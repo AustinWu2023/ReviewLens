@@ -129,7 +129,8 @@ public static partial class ReviewAdviceValidator
                 ClaimsSharedWriteInSafeParallelLoop(item, message, codeLines) || ClaimsLockedInstanceDataViolatesDefault(item, message, codeLines) ||
                 ClaimsVoidReturnOnSynchronousMethod(item, message, codeLines) || ClaimsInjectedDbContextNotDisposed(item, message, codeLines) ||
                 ClaimsStatelessOverloadAlreadyUsed(item, message, codeLines) || ClaimsUnsynchronizedStateThatIsNeverWritten(item, message, codeLines) ||
-                ClaimsStampedeOnCheapCacheFactory(item, message, codeLines) || ClaimsStaticStateThatIsImmutable(item, message, codeLines))
+                ClaimsStampedeOnCheapCacheFactory(item, message, codeLines) || ClaimsStaticStateThatIsImmutable(item, message, codeLines) ||
+                ClaimsExternalInputKeyInSizeLimitedCache(item, message, codeLines) || ClaimsSharedCacheOnOwnMemoryCache(item, message, codeLines))
             {
                 compliantNames++;
                 rejectionDetails.Add(ToRejection(item, index, "ContradictsDeclaration"));
