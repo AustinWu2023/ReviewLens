@@ -374,12 +374,19 @@ curl -X POST http://localhost:5080/api/reviews/batch \
 - `summary` 會註明審查範圍，例如「只審查異動的 4 行（1 段），未異動行上的 1 項診斷已略過。」
 - `start` 必須大於或等於 1、`end` 不可小於 `start` 或超過程式碼的行數、最多 1,000 段；空陣列回傳 400。
 
-用 [`scripts/review-changes.sh`](scripts/review-changes.sh) 可以直接審查 Git 的異動（以 `git diff -U0` 找出新增或修改的行）：
+用 [`scripts/review-changes.sh`](scripts/review-changes.sh) 可以直接審查 Git 的異動：以 `git diff -U0` 找出新增或修改的行，所有異動的檔案一次送到[多檔 Review](#一次審查多個檔案)，彼此的型別都能解析。
 
 ```bash
-scripts/review-changes.sh src/Orders/OrderService.cs                  # 與 HEAD 比較（含尚未 commit 的修改）
-scripts/review-changes.sh src/Orders/OrderService.cs origin/develop   # 與其他分支比較，例如 PR 的目標分支
+scripts/review-changes.sh                                                  # 這次修改的所有 .cs 檔案（與 HEAD 比較，含尚未 commit 的修改）
+scripts/review-changes.sh --base origin/develop                            # 整個 PR 相對於目標分支的異動
+scripts/review-changes.sh --base origin/develop --html review.html && open review.html   # 輸出 HTML 報告
+scripts/review-changes.sh src/Orders/OrderService.cs                       # 只審查指定的檔案
 ```
+
+- 不指定檔案時，審查所有新增或修改的 `.cs` 檔案，以及尚未加入 Git 的新 `.cs` 檔案（審查整個檔案）；已刪除、或只有刪除行的檔案不送出。可在儲存庫的任何子資料夾執行。
+- 超過 API 上限（20 個檔案、總長 300,000 字元）或有同名檔案（例如不同資料夾的 `Program.cs`）時自動分批，盡量少分批；不同批之間看不到彼此的型別。超過 100,000 字元的檔案略過。
+- `--url` 指定 API 位址（預設 `$REVIEWLENS_URL` 或 `http://localhost:5080`）；舊的用法 `review-changes.sh <檔案> [比較基準] [API 位址]` 仍可使用。
+- 只使用 bash 3.2 的語法，macOS 內建的 `/bin/bash` 即可執行；需要 `git`、`curl`、`jq`。
 
 #### HTML 報告（`format=html`）
 
@@ -639,7 +646,7 @@ flowchart TB
 | 腳本 | 用途 |
 | --- | --- |
 | `fetch-docs.sh`、`import-docs.sh` | 下載白名單文件、匯入知識庫 |
-| `review-changes.sh` | 只審查 Git 異動的行 |
+| `review-changes.sh` | 只審查 Git 異動的行，所有異動檔一次送出，可輸出 HTML 報告 |
 | `run-review-demo.sh` | 執行公開 Demo 並比對預期結果 |
 | `evaluate-retrieval.sh`、`evaluate-retrieval-ranking.sh`、`evaluate-review.sh` | 文件命中、排序品質、Review 評估 |
 | `build-advice-regression.py` | 從完整評估的結果產生驗證器回歸資料 |
@@ -713,7 +720,7 @@ flowchart LR
 | `.editorconfig` 與專案設定 | 不讀取；規則嚴重程度固定；Nullable 只開啟註記；隱含 `using` 固定為一般主控台專案的那一組 | 團隊自訂的規則不會套用；不回報可能為 null 的警告（例如 CS8602） |
 | 規則範圍 | 編譯器、NetAnalyzers（CA 規則）與 ReviewLens 自訂規則（RL0001、RL1001～RL1008、RL2001～RL2011、RL3001～RL3005、RL4001、RL5001） | 不含 IDE 程式碼樣式規則（IDExxxx）；命名大小寫只涵蓋介面、型別、方法／屬性／事件、參數與欄位，不檢查區域變數 |
 | 程式碼長度 | 上限 100,000 字元；超過 24,000 字元時只做 Roslyn 分析與官方引用 | 很長的檔案不會有 AI 改善建議（實際專案約 3% 的檔案） |
-| 審查範圍 | 可用 `changedLines` 只審查異動行，但仍需提交整個檔案 | 多檔 Review 可一次送出整個 Pull Request 的異動檔（最多 20 個、總長 300,000 字元）；`scripts/review-changes.sh` 目前仍是一次一個檔案 |
+| 審查範圍 | 可用 `changedLines` 只審查異動行，但仍需提交整個檔案 | 多檔 Review 可一次送出整個 Pull Request 的異動檔（最多 20 個、總長 300,000 字元）；`scripts/review-changes.sh` 超過上限時自動分批，不同批之間看不到彼此的型別 |
 | 處理時間 | 同步處理，檔案依序完成 | 開啟 AI 時每個檔案約 15 秒，20 個檔案的請求可能需要數分鐘；需要時應拉長呼叫端的逾時 |
 
 ## Roadmap 與未來改善方向
