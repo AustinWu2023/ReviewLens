@@ -308,7 +308,7 @@ curl -X POST http://localhost:5080/api/reviews \
 }
 ```
 
-- 一次只分析一個 `.cs` 檔案，不會讀取專案的其他檔案、NuGet 套件或 `.editorconfig`，詳見[限制](#限制)；用到同專案其他檔案的型別時，改用[一次審查多個檔案](#一次審查多個檔案)。
+- 一次只分析一個 `.cs` 檔案，不會讀取專案的其他檔案或 NuGet 套件，詳見[限制](#限制)；用到同專案其他檔案的型別時，改用[一次審查多個檔案](#一次審查多個檔案)。`.csproj` 與 `.editorconfig` 可以一起提交，見[專案設定](#專案設定projectfileeditorconfig)。
 - `fileName` 必須是 `.cs` 檔且不可包含路徑；`code` 上限 100,000 字元。
 - 原始程式碼只用來建立 Roslyn Compilation 做分析，**不會 Emit 或執行，也不會保存**（只保存雜湊）。
 - 每個 Finding 都是 Roslyn 可以確認的診斷（`source: RoslynConfirmed`），規則與引用方式見 [Roslyn 規則](docs/rules.md)。開啟 AI 額外問題時，另外會有 `GuidelineSupported`（有有效引用）或 `NeedsHumanReview`（沒有）的 Finding。
@@ -358,6 +358,33 @@ curl -X POST http://localhost:5080/api/reviews/batch \
 - 官方引用與 AI 建議仍逐檔處理（模型每次只看到一個檔案），開啟 AI 時每個檔案約 15 秒，依序完成。
 - `format=html` 時回傳一份 HTML 報告：整批摘要與目錄，之後每個檔案一節；安全措施與單檔的 [HTML 報告](#html-報告formathtml) 相同。`debug=true` 時每筆 Review 各自附上除錯資訊。
 
+#### 專案設定（`projectFile`、`editorConfig`）
+
+單檔與多檔 Review 都可以加上兩個選用欄位，套用專案的設定（多檔時所有檔案共用）：
+
+```bash
+curl -X POST http://localhost:5080/api/reviews \
+  -H "Content-Type: application/json" \
+  -d '{
+    "fileName": "Program.cs",
+    "code": "...",
+    "projectFile": "<Project Sdk=\"Microsoft.NET.Sdk.Web\"><PropertyGroup><Nullable>enable</Nullable></PropertyGroup></Project>",
+    "editorConfig": "root = true\n\n[*.cs]\ndotnet_diagnostic.CA2007.severity = none\n"
+  }'
+```
+
+| 欄位 | 套用的設定 |
+| --- | --- |
+| `projectFile`（`.csproj` 的內容） | `Nullable`（`enable` 時回報 CS8602 這類 null 警告）、`ImplicitUsings` 與 SDK（`Microsoft.NET.Sdk.Web`、`Microsoft.NET.Sdk.Worker` 會加入 ASP.NET Core 與 Hosting 的 using）、`<Using Include/Remove>`（含 `Alias`、`Static`）、`NoWarn`、`LangVersion` |
+| `editorConfig`（`.editorconfig` 的內容） | `dotnet_diagnostic.<規則>.severity`（`none`／`silent` 不回報；也能調高預設啟用的規則，例如把 CA2007 改為 `warning`）、`dotnet_analyzer_diagnostic.category-*.severity`，以及分析器讀取的其他選項（例如 `dotnet_code_quality.*`） |
+
+- 只當文字解析，**不執行 MSBuild**，也不讀取任何其他檔案或套件：`.csproj` 以停用 DTD 與外部實體的 XML 解析器讀取，只看沒有 `Condition` 的屬性與項目，值含有 `$(...)` 的略過（無法求值）。
+- 沒有設定的項目沿用預設（Nullable 只開啟註記、加入一般專案的隱含 `using`），因為可能定義在 `Directory.Build.props`。
+- `.csproj` 的 `NoWarn` 優先於 `.editorconfig`（與 MSBuild 相同）。
+- 提交的檔案名稱不含路徑，`.editorconfig` 視為與檔案位於同一個資料夾：`[*.cs]`、`[*Tests.cs]` 這類區段會套用，指定子資料夾的區段（例如 `[tests/**.cs]`）不會。
+- `summary` 會註明套用的設定，例如「已套用專案設定（.csproj：Microsoft.NET.Sdk.Web、Nullable enable；.editorconfig）。」
+- 兩個欄位各自上限 100,000 字元；`.csproj` 不是有效的 XML、根元素不是 `Project`，或 `Nullable`、`ImplicitUsings`、`LangVersion`、`<Using>` 的值無效時回傳 400，並說明原因。
+
 #### 只審查異動
 
 加上 `changedLines`（行號從 1 開始，含頭尾）時，只回報與這些行重疊的 Finding，例如只審查這次 Git Diff 修改的部分：
@@ -385,6 +412,7 @@ scripts/review-changes.sh src/Orders/OrderService.cs                       # 只
 
 - 不指定檔案時，審查所有新增或修改的 `.cs` 檔案，以及尚未加入 Git 的新 `.cs` 檔案（審查整個檔案）；已刪除、或只有刪除行的檔案不送出。可在儲存庫的任何子資料夾執行。
 - 超過 API 上限（20 個檔案、總長 300,000 字元）或有同名檔案（例如不同資料夾的 `Program.cs`）時自動分批，盡量少分批；不同批之間看不到彼此的型別。超過 100,000 字元的檔案略過。
+- 自動一起送出[專案設定](#專案設定projectfileeditorconfig)：每個檔案從所在的資料夾往上（到儲存庫根目錄為止）找最近的 `.csproj`，以及沿路的 `.editorconfig`（遇到 `root = true` 為止，由外而內合併，內層優先）。不同專案（或 `.editorconfig` 不同）的檔案分在不同批；同一個資料夾有多個 `.csproj` 時不送出 `.csproj`。加上 `--no-settings` 則不送出。
 - `--url` 指定 API 位址（預設 `$REVIEWLENS_URL` 或 `http://localhost:5080`）；舊的用法 `review-changes.sh <檔案> [比較基準] [API 位址]` 仍可使用。
 - 只使用 bash 3.2 的語法，macOS 內建的 `/bin/bash` 即可執行；需要 `git`、`curl`、`jq`。
 
@@ -661,7 +689,7 @@ flowchart TB
 | 腳本 | 用途 |
 | --- | --- |
 | `fetch-docs.sh`、`import-docs.sh` | 下載白名單文件、匯入知識庫 |
-| `review-changes.sh` | 只審查 Git 異動的行，所有異動檔一次送出，可輸出 HTML 報告或留言到 GitHub PR |
+| `review-changes.sh` | 只審查 Git 異動的行，所有異動檔連同專案設定一次送出，可輸出 HTML 報告或留言到 GitHub PR |
 | `run-review-demo.sh` | 執行公開 Demo 並比對預期結果 |
 | `evaluate-retrieval.sh`、`evaluate-retrieval-ranking.sh`、`evaluate-review.sh` | 文件命中、排序品質、Review 評估 |
 | `build-advice-regression.py` | 從完整評估的結果產生驗證器回歸資料 |
@@ -674,12 +702,12 @@ flowchart TB
 dotnet test
 ```
 
-目前共 998 個測試：
+目前共 1,032 個測試：
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 847 | Domain 不變條件、Value Object、Mapper；文件白名單、DocFX 語法清除與切塊；檢索查詢與 RRF 合併；Roslyn 分析與 RL 規則的正反例（含 Review 評估案例）；SQL 字串的判斷與注入類規則；N+1、授權、執行緒、快取、分頁、DI 處置、middleware 與型別名稱的規範查詢；DbContext 生命週期與 DI 規則；快取期限規則；多個 repo 的白名單；LLM 的 Prompt、JSON Schema、回應驗證與 rejection telemetry；重放過去評估的 AI 問題（驗證器回歸測試）；評估案例本身的檢查（乾淨案例沒有診斷、改善建議案例的診斷位置）；台灣用語轉換 |
-| `ReviewLens.IntegrationTests` | 151 | 所有 API 與驗證錯誤、只審查異動行、多檔 Review（跨檔案型別、逐檔異動行、上限）、除錯資訊、HTML 報告（內容與 XSS 防護、安全標頭）、健康檢查、Swagger、架構規則、資料庫儲存與三種檢索模式、連不上 Ollama 時的 Review、Controller 參數流入 SQL 與檔案路徑、匯入其他官方 repo 的文件 |
+| `ReviewLens.UnitTests` | 874 | Domain 不變條件、Value Object、Mapper；文件白名單、DocFX 語法清除與切塊；檢索查詢與 RRF 合併；Roslyn 分析與 RL 規則的正反例（含 Review 評估案例）；SQL 字串的判斷與注入類規則；N+1、授權、執行緒、快取、分頁、DI 處置、middleware 與型別名稱的規範查詢；DbContext 生命週期與 DI 規則；快取期限規則；多個 repo 的白名單；LLM 的 Prompt、JSON Schema、回應驗證與 rejection telemetry；重放過去評估的 AI 問題（驗證器回歸測試）；評估案例本身的檢查（乾淨案例沒有診斷、改善建議案例的診斷位置）；台灣用語轉換；.csproj 解析與專案設定套用到 Roslyn（Nullable、LangVersion、using、NoWarn、.editorconfig 的嚴重程度） |
+| `ReviewLens.IntegrationTests` | 158 | 所有 API 與驗證錯誤、只審查異動行、多檔 Review（跨檔案型別、逐檔異動行、上限）、專案設定（Web SDK 的 using、Nullable、.editorconfig、無效的 .csproj 與 DTD）、除錯資訊、HTML 報告（內容與 XSS 防護、安全標頭）、健康檢查、Swagger、架構規則、資料庫儲存與三種檢索模式、連不上 Ollama 時的 Review、Controller 參數流入 SQL 與檔案路徑、匯入其他官方 repo 的文件 |
 
 有些測試需要外部服務，偵測不到時會自動略過：
 
@@ -724,15 +752,15 @@ flowchart LR
 
 ## 限制
 
-目前的版本是**檔案層級的 C# Review**：每次請求分析一個 `.cs` 檔案，或[一起提交的多個檔案](#一次審查多個檔案)（最多 20 個），沒有專案或 Solution 的資訊。
+目前的版本是**檔案層級的 C# Review**：每次請求分析一個 `.cs` 檔案，或[一起提交的多個檔案](#一次審查多個檔案)（最多 20 個），沒有 Solution 的資訊；專案的 `.csproj` 與 `.editorconfig` 可以選擇一起提交。
 
 | 項目 | 目前的做法 | 影響 |
 | --- | --- | --- |
 | 其他檔案的型別 | 只看得到一起提交的檔案（單檔時只有自己；多檔時彼此的型別與 `partial` 類別的其他部分都能解析） | 沒有提交的檔案中的型別無法解析：相關的編譯錯誤（CS0246、CS1061 等）會略過，並在 `summary` 註明；用到這些型別的程式碼，分析器可能漏報。CS1061 這類錯誤即使型別能解析也一律略過（成員可能是沒有提交的檔案中的擴充方法） |
 | AI 建議與規範檢查 | 多檔時仍逐檔送給模型，每次只附上該檔案的程式碼 | 模型看不到其他檔案的內容，跨檔案的問題（例如介面與實作不一致）不會被指出 |
 | NuGet 套件 | 只參考 .NET 10 與 ASP.NET Core 共用架構（以及 API 本身附帶的 `Microsoft.*` 元件） | 其他套件的型別（例如 Newtonsoft.Json、Dapper）無法解析，影響同上 |
-| `targetFramework` | 只記錄在結果中 | 一律用 .NET 10 的參考元件與最新的 C# 語言版本分析 |
-| `.editorconfig` 與專案設定 | 不讀取；規則嚴重程度固定；Nullable 只開啟註記；隱含 `using` 固定為一般主控台專案的那一組 | 團隊自訂的規則不會套用；不回報可能為 null 的警告（例如 CS8602） |
+| `targetFramework` | 只記錄在結果中 | 一律用 .NET 10 的參考元件分析；C# 語言版本預設為最新，可由 `projectFile` 的 `LangVersion` 指定 |
+| `.editorconfig` 與專案設定 | 選用的 [`projectFile`、`editorConfig`](#專案設定projectfileeditorconfig) 只當文字解析：不執行 MSBuild，不讀取 `Directory.Build.props`、`Condition` 與 `$(...)`；沒有提交時，Nullable 只開啟註記、隱含 `using` 為一般專案的那一組、規則嚴重程度固定 | 定義在 `Directory.Build.props` 或有條件的設定不會套用；`.editorconfig` 中指定子資料夾的區段不會套用；沒有提交 `.csproj` 時不回報可能為 null 的警告（例如 CS8602） |
 | 規則範圍 | 編譯器、NetAnalyzers（CA 規則）與 ReviewLens 自訂規則（RL0001、RL1001～RL1008、RL2001～RL2011、RL3001～RL3005、RL4001、RL5001） | 不含 IDE 程式碼樣式規則（IDExxxx）；命名大小寫只涵蓋介面、型別、方法／屬性／事件、參數與欄位，不檢查區域變數 |
 | 程式碼長度 | 上限 100,000 字元；超過 24,000 字元時只做 Roslyn 分析與官方引用 | 很長的檔案不會有 AI 改善建議（實際專案約 3% 的檔案） |
 | 審查範圍 | 可用 `changedLines` 只審查異動行，但仍需提交整個檔案 | 多檔 Review 可一次送出整個 Pull Request 的異動檔（最多 20 個、總長 300,000 字元）；`scripts/review-changes.sh` 超過上限時自動分批，不同批之間看不到彼此的型別 |

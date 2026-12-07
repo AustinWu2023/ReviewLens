@@ -28,6 +28,8 @@ public sealed class CreateReviewBatchValidator : Validator<CreateReviewBatchRequ
             .NotNull()
             .SetValidator(new ReviewFileRules<ReviewFileRequest>());
 
+        Include(new ProjectSettingsRules<CreateReviewBatchRequest>());
+
         RuleFor(x => x.TargetFramework)
             .Must(ReviewInputRules.IsValidTargetFramework)
             .WithMessage(ReviewInputRules.TargetFrameworkMessage);

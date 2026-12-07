@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using FluentValidation;
 using ReviewLens.Api.Reviews.CreateReview;
+using ReviewLens.Application.Reviews;
 
 namespace ReviewLens.Api.Reviews;
 
@@ -45,8 +46,41 @@ public sealed class ReviewFileRules<T> : AbstractValidator<T>
     }
 }
 
+/// <summary>選用的專案設定：.csproj 與 .editorconfig 的內容（單檔與多檔 Review 共用）。</summary>
+public interface IProjectSettingsInput
+{
+    string? ProjectFile { get; }
+
+    string? EditorConfig { get; }
+}
+
+/// <summary>專案設定的規則：長度上限，以及 .csproj 必須是可解析的 MSBuild 專案檔。</summary>
+public sealed class ProjectSettingsRules<T> : AbstractValidator<T>
+    where T : IProjectSettingsInput
+{
+    public ProjectSettingsRules()
+    {
+        RuleFor(x => x.ProjectFile)
+            .MaximumLength(ReviewInputRules.MaxSettingsLength)
+            .Custom((projectFile, context) =>
+            {
+                if (!string.IsNullOrWhiteSpace(projectFile) && projectFile.Length <= ReviewInputRules.MaxSettingsLength &&
+                    !ProjectFileSettings.TryParse(projectFile, out _, out var error))
+                {
+                    context.AddFailure(error);
+                }
+            });
+
+        RuleFor(x => x.EditorConfig)
+            .MaximumLength(ReviewInputRules.MaxSettingsLength);
+    }
+}
+
 public static partial class ReviewInputRules
 {
+    /// <summary>.csproj 與 .editorconfig 各自的長度上限。</summary>
+    public const int MaxSettingsLength = 100_000;
+
     /// <summary>單一檔案的程式碼長度上限。</summary>
     public const int MaxCodeLength = 100_000;
 

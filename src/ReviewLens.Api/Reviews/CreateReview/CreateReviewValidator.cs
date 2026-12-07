@@ -8,6 +8,7 @@ public sealed class CreateReviewValidator : Validator<CreateReviewRequest>
     public CreateReviewValidator()
     {
         Include(new ReviewFileRules<CreateReviewRequest>());
+        Include(new ProjectSettingsRules<CreateReviewRequest>());
 
         RuleFor(x => x.TargetFramework)
             .Must(ReviewInputRules.IsValidTargetFramework)

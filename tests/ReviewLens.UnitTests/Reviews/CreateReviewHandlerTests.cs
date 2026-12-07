@@ -322,6 +322,23 @@ public sealed class CreateReviewHandlerTests
     }
 
     [Fact]
+    public async Task ProjectSettings_ArePassedToTheAnalyzer_AndNotedInTheSummary()
+    {
+        var settings = ProjectSettings.From("<Project><PropertyGroup><Nullable>enable</Nullable></PropertyGroup></Project>", "[*.cs]");
+        var analyzer = new FakeAnalyzer([Diagnostic("CA2000", line: 2)]);
+        var handler = Handler([], new FakeRetriever(), analyzer: analyzer);
+
+        var single = await handler.HandleAsync(new CreateReviewCommand("A.cs", "line1\nline2", "net10.0", Settings: settings), CancellationToken.None);
+        var batch = await handler.HandleAsync(Batch with { Settings = settings }, traces: null, CancellationToken.None);
+        var withoutSettings = await handler.HandleAsync(Batch, traces: null, CancellationToken.None);
+
+        Assert.Equal([settings, settings, null], analyzer.ReceivedSettings);
+        Assert.Contains("已套用專案設定（.csproj：Nullable enable；.editorconfig）。", single.Summary);
+        Assert.All(batch, r => Assert.Contains("已套用專案設定", r.Summary));
+        Assert.All(withoutSettings, r => Assert.DoesNotContain("已套用專案設定", r.Summary));
+    }
+
+    [Fact]
     public async Task Batch_AsksTheAdvisorForEachFile()
     {
         var files = new List<string>();
@@ -399,13 +416,16 @@ public sealed class CreateReviewHandlerTests
             Task.FromResult(new CodeAnalysisResult(diagnostics, 0, []));
 
         /// <summary>每個檔案都回傳同樣的診斷；記錄收到的檔案，確認是一起分析的。</summary>
-        public Task<IReadOnlyList<CodeAnalysisResult>> AnalyzeAsync(IReadOnlyList<SourceFile> files, CancellationToken cancellationToken)
+        public Task<IReadOnlyList<CodeAnalysisResult>> AnalyzeAsync(IReadOnlyList<SourceFile> files, ProjectSettings? settings, CancellationToken cancellationToken)
         {
             AnalyzedTogether.Add(files);
+            ReceivedSettings.Add(settings);
             return Task.FromResult<IReadOnlyList<CodeAnalysisResult>>(files.Select(_ => new CodeAnalysisResult(diagnostics, 0, [])).ToList());
         }
 
         public List<IReadOnlyList<SourceFile>> AnalyzedTogether { get; } = [];
+
+        public List<ProjectSettings?> ReceivedSettings { get; } = [];
     }
 
     private sealed class FakeAdvisor(

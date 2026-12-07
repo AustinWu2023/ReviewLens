@@ -6,7 +6,8 @@ namespace ReviewLens.Application.Reviews;
 public interface ICodeAnalyzer
 {
     /// <summary>一起分析多個檔案：同一個 Compilation，彼此的型別都能解析；結果依檔案順序回傳，每個檔案各一筆。</summary>
-    Task<IReadOnlyList<CodeAnalysisResult>> AnalyzeAsync(IReadOnlyList<SourceFile> files, CancellationToken cancellationToken);
+    /// <param name="settings">專案設定（.csproj 與 .editorconfig）；null 時使用預設的設定。</param>
+    Task<IReadOnlyList<CodeAnalysisResult>> AnalyzeAsync(IReadOnlyList<SourceFile> files, ProjectSettings? settings, CancellationToken cancellationToken);
 
     /// <summary>只分析單一檔案。</summary>
     Task<CodeAnalysisResult> AnalyzeAsync(string fileName, string code, CancellationToken cancellationToken);
