@@ -58,7 +58,7 @@ public static partial class ReviewAdviceValidator
         ("Stream", DeclarationKind.Type), ("Collection", DeclarationKind.Type), ("Dictionary", DeclarationKind.Type),
     ];
 
-    private static readonly string[] SuffixTerms = ["後綴", "字尾", "結尾", "suffix"];
+    private static readonly string[] SuffixTerms = ["尾碼", "後綴", "字尾", "結尾", "suffix"];
 
     public static ValidatedAdvice Validate(
         ReviewAdvice advice,

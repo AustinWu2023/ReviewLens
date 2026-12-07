@@ -24,7 +24,8 @@ public sealed class CreateReviewHandler(
     GuidelineReferenceFinder referenceFinder,
     CitationVerifier citationVerifier,
     TimeProvider timeProvider,
-    IReviewAdvisor? advisor = null)
+    IReviewAdvisor? advisor = null,
+    ISuggestionCodeVerifier? codeVerifier = null)
 {
     /// <summary>預設的程式碼長度上限：超過這個長度不送給 LLM（context 長度有限）。實際上限由 <see cref="IReviewAdvisor.MaxCodeLength"/> 決定。</summary>
     public const int MaxCodeLengthForAdvice = 24000;
@@ -139,6 +140,7 @@ public sealed class CreateReviewHandler(
         var request = new ReviewAdviceRequest(command.FileName, command.Code, diagnostics, evidence, analysis.Declarations);
 
         ValidatedAdvice validated;
+        var invalidCode = 0;
         try
         {
             var advice = await advisor.AdviseAsync(request, cancellationToken);
@@ -146,6 +148,8 @@ public sealed class CreateReviewHandler(
             {
                 advice = advice with { Findings = [] };
             }
+
+            (advice, invalidCode) = RemoveInvalidCode(advice, request, command, trace);
 
             var citationScores = await citationVerifier.ScoreAsync(advice, evidence, cancellationToken);
             validated = ReviewAdviceValidator.Validate(advice, request, roslynFindings, citationScores, analysis.Declarations);
@@ -173,7 +177,62 @@ public sealed class CreateReviewHandler(
         // 額外建議也只保留落在異動行上的（模型看得到整個檔案）。
         var additional = validated.Findings.Where(f => InScope(command.ChangedLines, f.Lines.Start, f.Lines.End)).ToList();
 
-        return ([.. withSuggestions, .. additional], DescribeAdvice(advisor.ModelName, validated with { Findings = additional }), advisor.ModelName);
+        var adviceNote = DescribeAdvice(advisor.ModelName, validated with { Findings = additional });
+        if (invalidCode > 0)
+        {
+            adviceNote += $" 已略過 {invalidCode} 項程式碼無法編譯的 AI 建議（例如以 new 建立抽象型別、呼叫不存在的方法）。";
+        }
+
+        return ([.. withSuggestions, .. additional], adviceNote, advisor.ModelName);
+    }
+
+    /// <summary>
+    /// 移除程式碼一定無法編譯的建議（見 <see cref="ISuggestionCodeVerifier"/>）：診斷的建議整個不採用（仍保留診斷與官方引用），
+    /// AI 額外問題只移除建議、保留問題本身。回傳移除的數量。
+    /// </summary>
+    private (ReviewAdvice Advice, int Removed) RemoveInvalidCode(
+        ReviewAdvice advice, ReviewAdviceRequest request, CreateReviewCommand command, ReviewTrace? trace)
+    {
+        if (codeVerifier is null)
+        {
+            return (advice, 0);
+        }
+
+        var lines = request.Diagnostics.ToDictionary(d => d.Label, d => d.Diagnostic, StringComparer.OrdinalIgnoreCase);
+        var diagnosticSuggestions = advice.DiagnosticSuggestions
+            .Where(s => lines.ContainsKey(s.DiagnosticLabel.Trim()))
+            .ToList();
+        var locations = diagnosticSuggestions
+            .Select(s => new SuggestionLocation(lines[s.DiagnosticLabel.Trim()].StartLine, s.Suggestion))
+            .Concat(advice.Findings.Select(f => new SuggestionLocation(f.StartLine, f.Suggestion ?? string.Empty)))
+            .ToList();
+        var problems = codeVerifier.Verify(new SourceFile(command.FileName, command.Code), command.Settings, locations);
+
+        var rejections = new List<ReviewAdviceRejection>();
+        var invalidSuggestions = new HashSet<DiagnosticSuggestion>(ReferenceEqualityComparer.Instance);
+        for (var i = 0; i < diagnosticSuggestions.Count; i++)
+        {
+            if (problems[i] is { } problem)
+            {
+                var diagnostic = lines[diagnosticSuggestions[i].DiagnosticLabel.Trim()];
+                invalidSuggestions.Add(diagnosticSuggestions[i]);
+                rejections.Add(new ReviewAdviceRejection(-1, "InvalidSuggestionCode", diagnostic.StartLine, diagnostic.EndLine, problem, diagnostic.Id, []));
+            }
+        }
+
+        var findings = advice.Findings.Select((finding, i) =>
+        {
+            if (problems[diagnosticSuggestions.Count + i] is not { } problem)
+            {
+                return finding;
+            }
+
+            rejections.Add(new ReviewAdviceRejection(i, "InvalidSuggestionCode", finding.StartLine, finding.EndLine, problem, finding.Category, finding.EvidenceLabels));
+            return finding with { Suggestion = null };
+        }).ToList();
+
+        trace?.RecordAdviceRejections(rejections);
+        return (new ReviewAdvice([.. advice.DiagnosticSuggestions.Where(s => !invalidSuggestions.Contains(s))], findings), rejections.Count);
     }
 
     /// <summary>只保留與異動行重疊的診斷，並說明審查範圍；沒有指定異動行時審查整個檔案。</summary>

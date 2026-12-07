@@ -18,7 +18,7 @@ public static partial class ReviewAdviceValidator
     internal static bool ClaimsSynchronousCodeShouldBeAsync(AdvisedFinding item, string message, IReadOnlyList<string> codeLines)
     {
         var text = $"{message} {item.Suggestion}";
-        if (!ContainsAny(text, AsyncTerms) || !SynchronousClaim().IsMatch(text) || ContainsAny(text, "async void", "後綴", "字尾", "結尾", "suffix"))
+        if (!ContainsAny(text, AsyncTerms) || !SynchronousClaim().IsMatch(text) || ContainsAny(text, "async void", "尾碼", "後綴", "字尾", "結尾", "suffix"))
         {
             return false;
         }
@@ -192,7 +192,7 @@ public static partial class ReviewAdviceValidator
     internal static bool ClaimsInjectedDbContextNotDisposed(AdvisedFinding item, string message, IReadOnlyList<string> codeLines)
     {
         var text = $"{message} {item.Suggestion}";
-        if (!ContainsAny(text, "處置", "釋放", "dispose", "IDisposable") || !ContainsAny(text, "DbContext", "Context", "上下文", "內容"))
+        if (!ContainsAny(text, "處置", "釋放", "dispose", "IDisposable") || !ContainsAny(text, "DbContext", "Context", "上下文", "前後文", "內容"))
         {
             return false;
         }
