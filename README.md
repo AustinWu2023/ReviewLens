@@ -388,6 +388,21 @@ scripts/review-changes.sh src/Orders/OrderService.cs                       # 只
 - `--url` 指定 API 位址（預設 `$REVIEWLENS_URL` 或 `http://localhost:5080`）；舊的用法 `review-changes.sh <檔案> [比較基準] [API 位址]` 仍可使用。
 - 只使用 bash 3.2 的語法，macOS 內建的 `/bin/bash` 即可執行；需要 `git`、`curl`、`jq`。
 
+加上 `--post-pr` 會把問題留言到 GitHub Pull Request 對應的行：在本機執行審查，再用 `gh` 送出一則 PR review（類型為 Comment，不會核准或要求修改），每個問題一則行內留言。
+
+```bash
+scripts/review-changes.sh --post-pr --dry-run   # 預覽要留言到目前分支 PR 的內容，不實際留言
+scripts/review-changes.sh --post-pr             # 審查目前分支的 PR 並留言
+scripts/review-changes.sh --post-pr 123         # 指定 PR 編號
+```
+
+- 比較基準固定為 PR 目標分支與 HEAD 的 merge-base（與 GitHub 上的 PR 差異相同），因此不能與 `--base`、`--html` 一起使用；尚未加入 Git 的檔案不審查。
+- 本機 HEAD 必須與 PR 最新的 commit 相同，且沒有尚未 commit 的 `.cs` 修改，行號才會與 GitHub 上的一致；不符合時停止並說明原因。
+- 重新執行時，已經留言過的問題（同一個檔案、規則與行號，以留言中的隱藏標記比對）不會重複留言。
+- 問題跨越多行時，留言標在範圍內第一個有異動的行；找不到可留言的行的問題列在 review 的摘要中。
+- 留言中的 `@` 與 `#數字` 會加上零寬字元，避免通知其他人或連到 Issue；程式碼片段（反引號內）保持原樣，複製後仍可使用。
+- 需要已登入的 [`gh`](https://cli.github.com/)（`gh auth login`），以及對該儲存庫的留言權限。
+
 #### HTML 報告（`format=html`）
 
 `POST /api/reviews?format=html` 回傳給人閱讀的 HTML 報告，而不是 JSON：摘要、問題清單，以及加上行號的程式碼，問題標在對應的行並顯示在該行下方（類似 Pull Request 的行內留言），只審查異動時異動的行也會標出。
@@ -646,7 +661,7 @@ flowchart TB
 | 腳本 | 用途 |
 | --- | --- |
 | `fetch-docs.sh`、`import-docs.sh` | 下載白名單文件、匯入知識庫 |
-| `review-changes.sh` | 只審查 Git 異動的行，所有異動檔一次送出，可輸出 HTML 報告 |
+| `review-changes.sh` | 只審查 Git 異動的行，所有異動檔一次送出，可輸出 HTML 報告或留言到 GitHub PR |
 | `run-review-demo.sh` | 執行公開 Demo 並比對預期結果 |
 | `evaluate-retrieval.sh`、`evaluate-retrieval-ranking.sh`、`evaluate-review.sh` | 文件命中、排序品質、Review 評估 |
 | `build-advice-regression.py` | 從完整評估的結果產生驗證器回歸資料 |
