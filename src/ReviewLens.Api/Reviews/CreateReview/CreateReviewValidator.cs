@@ -28,6 +28,15 @@ public sealed class CreateReviewValidator : Validator<CreateReviewRequest>
             .When(x => !string.IsNullOrEmpty(x.TargetFramework))
             .WithMessage("目標框架格式應為 netX.Y，例如 net10.0。");
 
+        RuleFor(x => x.Format)
+            .IsInEnum()
+            .WithMessage("format 只能是 json 或 html。");
+
+        RuleFor(x => x.Debug)
+            .Equal(false)
+            .When(x => x.Format == ReviewFormat.Html)
+            .WithMessage("debug 只支援 JSON 格式（format=json）。");
+
         When(x => x.ChangedLines is not null, () =>
         {
             RuleFor(x => x.ChangedLines)

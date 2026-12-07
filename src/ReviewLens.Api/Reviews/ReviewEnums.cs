@@ -30,3 +30,13 @@ public enum FindingSource
     GuidelineSupported,
     NeedsHumanReview,
 }
+
+/// <summary>建立 Review 的回應格式。</summary>
+public enum ReviewFormat
+{
+    /// <summary>JSON（<see cref="ReviewResponse"/>）。</summary>
+    Json,
+
+    /// <summary>給人閱讀的 HTML 報告：問題標在對應的程式碼行。</summary>
+    Html,
+}

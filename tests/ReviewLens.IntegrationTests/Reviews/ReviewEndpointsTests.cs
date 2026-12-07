@@ -167,6 +167,102 @@ public sealed class ReviewEndpointsTests(ApiFactory factory) : IClassFixture<Api
         Assert.Empty(debug.GetProperty("evidence").EnumerateArray());
     }
 
+    [Theory]
+    [InlineData("html")]
+    [InlineData("Html")]
+    public async Task CreateReview_WithHtmlFormat_ReturnsReportWithSecurityHeaders(string format)
+    {
+        var response = await _client.PostAsJsonAsync($"/api/reviews?format={format}", new
+        {
+            fileName = "UserService.cs",
+            code = "public class userService\n{\n    public async void SaveUser()\n    {\n        await Task.Delay(100);\n    }\n}",
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("utf-8", response.Content.Headers.ContentType?.CharSet);
+        Assert.Equal(ReviewLens.Api.Reviews.CreateReview.ReviewHtmlReport.ContentSecurityPolicy, Header(response, "Content-Security-Policy"));
+        Assert.Equal("nosniff", Header(response, "X-Content-Type-Options"));
+        Assert.Matches("/api/reviews/[0-9a-f-]{36}$", response.Headers.Location?.ToString());
+
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.StartsWith("<!DOCTYPE html>", html);
+        Assert.Contains("RL0001", html);
+        Assert.Contains("RL1002", html);
+        Assert.Contains("<tr id=\"L3\" class=\"hit-warning\">", html);
+
+        // 報告與 JSON 是同一筆 Review，之後仍可用 GET 取得 JSON。
+        var fetched = await _client.GetFromJsonAsync<JsonElement>(response.Headers.Location!.ToString());
+        Assert.Equal("UserService.cs", fetched.GetProperty("fileName").GetString());
+    }
+
+    [Fact]
+    public async Task CreateReview_WithHtmlFormat_EncodesMaliciousFileNameAndCode()
+    {
+        // 檔名驗證只擋路徑與副檔名，不擋 HTML 字元，因此報告必須自己編碼。
+        var response = await _client.PostAsJsonAsync("/api/reviews?format=html", new
+        {
+            fileName = "<img src=x onerror=alert(1)>.cs",
+            code = "// </td></tr><script>alert(document.cookie)</script>\npublic sealed class A { }\n",
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("<script", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("<img", html, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("&lt;img src=x onerror=alert(1)&gt;.cs", html);
+        Assert.Contains("&lt;/td&gt;&lt;/tr&gt;&lt;script&gt;alert(document.cookie)&lt;/script&gt;", html);
+    }
+
+    [Fact]
+    public async Task CreateReview_WithHtmlFormatAndChangedLines_MarksChangedLines()
+    {
+        var response = await _client.PostAsJsonAsync("/api/reviews?format=html", new
+        {
+            fileName = "UserService.cs",
+            code = "public class userService\n{\n    public async void SaveUser()\n    {\n        await Task.Delay(100);\n    }\n}",
+            changedLines = new[] { new { start = 3, end = 6 } },
+        });
+
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("只審查異動：3-6", html);
+        Assert.Contains("<tr id=\"L3\" class=\"changed hit-warning\">", html);
+        Assert.DoesNotContain("RL1002", html);
+    }
+
+    [Fact]
+    public async Task CreateReview_WithHtmlFormatAndDebug_Returns400()
+    {
+        await using var debugFactory = new DebugApiFactory();
+
+        var response = await debugFactory.CreateClient().PostAsJsonAsync("/api/reviews?format=html&debug=true", new { fileName = "A.cs", code = "public class A { }" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("debug 只支援 JSON 格式", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task CreateReview_WithUnknownFormat_Returns400()
+    {
+        var response = await _client.PostAsJsonAsync("/api/reviews?format=xml", new { fileName = "A.cs", code = "public class A { }" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateReview_WithoutFormat_StillReturnsJson()
+    {
+        var response = await _client.PostAsJsonAsync("/api/reviews", new { fileName = "A.cs", code = "public class A { }" });
+
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+        Assert.False(response.Headers.Contains("Content-Security-Policy"));
+    }
+
+    private static string? Header(HttpResponseMessage response, string name) =>
+        response.Headers.TryGetValues(name, out var values) || response.Content.Headers.TryGetValues(name, out values)
+            ? string.Join(", ", values)
+            : null;
+
     [Fact]
     public async Task GetReview_UnknownId_ReturnsNotFound()
     {
