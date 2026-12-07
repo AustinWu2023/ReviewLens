@@ -376,15 +376,43 @@ public sealed class CreateReviewHandlerTests
         await Assert.ThrowsAsync<ArgumentException>(() => handler.HandleAsync(Batch, [new ReviewTrace()], CancellationToken.None));
     }
 
+    [Fact]
+    public async Task SuggestionCodeThatCannotCompile_IsRemoved_AndNoted()
+    {
+        var advisor = new FakeAdvisor(_ => new ReviewAdvice(
+            [new DiagnosticSuggestion("D1", "`new DbParameter()`"), new DiagnosticSuggestion("D2", "用 using 宣告。")],
+            [new AdvisedFinding(8, 8, "Warning", "Design", "職責過多", "`x.Missing()`", [])]),
+            allowFindings: true);
+        var verifier = new FakeCodeVerifier(s => s.Suggestion.StartsWith('`') ? "無法編譯" : null);
+        var trace = new ReviewTrace();
+        var handler = Handler([Diagnostic("CA2100", 3), Diagnostic("CA2000", 5)], new FakeRetriever(), advisor, codeVerifier: verifier);
+
+        var review = await handler.HandleAsync(Command, trace, CancellationToken.None);
+
+        // 診斷保留，只是沒有建議；AI 額外問題保留問題本身。
+        Assert.Null(review.Findings.Single(f => f.DiagnosticId == "CA2100").Suggestion);
+        Assert.Equal("用 using 宣告。", review.Findings.Single(f => f.DiagnosticId == "CA2000").Suggestion);
+        var ai = review.Findings.Single(f => f.Message == "職責過多");
+        Assert.Null(ai.Suggestion);
+        Assert.Contains("已略過 2 項程式碼無法編譯的 AI 建議", review.Summary);
+
+        // 診斷建議以診斷所在的行確認。
+        Assert.Equal([3, 5, 8], verifier.Checked.Select(s => s.Line));
+        Assert.Equal(
+            [(-1, 3, "CA2100"), (0, 8, "Design")],
+            trace.AdviceRejections.Where(r => r.Reason == "InvalidSuggestionCode").Select(r => (r.FindingIndex, r.StartLine, r.Category)));
+    }
+
     private static CreateReviewHandler Handler(
         IReadOnlyList<CodeDiagnostic> diagnostics, FakeRetriever retriever, IReviewAdvisor? advisor = null, FakeSelector? selector = null,
-        FakeAnalyzer? analyzer = null) => new(
+        FakeAnalyzer? analyzer = null, ISuggestionCodeVerifier? codeVerifier = null) => new(
         new InMemoryReviewRepository(),
         analyzer ?? new FakeAnalyzer(diagnostics),
         new GuidelineReferenceFinder(retriever, selector: selector, sectionCatalog: selector),
         new CitationVerifier(),
         TimeProvider.System,
-        advisor);
+        advisor,
+        codeVerifier);
 
     private static CodeDiagnostic Diagnostic(string id, int line, DomainSeverity severity = DomainSeverity.Warning) =>
         new(id, $"{id} title", $"{id} message", severity, line, line, "Test", []);
@@ -426,6 +454,17 @@ public sealed class CreateReviewHandlerTests
         public List<IReadOnlyList<SourceFile>> AnalyzedTogether { get; } = [];
 
         public List<ProjectSettings?> ReceivedSettings { get; } = [];
+    }
+
+    private sealed class FakeCodeVerifier(Func<SuggestionLocation, string?> check) : ISuggestionCodeVerifier
+    {
+        public List<SuggestionLocation> Checked { get; } = [];
+
+        public IReadOnlyList<string?> Verify(SourceFile file, ProjectSettings? settings, IReadOnlyList<SuggestionLocation> suggestions)
+        {
+            Checked.AddRange(suggestions);
+            return [.. suggestions.Select(check)];
+        }
     }
 
     private sealed class FakeAdvisor(

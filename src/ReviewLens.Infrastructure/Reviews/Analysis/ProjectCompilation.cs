@@ -43,6 +43,12 @@ internal static class ProjectCompilation
 
     public static string TreePath(string fileName) => ProjectDirectory + fileName;
 
+    /// <summary>有頂層陳述式（Program.cs）時以可執行檔編譯，否則必然出現 CS8805。</summary>
+    public static OutputKind OutputKindFor(IEnumerable<SyntaxTree> trees, CancellationToken cancellationToken) =>
+        trees.Any(tree => tree.GetRoot(cancellationToken).ChildNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.GlobalStatementSyntax>().Any())
+            ? OutputKind.ConsoleApplication
+            : OutputKind.DynamicallyLinkedLibrary;
+
     /// <summary>LangVersion；沒有設定或無法辨識時使用最新版本。</summary>
     public static CSharpParseOptions ParseOptions(ProjectFileSettings? project) =>
         new(project?.LangVersion is { } text && LanguageVersionFacts.TryParse(text, out var version) ? version : LanguageVersion.Latest);

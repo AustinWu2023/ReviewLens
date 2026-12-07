@@ -75,7 +75,7 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
 
     private static readonly IReadOnlySet<string> MissingPartialImplementation = new HashSet<string>(StringComparer.Ordinal) { "CS8795", "CS9248" };
 
-    private readonly Lazy<ImmutableArray<MetadataReference>> _references = new(LoadReferences);
+    private static readonly Lazy<ImmutableArray<MetadataReference>> SharedReferences = new(LoadReferences);
     private readonly Lazy<ImmutableArray<DiagnosticAnalyzer>> _analyzers;
 
     public RoslynCodeAnalyzer()
@@ -85,6 +85,9 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
 
     public RoslynCodeAnalyzer(string analyzerDirectory) =>
         _analyzers = new Lazy<ImmutableArray<DiagnosticAnalyzer>>(() => [.. LoadNetAnalyzers(analyzerDirectory), .. ReviewLensRules.Analyzers]);
+
+    /// <summary>分析使用的參考元件（.NET 與 ASP.NET Core 共用架構）；只載入一次，所有分析共用。</summary>
+    internal static ImmutableArray<MetadataReference> References => SharedReferences.Value;
 
     /// <summary>已載入的分析器數量（含自訂規則），用於確認官方分析器確實載入。</summary>
     public int AnalyzerCount => _analyzers.Value.Length;
@@ -105,11 +108,8 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
             ProjectCompilation.GlobalUsings(project), parseOptions, path: ProjectCompilation.TreePath("ImplicitUsings.g.cs"), cancellationToken: cancellationToken);
 
         // Nullable 沒有設定時只開啟註記（見 ProjectCompilation.Nullable）；.csproj 開啟 Nullable 時才回報 null 警告（例如 CS8602）。
-        // 有頂層陳述式（Program.cs）時以可執行檔編譯，否則必然出現 CS8805。
-        var outputKind = trees.Any(tree => tree.GetRoot(cancellationToken).ChildNodes().OfType<GlobalStatementSyntax>().Any())
-            ? OutputKind.ConsoleApplication
-            : OutputKind.DynamicallyLinkedLibrary;
-        var options = new CSharpCompilationOptions(outputKind).WithNullableContextOptions(ProjectCompilation.Nullable(project));
+        var options = new CSharpCompilationOptions(ProjectCompilation.OutputKindFor(trees, cancellationToken))
+            .WithNullableContextOptions(ProjectCompilation.Nullable(project));
         var analyzerOptions = new AnalyzerOptions([]);
         if (settings?.EditorConfig is { } editorConfig)
         {
@@ -125,7 +125,7 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
             options = options.WithSpecificDiagnosticOptions(ProjectCompilation.DiagnosticOptions(EnabledRules, project));
         }
 
-        var compilation = CSharpCompilation.Create("ReviewLensSubmission", [globalUsings, .. trees], _references.Value, options);
+        var compilation = CSharpCompilation.Create("ReviewLensSubmission", [globalUsings, .. trees], References, options);
         var withAnalyzers = compilation.WithAnalyzers(_analyzers.Value, analyzerOptions);
         var all = await withAnalyzers.GetAllDiagnosticsAsync(cancellationToken);
 

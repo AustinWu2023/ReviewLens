@@ -114,6 +114,7 @@ public static class DependencyInjection
     {
         // 分析器與參考元件在第一次分析時載入後重複使用。
         services.AddSingleton<ICodeAnalyzer, RoslynCodeAnalyzer>();
+        services.AddSingleton<ISuggestionCodeVerifier, RoslynSuggestionCodeVerifier>();
         services.AddSingleton<IGuidelineQueryBuilder, RoslynGuidelineQueryBuilder>();
 
         if (useDatabase)
