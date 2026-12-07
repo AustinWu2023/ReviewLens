@@ -44,14 +44,54 @@ public sealed class CreateReviewHandler(
     /// <param name="trace">不為 null 時記錄處理過程（例如送給 LLM 的官方片段），供除錯與評估使用。</param>
     public async Task<ReviewDetails> HandleAsync(CreateReviewCommand command, ReviewTrace? trace, CancellationToken cancellationToken)
     {
+        var createdAt = timeProvider.GetUtcNow();
+        var analysis = await analyzer.AnalyzeAsync(command.FileName, command.Code, cancellationToken);
+        return await ReviewAsync(command, analysis, createdAt, trace, cancellationToken);
+    }
+
+    /// <summary>
+    /// 一次審查多個檔案：Roslyn 以同一個 Compilation 分析（彼此的型別都能解析），之後每個檔案各自查官方引用、
+    /// 請 LLM 提供建議，並各建立一筆 Review。結果依檔案順序回傳。
+    /// </summary>
+    /// <param name="traces">不為 null 時，依檔案順序各記錄一份處理過程；數量必須與檔案數相同。</param>
+    public async Task<IReadOnlyList<ReviewDetails>> HandleAsync(
+        CreateReviewBatchCommand command, IReadOnlyList<ReviewTrace>? traces, CancellationToken cancellationToken)
+    {
+        if (traces is not null && traces.Count != command.Files.Count)
+        {
+            throw new ArgumentException("traces 的數量必須與檔案數相同。", nameof(traces));
+        }
+
+        var createdAt = timeProvider.GetUtcNow();
+        var analyses = await analyzer.AnalyzeAsync(command.Files.Select(f => new SourceFile(f.FileName, f.Code)).ToList(), cancellationToken);
+
+        // 依序處理：LLM 一次只處理一個請求（本機 Ollama），平行送出只會排隊。
+        var reviews = new List<ReviewDetails>(command.Files.Count);
+        for (var i = 0; i < command.Files.Count; i++)
+        {
+            var file = command.Files[i];
+            reviews.Add(await ReviewAsync(
+                new CreateReviewCommand(file.FileName, file.Code, command.TargetFramework, file.ChangedLines),
+                analyses[i],
+                createdAt,
+                traces?[i],
+                cancellationToken));
+        }
+
+        return reviews;
+    }
+
+    /// <summary>以分析結果完成一個檔案的 Review：套用異動範圍、查官方引用、請 LLM 提供建議，然後保存。</summary>
+    private async Task<ReviewDetails> ReviewAsync(
+        CreateReviewCommand command, CodeAnalysisResult fullAnalysis, DateTimeOffset createdAt, ReviewTrace? trace, CancellationToken cancellationToken)
+    {
         var review = CodeReview.Create(
             SourceFileName.Create(command.FileName),
             command.TargetFramework,
             ContentHash.Compute(command.Code),
-            timeProvider.GetUtcNow(),
+            createdAt,
             "分析中。");
 
-        var fullAnalysis = await analyzer.AnalyzeAsync(command.FileName, command.Code, cancellationToken);
         var (analysis, scopeNote) = ApplyScope(fullAnalysis, command.ChangedLines);
         var references = await referenceFinder.FindAsync(analysis.Diagnostics, cancellationToken);
 
@@ -240,7 +280,7 @@ public sealed class CreateReviewHandler(
 
         if (analysis.SkippedDiagnostics > 0)
         {
-            summary += $"另有 {analysis.SkippedDiagnostics} 項診斷因單檔分析缺少參考（例如其他檔案的型別、Source Generator 產生的程式碼）而略過。";
+            summary += $"另有 {analysis.SkippedDiagnostics} 項診斷因缺少參考（例如沒有一起提交的其他檔案的型別、Source Generator 產生的程式碼）而略過。";
         }
 
         if (references.FailedLookups > 0)

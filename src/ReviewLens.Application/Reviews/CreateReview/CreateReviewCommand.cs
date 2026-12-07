@@ -8,6 +8,15 @@ public sealed record CreateReviewCommand(
     string? TargetFramework,
     IReadOnlyList<ChangedLineRange>? ChangedLines = null);
 
+/// <summary>一次審查多個檔案的輸入：所有檔案一起分析（彼此的型別都能解析），每個檔案各建立一筆 Review。</summary>
+/// <param name="Files">要審查的檔案，依這個順序回傳結果。</param>
+/// <param name="TargetFramework">所有檔案共用的目標框架。</param>
+public sealed record CreateReviewBatchCommand(IReadOnlyList<ReviewFileInput> Files, string? TargetFramework);
+
+/// <summary>批次中的單一檔案。</summary>
+/// <param name="ChangedLines">只審查這些行；null 表示審查整個檔案。</param>
+public sealed record ReviewFileInput(string FileName, string Code, IReadOnlyList<ChangedLineRange>? ChangedLines = null);
+
 /// <summary>異動的行號範圍（從 1 開始，含頭尾）。</summary>
 public sealed record ChangedLineRange(int Start, int End)
 {

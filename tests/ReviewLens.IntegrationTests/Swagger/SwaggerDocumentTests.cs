@@ -31,7 +31,7 @@ public sealed class SwaggerDocumentTests(ApiFactory factory) : IClassFixture<Api
 
         // operationId 會被用來產生前端 / SDK 的呼叫方法名稱，不應隨命名空間或資料夾改變。
         Assert.Equal(
-            ["CreateReviewEndpoint", "GetReviewEndpoint", "HealthEndpoint", "ImportDocumentEndpoint", "SearchKnowledgeEndpoint"],
+            ["CreateReviewBatchEndpoint", "CreateReviewEndpoint", "GetReviewEndpoint", "HealthEndpoint", "ImportDocumentEndpoint", "SearchKnowledgeEndpoint"],
             operationIds);
     }
 }

@@ -15,7 +15,7 @@ public sealed record CreateReviewRequest(
     string? TargetFramework,
     IReadOnlyList<ChangedLineRange>? ChangedLines = null,
     [property: QueryParam] bool Debug = false,
-    [property: QueryParam] ReviewFormat Format = ReviewFormat.Json);
+    [property: QueryParam] ReviewFormat Format = ReviewFormat.Json) : IReviewFileInput;
 
 /// <summary>異動的行號範圍，從 1 開始，含頭尾。</summary>
 /// <param name="Start">起始行號。</param>

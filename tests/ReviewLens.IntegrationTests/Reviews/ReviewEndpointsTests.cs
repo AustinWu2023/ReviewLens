@@ -181,7 +181,7 @@ public sealed class ReviewEndpointsTests(ApiFactory factory) : IClassFixture<Api
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
         Assert.Equal("utf-8", response.Content.Headers.ContentType?.CharSet);
-        Assert.Equal(ReviewLens.Api.Reviews.CreateReview.ReviewHtmlReport.ContentSecurityPolicy, Header(response, "Content-Security-Policy"));
+        Assert.Equal(ReviewLens.Api.Reviews.ReviewHtmlReport.ContentSecurityPolicy, Header(response, "Content-Security-Policy"));
         Assert.Equal("nosniff", Header(response, "X-Content-Type-Options"));
         Assert.Matches("/api/reviews/[0-9a-f-]{36}$", response.Headers.Location?.ToString());
 
