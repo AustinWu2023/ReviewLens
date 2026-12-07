@@ -60,11 +60,8 @@ public sealed class CreateReviewEndpoint(CreateReviewHandler handler, IConfigura
     /// <summary>201 Created 加上 Location（同 JSON），內容為 HTML 報告；以 CSP 禁止 script，避免程式碼或 AI 內容被當成 HTML 執行。</summary>
     private async Task SendHtmlReportAsync(ReviewResponse response, CreateReviewRequest req, CancellationToken ct)
     {
-        var headers = HttpContext.Response.Headers;
-        headers.Location = $"/api/reviews/{response.ReviewId}";
-        headers.ContentSecurityPolicy = ReviewHtmlReport.ContentSecurityPolicy;
-        headers.XContentTypeOptions = "nosniff";
-        headers["Referrer-Policy"] = "no-referrer";
+        HttpContext.Response.Headers.Location = $"/api/reviews/{response.ReviewId}";
+        HttpContext.Response.Headers.ApplyHtmlReportHeaders();
 
         await Send.StringAsync(
             ReviewHtmlReport.Render(response, req.Code, req.ChangedLines),

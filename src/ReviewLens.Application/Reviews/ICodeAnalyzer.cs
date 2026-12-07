@@ -2,15 +2,24 @@ using DomainReviews = ReviewLens.Domain.Reviews;
 
 namespace ReviewLens.Application.Reviews;
 
-/// <summary>靜態分析使用者提交的單一 C# 檔案；只分析，不執行程式碼。</summary>
+/// <summary>靜態分析使用者提交的 C# 檔案；只分析，不執行程式碼。</summary>
 public interface ICodeAnalyzer
 {
+    /// <summary>一起分析多個檔案：同一個 Compilation，彼此的型別都能解析；結果依檔案順序回傳，每個檔案各一筆。</summary>
+    Task<IReadOnlyList<CodeAnalysisResult>> AnalyzeAsync(IReadOnlyList<SourceFile> files, CancellationToken cancellationToken);
+
+    /// <summary>只分析單一檔案。</summary>
     Task<CodeAnalysisResult> AnalyzeAsync(string fileName, string code, CancellationToken cancellationToken);
 }
 
+/// <summary>要分析的 C# 檔案。</summary>
+/// <param name="FileName">檔案名稱（不含路徑）。</param>
+/// <param name="Code">原始碼。</param>
+public sealed record SourceFile(string FileName, string Code);
+
 /// <summary>靜態分析結果。</summary>
 /// <param name="Diagnostics">可確認的診斷，依行號排序。</param>
-/// <param name="SkippedDiagnostics">因單檔分析缺少參考（例如找不到其他檔案的型別）而略過的診斷數。</param>
+/// <param name="SkippedDiagnostics">因缺少參考（例如沒有一起提交的其他檔案的型別）而略過的診斷數。</param>
 /// <param name="Declarations">檔案中宣告的型別與方法，用來確認 AI 對名稱的說法（例如名稱已經是複數）。</param>
 public sealed record CodeAnalysisResult(
     IReadOnlyList<CodeDiagnostic> Diagnostics,

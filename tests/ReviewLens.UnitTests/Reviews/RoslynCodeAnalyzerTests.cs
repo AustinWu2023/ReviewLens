@@ -249,6 +249,77 @@ public sealed class RoslynCodeAnalyzerTests
         Assert.True(result.SkippedDiagnostics > 0);
     }
 
+    private const string OrderServiceCode = """
+        namespace Shop;
+
+        public sealed class OrderService(IOrderRepository repository)
+        {
+            public int PendingCount()
+            {
+                int count = repository.CountPending();
+                return count;
+            }
+        }
+        """;
+
+    private const string OrderRepositoryCode = """
+        namespace Shop;
+
+        public interface IOrderRepository
+        {
+            string CountPending();
+        }
+        """;
+
+    [Fact]
+    public async Task FilesAnalyzedTogether_ResolveEachOthersTypes_AndReportErrorsSingleFileAnalysisSkips()
+    {
+        // 單檔分析看不到 IOrderRepository：回傳 string 卻指定給 int 的錯誤無法判斷，只能當成缺少參考而略過。
+        var alone = await Analyzer.AnalyzeAsync("OrderService.cs", OrderServiceCode, CancellationToken.None);
+        Assert.DoesNotContain(alone.Diagnostics, d => d.Id == "CS0029");
+        Assert.True(alone.SkippedDiagnostics > 0);
+
+        var together = await Analyzer.AnalyzeAsync(
+            [new SourceFile("OrderService.cs", OrderServiceCode), new SourceFile("IOrderRepository.cs", OrderRepositoryCode)],
+            CancellationToken.None);
+
+        Assert.Equal(2, together.Count);
+        var error = Assert.Single(together[0].Diagnostics);
+        Assert.Equal(("CS0029", 7), (error.Id, error.StartLine));
+        Assert.Equal(0, together[0].SkippedDiagnostics);
+        Assert.Empty(together[1].Diagnostics);
+    }
+
+    [Fact]
+    public async Task PartialClassAcrossFiles_IsResolved()
+    {
+        var results = await Analyzer.AnalyzeAsync(
+            [
+                new SourceFile("Order.cs", "namespace Shop;\n\npublic sealed partial class Order\n{\n    public decimal Total => Price * Quantity;\n}"),
+                new SourceFile("Order.Fields.cs", "namespace Shop;\n\npublic sealed partial class Order\n{\n    public decimal Price { get; init; }\n\n    public int Quantity { get; init; }\n}"),
+            ],
+            CancellationToken.None);
+
+        Assert.All(results, result => Assert.Empty(result.Diagnostics));
+        Assert.All(results, result => Assert.Equal(0, result.SkippedDiagnostics));
+    }
+
+    [Fact]
+    public async Task FilesAnalyzedTogether_EachDiagnosticAndDeclarationBelongsToItsOwnFile()
+    {
+        var results = await Analyzer.AnalyzeAsync(
+            [
+                new SourceFile("A.cs", "public sealed class A\n{\n}"),
+                new SourceFile("B.cs", "public sealed class B\n{\n    public async void Save() => await Task.Delay(1);\n}"),
+            ],
+            CancellationToken.None);
+
+        Assert.DoesNotContain(results[0].Diagnostics, d => d.Id == "RL0001");
+        Assert.Contains(results[1].Diagnostics, d => d.Id == "RL0001" && d.StartLine == 3);
+        Assert.Equal(["A"], results[0].Declarations.Where(d => d.Kind == DeclarationKind.Type).Select(d => d.Name));
+        Assert.Equal(["B"], results[1].Declarations.Where(d => d.Kind == DeclarationKind.Type).Select(d => d.Name));
+    }
+
     [Fact]
     public async Task SourceGeneratedPartialMembers_AreSkipped_ButOtherMissingImplementationsAreReported()
     {

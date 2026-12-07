@@ -167,6 +167,50 @@ public sealed partial class ReviewHtmlReportTests
         Assert.DoesNotContain(" style=", html, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void RenderBatch_HasTableOfContents_AndUniqueAnchorsPerFile()
+    {
+        var first = Review(Finding(2, 2, FindingSeverity.Warning, "RL0001", "async void", null)) with { FileName = "A.cs" };
+        var second = Review(Finding(2, 2, FindingSeverity.Error, "CS0029", "型別不符", null)) with { FileName = "B.cs", ReviewId = Guid.NewGuid() };
+        var batch = new ReviewLens.Api.Reviews.CreateReviewBatch.ReviewBatchResponse("共 2 個檔案。", [first, second]);
+
+        var html = ReviewHtmlReport.Render(batch, [("a\nb\nc", null), ("x\ny", [new ChangedLineRange(2, 2)])]);
+
+        Assert.Contains("<title>Code Review：2 個檔案</title>", html);
+        Assert.Contains("<a href=\"#f1-file\">A.cs</a>（1 項問題）", html);
+        Assert.Contains("<a href=\"#f2-file\">B.cs</a>（1 項問題）", html);
+        Assert.Contains("<a href=\"#f2-L2\">第 2 行</a>", html);
+        Assert.Contains("<tr id=\"f2-L2\" class=\"changed hit-error\">", html);
+
+        // 同一頁中的 id 不重複。
+        var ids = IdAttribute().Matches(html).Select(m => m.Groups[1].Value).ToList();
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+        Assert.Equal(5, Regex.Count(html, "<tr id=\"f[12]-L\\d+\""));
+    }
+
+    [Theory]
+    [MemberData(nameof(PayloadData))]
+    public void RenderBatch_EncodesPayloadInEveryFile(string payload)
+    {
+        var batch = new ReviewLens.Api.Reviews.CreateReviewBatch.ReviewBatchResponse(payload,
+        [
+            Review() with { FileName = payload },
+            Review(new FindingResponse(1, 1, FindingSeverity.Error, payload, payload, payload, payload, FindingSource.NeedsHumanReview, [])) with { FileName = "B.cs" },
+        ]);
+
+        var html = ReviewHtmlReport.Render(batch, [($"// {payload}", null), ("class B { }", null)]);
+
+        AssertEncoded(html, payload);
+    }
+
+    [Fact]
+    public void RenderBatch_WithMismatchedFiles_Throws()
+    {
+        var batch = new ReviewLens.Api.Reviews.CreateReviewBatch.ReviewBatchResponse("x", [Review()]);
+
+        Assert.Throws<ArgumentException>(() => ReviewHtmlReport.Render(batch, []));
+    }
+
     /// <summary>原始 payload 不出現在輸出中、而是以字元參照出現，且整份文件沒有任何 script、事件屬性或多出來的標籤。</summary>
     private static void AssertEncoded(string html, string payload)
     {
@@ -178,7 +222,7 @@ public sealed partial class ReviewHtmlReportTests
         Assert.DoesNotContain("<iframe", html, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("<!--", html, StringComparison.Ordinal);
         Assert.Single(StyleBlock().Matches(html));
-        Assert.Equal(1, Regex.Count(html, "</table>"));
+        Assert.Equal(Regex.Count(html, "<table"), Regex.Count(html, "</table>"));
     }
 
     private static ReviewResponse Review(params FindingResponse[] findings) => new(
@@ -197,6 +241,9 @@ public sealed partial class ReviewHtmlReportTests
 
     [GeneratedRegex("<tr id=\"L\\d+\"")]
     private static partial Regex LineRow();
+
+    [GeneratedRegex(" id=\"([^\"]+)\"")]
+    private static partial Regex IdAttribute();
 
     [GeneratedRegex("<style>(.*?)</style>", RegexOptions.Singleline)]
     private static partial Regex StyleBlock();

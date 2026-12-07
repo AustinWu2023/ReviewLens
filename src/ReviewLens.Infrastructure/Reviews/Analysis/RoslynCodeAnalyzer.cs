@@ -102,25 +102,38 @@ public sealed class RoslynCodeAnalyzer : ICodeAnalyzer
     /// <summary>已載入的分析器數量（含自訂規則），用於確認官方分析器確實載入。</summary>
     public int AnalyzerCount => _analyzers.Value.Length;
 
-    public async Task<CodeAnalysisResult> AnalyzeAsync(string fileName, string code, CancellationToken cancellationToken)
+    public async Task<CodeAnalysisResult> AnalyzeAsync(string fileName, string code, CancellationToken cancellationToken) =>
+        (await AnalyzeAsync([new SourceFile(fileName, code)], cancellationToken).ConfigureAwait(false))[0];
+
+    public async Task<IReadOnlyList<CodeAnalysisResult>> AnalyzeAsync(IReadOnlyList<SourceFile> files, CancellationToken cancellationToken)
     {
-        var tree = CSharpSyntaxTree.ParseText(code, ParseOptions, path: fileName, cancellationToken: cancellationToken);
+        // 同時提交的檔案放進同一個 Compilation：彼此的型別（包含 partial 類別的其他部分）都能解析。
+        var trees = files
+            .Select(file => CSharpSyntaxTree.ParseText(file.Code, ParseOptions, path: file.FileName, cancellationToken: cancellationToken))
+            .ToList();
         var globalUsings = CSharpSyntaxTree.ParseText(ImplicitUsings, ParseOptions, path: "ImplicitUsings.g.cs", cancellationToken: cancellationToken);
 
-        // 單檔分析看不到專案的 Nullable 設定：只開啟註記，讓 string? 不會產生 CS8632 誤報，
+        // 看不到專案的 Nullable 設定：只開啟註記，讓 string? 不會產生 CS8632 誤報，
         // 但不回報 null 警告（例如 CS8602），以免對沒有開啟 Nullable 的專案誤報。
         // 有頂層陳述式（Program.cs）時以可執行檔編譯，否則必然出現 CS8805。
-        var outputKind = tree.GetRoot(cancellationToken).ChildNodes().OfType<GlobalStatementSyntax>().Any()
+        var outputKind = trees.Any(tree => tree.GetRoot(cancellationToken).ChildNodes().OfType<GlobalStatementSyntax>().Any())
             ? OutputKind.ConsoleApplication
             : OutputKind.DynamicallyLinkedLibrary;
         var options = new CSharpCompilationOptions(outputKind)
             .WithNullableContextOptions(NullableContextOptions.Annotations)
             .WithSpecificDiagnosticOptions(EnabledRules);
 
-        var compilation = CSharpCompilation.Create("ReviewLensSubmission", [globalUsings, tree], _references.Value, options);
+        var compilation = CSharpCompilation.Create("ReviewLensSubmission", [globalUsings, .. trees], _references.Value, options);
         var withAnalyzers = compilation.WithAnalyzers(_analyzers.Value, new AnalyzerOptions([]));
         var all = await withAnalyzers.GetAllDiagnosticsAsync(cancellationToken);
 
+        return trees.Select(tree => AnalyzeTree(compilation, tree, all, cancellationToken)).ToList();
+    }
+
+    /// <summary>只取這個檔案的診斷，略過缺少參考造成的診斷，並找出檔案中的宣告。</summary>
+    private static CodeAnalysisResult AnalyzeTree(
+        CSharpCompilation compilation, SyntaxTree tree, ImmutableArray<Diagnostic> all, CancellationToken cancellationToken)
+    {
         var diagnostics = new List<CodeDiagnostic>();
         var skipped = 0;
         var model = compilation.GetSemanticModel(tree);

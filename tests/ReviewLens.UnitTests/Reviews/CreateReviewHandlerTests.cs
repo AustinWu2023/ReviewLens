@@ -286,14 +286,84 @@ public sealed class CreateReviewHandlerTests
             "AI。");
 
         Assert.Equal(
-            "Roslyn 分析完成，共 2 項（Error 1、Warning 1、Info 0）。另有 3 項診斷因單檔分析缺少參考（例如其他檔案的型別、Source Generator 產生的程式碼）而略過。AI。",
+            "Roslyn 分析完成，共 2 項（Error 1、Warning 1、Info 0）。另有 3 項診斷因缺少參考（例如沒有一起提交的其他檔案的型別、Source Generator 產生的程式碼）而略過。AI。",
             summary);
     }
 
+    private static readonly CreateReviewBatchCommand Batch = new(
+        [
+            new ReviewFileInput("A.cs", "line1\nline2\nline3\nline4\nline5"),
+            new ReviewFileInput("B.cs", "line1\nline2\nline3\nline4\nline5", [new ChangedLineRange(1, 3)]),
+        ],
+        "net10.0");
+
+    [Fact]
+    public async Task Batch_AnalyzesAllFilesTogether_AndCreatesOneReviewPerFile()
+    {
+        var analyzer = new FakeAnalyzer([Diagnostic("CA2000", line: 2), Diagnostic("CA1822", line: 5)]);
+        var handler = Handler([], new FakeRetriever(), analyzer: analyzer);
+
+        var reviews = await handler.HandleAsync(Batch, traces: null, CancellationToken.None);
+
+        // 只呼叫一次分析器，所有檔案一起分析。
+        var together = Assert.Single(analyzer.AnalyzedTogether);
+        Assert.Equal(["A.cs", "B.cs"], together.Select(f => f.FileName));
+
+        Assert.Equal(["A.cs", "B.cs"], reviews.Select(r => r.FileName));
+        Assert.Equal(2, reviews.Select(r => r.Id).Distinct().Count());
+        Assert.All(reviews, r => Assert.Equal("net10.0", r.TargetFramework));
+        Assert.All(reviews, r => Assert.Equal(ReviewStatus.Completed, r.Status));
+
+        // 異動行只套用在指定的檔案上。
+        Assert.Equal(2, reviews[0].Findings.Count);
+        Assert.Equal("CA2000", Assert.Single(reviews[1].Findings).DiagnosticId);
+        Assert.Contains("只審查異動的 3 行", reviews[1].Summary);
+        Assert.DoesNotContain("只審查異動", reviews[0].Summary);
+    }
+
+    [Fact]
+    public async Task Batch_AsksTheAdvisorForEachFile()
+    {
+        var files = new List<string>();
+        var advisor = new FakeAdvisor(request =>
+        {
+            files.Add(request.FileName);
+            return new ReviewAdvice([new DiagnosticSuggestion("D1", $"{request.FileName} 的建議")], []);
+        });
+        var handler = Handler([Diagnostic("CA2000", line: 2)], new FakeRetriever(), advisor);
+
+        var reviews = await handler.HandleAsync(Batch, traces: null, CancellationToken.None);
+
+        Assert.Equal(["A.cs", "B.cs"], files);
+        Assert.Equal("A.cs 的建議", reviews[0].Findings[0].Suggestion);
+        Assert.Equal("B.cs 的建議", reviews[1].Findings[0].Suggestion);
+    }
+
+    [Fact]
+    public async Task Batch_WithTraces_RecordsEachFileSeparately()
+    {
+        var advisor = new FakeAdvisor(_ => new ReviewAdvice([], []));
+        var handler = Handler([Diagnostic("CA2000", line: 2)], new FakeRetriever(), advisor);
+        ReviewTrace[] traces = [new(), new()];
+
+        await handler.HandleAsync(Batch, traces, CancellationToken.None);
+
+        Assert.All(traces, trace => Assert.NotEmpty(trace.Evidence));
+    }
+
+    [Fact]
+    public async Task Batch_WithWrongNumberOfTraces_Throws()
+    {
+        var handler = Handler([], new FakeRetriever());
+
+        await Assert.ThrowsAsync<ArgumentException>(() => handler.HandleAsync(Batch, [new ReviewTrace()], CancellationToken.None));
+    }
+
     private static CreateReviewHandler Handler(
-        IReadOnlyList<CodeDiagnostic> diagnostics, FakeRetriever retriever, IReviewAdvisor? advisor = null, FakeSelector? selector = null) => new(
+        IReadOnlyList<CodeDiagnostic> diagnostics, FakeRetriever retriever, IReviewAdvisor? advisor = null, FakeSelector? selector = null,
+        FakeAnalyzer? analyzer = null) => new(
         new InMemoryReviewRepository(),
-        new FakeAnalyzer(diagnostics),
+        analyzer ?? new FakeAnalyzer(diagnostics),
         new GuidelineReferenceFinder(retriever, selector: selector, sectionCatalog: selector),
         new CitationVerifier(),
         TimeProvider.System,
@@ -327,6 +397,15 @@ public sealed class CreateReviewHandlerTests
     {
         public Task<CodeAnalysisResult> AnalyzeAsync(string fileName, string code, CancellationToken cancellationToken) =>
             Task.FromResult(new CodeAnalysisResult(diagnostics, 0, []));
+
+        /// <summary>每個檔案都回傳同樣的診斷；記錄收到的檔案，確認是一起分析的。</summary>
+        public Task<IReadOnlyList<CodeAnalysisResult>> AnalyzeAsync(IReadOnlyList<SourceFile> files, CancellationToken cancellationToken)
+        {
+            AnalyzedTogether.Add(files);
+            return Task.FromResult<IReadOnlyList<CodeAnalysisResult>>(files.Select(_ => new CodeAnalysisResult(diagnostics, 0, [])).ToList());
+        }
+
+        public List<IReadOnlyList<SourceFile>> AnalyzedTogether { get; } = [];
     }
 
     private sealed class FakeAdvisor(
