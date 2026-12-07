@@ -9,7 +9,7 @@
 
 以 Microsoft 官方 .NET 文件為知識來源，結合 Roslyn 靜態分析與本機 LLM（Ollama）的 **C# AI Code Review 系統**。所有元件都可以在本機執行，程式碼不需要送到外部服務。
 
-> **開發狀態**：Phase 1～4 完成，Phase 5（測試與交付）進行中。目前一次只能 Review 一個 C# 檔案，見[限制](#限制)。
+> **開發狀態**：Phase 1～4 完成，Phase 5（測試與交付）進行中。一次可審查一個 C# 檔案，或一起提交最多 20 個檔案（可附上 `.csproj` 與 `.editorconfig`）；不是完整的 Solution 分析，見[限制](#限制)。
 
 | 指標 | 結果 | 說明 |
 | --- | --- | --- |
@@ -27,7 +27,8 @@
 | 目的 | 建議閱讀順序 |
 | --- | --- |
 | 第一次啟動 | [適用範圍](#適用範圍) → [快速開始](#快速開始) → [建立 Code Review](#建立-code-review) |
-| 串接 API | [API](#api) → [建立 Code Review](#建立-code-review) → [只審查異動](#只審查異動) |
+| 串接 API | [API](#api) → [建立 Code Review](#建立-code-review) → [一次審查多個檔案](#一次審查多個檔案) → [專案設定](#專案設定projectfileeditorconfig) |
+| 審查 Git 異動或 Pull Request | [只審查異動](#只審查異動)（`scripts/review-changes.sh`：HTML 報告、`--post-pr` 留言到 GitHub PR） |
 | 了解 RAG 品質 | [運作方式](#運作方式) → [檢索評估](#檢索評估) → [Review 評估](#review-評估) |
 | 參與開發 | [技術堆疊與架構](#技術堆疊與架構) → [專案結構](#專案結構) → [測試](#測試) → [開發流程](#開發流程) |
 | 評估是否能給團隊使用 | 先看上方指標，再看[限制](#限制)與[Roadmap](#roadmap-與未來改善方向)；一次最多分析 20 個一起提交的檔案，不是完整 Solution 分析 |
@@ -68,7 +69,7 @@
 
 摘要只由 Roslyn 已確認的診斷產生。LLM 的部分見 [LLM 改善建議與規範檢查](docs/llm-review.md)。
 
-**第一版（MVP）範圍外**：自動修改或執行使用者的程式碼、跨專案的完整 Solution 分析、GitHub PR 自動留言、多租戶與權限系統。
+**第一版（MVP）範圍外**：自動修改或執行使用者的程式碼、跨專案的完整 Solution 分析、由伺服器自動在 Pull Request 留言（目前可用 `scripts/review-changes.sh --post-pr` 在本機執行後留言）、多租戶與權限系統。
 
 ## 適用範圍
 
@@ -252,8 +253,8 @@ docker compose down -v   # 刪除容器與資料
 
 | Method | Route | 說明 |
 | --- | --- | --- |
-| `POST` | `/api/reviews` | 提交 C# 原始碼，回傳附官方引用與改善建議的 Code Review（201 與 Location）；`format=html` 時回傳 [HTML 報告](#html-報告formathtml) |
-| `POST` | `/api/reviews/batch` | 一次提交多個 C# 檔案（同一個專案），一起分析，每個檔案各一筆 Review；`format=html` 時回傳一份 HTML 報告 |
+| `POST` | `/api/reviews` | 提交 C# 原始碼，回傳附官方引用與改善建議的 Code Review（201 與 Location）；可附上 [`.csproj` 與 `.editorconfig`](#專案設定projectfileeditorconfig)；`format=html` 時回傳 [HTML 報告](#html-報告formathtml) |
+| `POST` | `/api/reviews/batch` | 一次提交多個 C# 檔案（同一個專案），一起分析，每個檔案各一筆 Review；可附上 `.csproj` 與 `.editorconfig`；`format=html` 時回傳一份 HTML 報告 |
 | `GET` | `/api/reviews/{id}` | 取得 Code Review，找不到回 404 |
 | `POST` | `/api/knowledge/import` | 匯入 Markdown 文件到知識庫（切塊並產生向量） |
 | `GET` | `/api/knowledge/search` | 查詢知識庫 Top-K 片段與來源 |
@@ -620,7 +621,7 @@ scripts/run-review-demo.sh http://localhost:5080
 flowchart TB
     subgraph API["ReviewLens.Api"]
         direction LR
-        A1["Reviews<br/>CreateReview · GetReview"]
+        A1["Reviews<br/>CreateReview · CreateReviewBatch<br/>GetReview"]
         A2["Knowledge<br/>ImportDocument · SearchKnowledge"]
         A3["Health"]
         A1 ~~~ A2 ~~~ A3
@@ -763,7 +764,7 @@ flowchart LR
 | `.editorconfig` 與專案設定 | 選用的 [`projectFile`、`editorConfig`](#專案設定projectfileeditorconfig) 只當文字解析：不執行 MSBuild，不讀取 `Directory.Build.props`、`Condition` 與 `$(...)`；沒有提交時，Nullable 只開啟註記、隱含 `using` 為一般專案的那一組、規則嚴重程度固定 | 定義在 `Directory.Build.props` 或有條件的設定不會套用；`.editorconfig` 中指定子資料夾的區段不會套用；沒有提交 `.csproj` 時不回報可能為 null 的警告（例如 CS8602） |
 | 規則範圍 | 編譯器、NetAnalyzers（CA 規則）與 ReviewLens 自訂規則（RL0001、RL1001～RL1008、RL2001～RL2011、RL3001～RL3005、RL4001、RL5001） | 不含 IDE 程式碼樣式規則（IDExxxx）；命名大小寫只涵蓋介面、型別、方法／屬性／事件、參數與欄位，不檢查區域變數 |
 | 程式碼長度 | 上限 100,000 字元；超過 24,000 字元時只做 Roslyn 分析與官方引用 | 很長的檔案不會有 AI 改善建議（實際專案約 3% 的檔案） |
-| 審查範圍 | 可用 `changedLines` 只審查異動行，但仍需提交整個檔案 | 多檔 Review 可一次送出整個 Pull Request 的異動檔（最多 20 個、總長 300,000 字元）；`scripts/review-changes.sh` 超過上限時自動分批，不同批之間看不到彼此的型別 |
+| 審查範圍 | 可用 `changedLines` 只審查異動行，但仍需提交整個檔案 | 多檔 Review 可一次送出整個 Pull Request 的異動檔（最多 20 個、總長 300,000 字元）；`scripts/review-changes.sh` 超過上限時自動分批（不同專案的檔案也分在不同批），不同批之間看不到彼此的型別 |
 | 處理時間 | 同步處理，檔案依序完成 | 開啟 AI 時每個檔案約 15 秒，20 個檔案的請求可能需要數分鐘；需要時應拉長呼叫端的逾時 |
 
 ## Roadmap 與未來改善方向
@@ -781,13 +782,13 @@ flowchart LR
 | 方向 | 項目 | 說明 |
 | --- | --- | --- |
 | 分析範圍 | 完整專案分析 | 以 Roslyn Workspace（`MSBuildWorkspace`）載入 `.csproj`／`.sln`，大部分[限制](#限制)都能一併解決 |
-| 分析範圍 | 套用 `.editorconfig`、擴充規則 | 團隊設定優先於預設規則；加入 IDE 程式碼樣式分析器（例如 IDE1006） |
+| 分析範圍 | 擴充規則、更完整的專案設定 | 加入 IDE 程式碼樣式分析器（例如 IDE1006）；讀取 `Directory.Build.props`，`.editorconfig` 依檔案路徑套用（目前已可提交 `.csproj` 與 `.editorconfig`，見[專案設定](#專案設定projectfileeditorconfig)） |
 | Review 品質 | 降低規範誤用 | 剩下的誤報大多是可以當名詞也可以當動詞的單字（`Download`、`ExpiresAt`）；處理前需要先定好判斷原則（例如以 .NET API 的實際命名為依據），避免看到結果才調整 |
 | Review 品質 | 預設開啟規範檢查 | 誤報率穩定 ≤ 5% 後預設開啟 AI 額外問題，並讓它參與「有沒有問題」的判定；每次調整都需要另一批未參與調整的驗證案例 |
 | 知識庫與檢索 | 擴充官方文件與檢索評估 | 加入更多 CA 規則頁與設計指南；加入由 Roslyn 診斷實際產生的查詢，文件變多後重新比較 Hybrid 並評估 Reranking |
 | 效能與整合 | 縮短 LLM 耗時、非同步 Review | 縮短每條檢查的輸出、只為重要的診斷產生建議；大檔案先回傳 `Pending`，在背景完成分析 |
 | 資安 | 權限漏洞 | 以完整專案分析讀取 `Program.cs` 的全域授權政策，才能判斷 Controller 沒有 `[Authorize]` 是否真的開放存取；防偽 token（CSRF）的官方文件依 ASP.NET Core 版本重複多份，需要先處理版本區塊再收錄 |
-| 效能與整合 | PR 整合、容器化部署 | 對 Pull Request 的每個異動檔呼叫 API 並留言到對應行；把 API 也放進 Docker Compose |
+| 效能與整合 | PR 自動化、容器化部署 | 目前可在本機以 `scripts/review-changes.sh --post-pr` 留言到 GitHub PR；下一步是在 CI（GitHub Actions）自動執行，並支援 GitLab、Azure DevOps；把 API 也放進 Docker Compose |
 
 ## 知識來源與授權
 
