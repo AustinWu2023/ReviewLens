@@ -9,6 +9,8 @@
 #   --base <參考>    比較基準，預設 HEAD（例如 PR 的目標分支 origin/develop）
 #   --url <位址>     API 位址，預設 $REVIEWLENS_URL 或 http://localhost:5080
 #   --html <檔案>    改為輸出 HTML 報告到這個檔案（終端機只顯示摘要）；分成多批送出時，第 2 批起為 <檔名>-2.html…
+#   --post-pr [編號] 把問題留言到 GitHub PR 對應的行（一則 PR review，類型為 Comment）；不指定編號時用目前分支的 PR
+#   --dry-run        搭配 --post-pr：只顯示會留言的內容，不實際留言
 #   -h, --help       顯示說明
 #
 # 例：
@@ -17,12 +19,18 @@
 #   scripts/review-changes.sh --base origin/develop --html review.html && open review.html
 #   scripts/review-changes.sh src/Orders/OrderService.cs           # 只審查指定的檔案
 #   scripts/review-changes.sh src/Orders/OrderService.cs origin/develop   # 舊的用法：<檔案> [比較基準] [API 位址] 仍可使用
+#   scripts/review-changes.sh --post-pr --dry-run                  # 預覽要留言到目前分支 PR 的內容
+#   scripts/review-changes.sh --post-pr                            # 審查目前分支的 PR，並留言到對應的行
 #
 # 規則：
 #   - 只有刪除、沒有新增或修改的行的檔案不送出；尚未加入 Git 的新檔案審查整個檔案。
 #   - 超過 API 上限（每批 20 個檔案、總長 300,000 字元）或有同名檔案（不同資料夾的 Program.cs）時自動分批，
 #     同一批的檔案一起分析，不同批之間看不到彼此的型別。超過 100,000 字元的檔案略過。
-# 需要：git、curl、jq；API 必須已啟動。只使用 bash 3.2 的語法（macOS 內建的 /bin/bash）。
+#   - --post-pr：比較基準固定為 PR 目標分支與 HEAD 的 merge-base（與 GitHub 的 PR 差異相同），因此不能再指定 --base；
+#     本機 HEAD 必須與 PR 最新的 commit 相同，且沒有尚未 commit 的 .cs 修改（行號才會與 GitHub 上的一致），
+#     尚未加入 Git 的檔案不審查。重新執行時，已經留言過的問題（同一個檔案、規則與行號）不會重複留言。
+#     問題跨越多行時，留言標在範圍內第一個有異動的行。留言中的 @ 與 #數字 會加上零寬字元，避免通知使用者或連到 Issue。
+# 需要：git、curl、jq（--post-pr 另需已登入的 gh）；API 必須已啟動。只使用 bash 3.2 的語法（macOS 內建的 /bin/bash）。
 set -euo pipefail
 
 MAX_FILES=20
@@ -41,12 +49,21 @@ BASE="HEAD"
 BASE_URL="${REVIEWLENS_URL:-http://localhost:5080}"
 HTML=""
 FILES=()
+BASE_SET=false
+POST_PR=false
+PR_NUMBER=""
+DRY_RUN=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --base) [[ $# -ge 2 ]] || fail "--base 需要比較基準"; BASE="$2"; shift 2 ;;
+    --base) [[ $# -ge 2 ]] || fail "--base 需要比較基準"; BASE="$2"; BASE_SET=true; shift 2 ;;
     --url) [[ $# -ge 2 ]] || fail "--url 需要 API 位址"; BASE_URL="$2"; shift 2 ;;
     --html) [[ $# -ge 2 ]] || fail "--html 需要輸出檔名"; HTML="$2"; shift 2 ;;
+    --post-pr)
+      POST_PR=true
+      shift
+      if [[ $# -gt 0 && $1 =~ ^[0-9]+$ ]]; then PR_NUMBER="$1"; shift; fi ;;
+    --dry-run) DRY_RUN=true; shift ;;
     -h|--help) usage 0 ;;
     --) shift; FILES+=("$@"); break ;;
     -*) fail "不認得的選項：$1（--help 顯示說明）" ;;
@@ -58,12 +75,38 @@ while [[ $# -gt 0 ]]; do
         BASE_URL="$1"
       elif git rev-parse --verify --quiet "$1^{commit}" >/dev/null; then
         BASE="$1"
+        BASE_SET=true
       else
         fail "找不到檔案，也不是 Git 參考：$1"
       fi
       shift ;;
   esac
 done
+
+$DRY_RUN && ! $POST_PR && fail "--dry-run 只能搭配 --post-pr 使用"
+
+# --post-pr：確認 PR 的狀態，比較基準改為 PR 目標分支與 HEAD 的 merge-base（與 GitHub 顯示的 PR 差異相同）。
+if $POST_PR; then
+  [[ -z $HTML ]] || fail "--post-pr 不能與 --html 一起使用"
+  $BASE_SET && fail "--post-pr 會以 PR 的目標分支為比較基準，不能再指定比較基準"
+  command -v gh >/dev/null || fail "--post-pr 需要 gh（brew install gh）"
+  gh auth status >/dev/null 2>&1 || fail "gh 尚未登入（gh auth login）"
+
+  PR_JSON=$(gh pr view ${PR_NUMBER:+"$PR_NUMBER"} --json number,state,baseRefName,headRefOid,url 2>/dev/null) ||
+    fail "找不到 PR${PR_NUMBER:+ #$PR_NUMBER}（不指定編號時，目前的分支必須已經開 PR）"
+  PR_NUMBER=$(jq -r '.number' <<<"$PR_JSON")
+  PR_HEAD=$(jq -r '.headRefOid' <<<"$PR_JSON")
+  PR_BASE_REF=$(jq -r '.baseRefName' <<<"$PR_JSON")
+  [[ $(jq -r '.state' <<<"$PR_JSON") == OPEN ]] || fail "PR #$PR_NUMBER 不是開啟中的 PR"
+  [[ $(git rev-parse HEAD) == "$PR_HEAD" ]] ||
+    fail "本機 HEAD（$(git rev-parse --short HEAD)）與 PR #$PR_NUMBER 最新的 commit（${PR_HEAD:0:7}）不同：請先 push 或 pull，行號才會一致"
+  [[ -z $(git -C "$(git rev-parse --show-toplevel)" status --porcelain -- '*.cs') ]] ||
+    fail "有尚未 commit 或尚未加入 Git 的 .cs 檔案：留言的行號以 PR 的 commit 為準，請先 commit 或 stash"
+
+  git fetch -q origin "$PR_BASE_REF" || fail "無法取得 PR 的目標分支：origin/$PR_BASE_REF"
+  BASE=$(git merge-base "origin/$PR_BASE_REF" HEAD) || fail "找不到 origin/$PR_BASE_REF 與 HEAD 的 merge-base"
+  echo "PR #${PR_NUMBER}：$(jq -r '.url' <<<"$PR_JSON")（比較基準：origin/$PR_BASE_REF 的 merge-base ${BASE:0:7}）"
+fi
 
 git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null || fail "找不到比較基準：$BASE"
 BASE_URL="${BASE_URL%/}"
@@ -76,7 +119,10 @@ if [[ ${#FILES[@]} -eq 0 ]]; then
   TOP=$(git rev-parse --show-toplevel)
   while IFS= read -r path; do
     [[ -n $path ]] && FILES+=("$TOP/$path")
-  done < <({ git -C "$TOP" diff --name-only --diff-filter=d "$BASE" -- '*.cs'; git -C "$TOP" ls-files --others --exclude-standard -- '*.cs'; } | sort -u)
+  done < <({
+    git -C "$TOP" diff --name-only --diff-filter=d "$BASE" -- '*.cs'
+    $POST_PR || git -C "$TOP" ls-files --others --exclude-standard -- '*.cs'
+  } | sort -u)
   [[ ${#FILES[@]} -gt 0 ]] || { echo "與 ${BASE} 相比沒有新增或修改的 .cs 檔案。"; exit 0; }
 fi
 
@@ -115,6 +161,7 @@ for file in ${FILES[@]+"${FILES[@]}"}; do
       continue
     fi
   else
+    $POST_PR && fail "$shown 尚未加入 Git，不在 PR 中"
     warn "$shown 尚未加入 Git，審查整個檔案"
     ranges=null
   fi
@@ -205,3 +252,100 @@ if [[ -z $HTML ]]; then
   echo
   echo "共 ${FILE_TOTAL} 個檔案，${FINDINGS} 項問題。"
 fi
+
+$POST_PR || exit 0
+
+# ── 留言到 GitHub PR ──────────────────────────────────────────────────────────────
+# 每個問題一則行內留言，標在問題範圍內第一個有異動的行（GitHub 只接受 PR 差異中的行）。
+# 留言最後的隱藏標記 <!-- reviewlens:路徑:規則:起始-結束 --> 用來避免重新執行時重複留言。
+COMMENTS="$WORK/comments.jsonl"
+: > "$COMMENTS"
+MODEL=""
+for ((n = 1; n <= BATCH; n++)); do
+  jq -c --slurpfile entries "$WORK/batch-$n.jsonl" '
+    # 避免 @名稱 通知使用者、#數字 連到 Issue：在程式碼區段（反引號）之外插入零寬空格，顯示上看不出差別。
+    # 程式碼區段內 GitHub 本來就不會通知，也不加，以免複製出來的程式碼（例如 SQL 參數 @Name）多了看不見的字元。
+    def neutralize: split("`") | to_entries
+      | map(if .key % 2 == 0 then .value | gsub("@"; "@\u200b") | gsub("#(?<n>[0-9])"; "#\u200b\(.n)") else .value end)
+      | join("`");
+    def changed($ranges; $line): any($ranges[]; .start <= $line and $line <= .end);
+    def source_label: {"RoslynConfirmed": "Roslyn 確認", "GuidelineSupported": "AI・有官方依據", "NeedsHumanReview": "AI・需要人工確認"}[.] // .;
+    .reviews | to_entries[] | .key as $i | .value as $review | $entries[$i] as $entry |
+    $review.findings[] | . as $f |
+    ([range($f.startLine; $f.endLine + 1)] | map(select(changed($entry.changedLines // []; .))) | first) as $anchor |
+    (if $f.startLine == $f.endLine then "第 \($f.startLine) 行" else "第 \($f.startLine)-\($f.endLine) 行" end) as $lines |
+    "reviewlens:\($entry.path):\($f.diagnosticId // $f.source):\($f.startLine)-\($f.endLine)" as $key |
+    {
+      key: $key,
+      path: $entry.path,
+      line: $anchor,
+      model: $review.modelName,
+      summary: "[\($f.severity)] \($entry.path) \($lines) \($f.diagnosticId // "AI")：\($f.message)",
+      body: (
+        "**\($f.severity)** · `\($f.diagnosticId // "AI")` · \($f.source | source_label) · \($lines)\n\n" +
+        ($f.message | neutralize) +
+        (if $f.suggestion then "\n\n**建議**：" + ($f.suggestion | neutralize) else "" end) +
+        (if ($f.references | length) > 0
+         then "\n\n官方文件：" + ($f.references | map("[\(.title | neutralize)](\(.url))") | join("、"))
+         else "" end) +
+        "\n\n<!-- \($key) -->")
+    }' "$WORK/response-$n.json" >> "$COMMENTS"
+  MODEL=${MODEL:-$(jq -r '[.reviews[].modelName | select(. != null)] | first // empty' "$WORK/response-$n.json")}
+done
+
+# PR 上已經有的 ReviewLens 留言（以隱藏標記比對）。
+gh api --paginate "repos/{owner}/{repo}/pulls/$PR_NUMBER/comments" --jq '.[].body' > "$WORK/existing.txt" 2> "$WORK/gh-err.txt" ||
+  { cat "$WORK/gh-err.txt" >&2; fail "無法讀取 PR #${PR_NUMBER} 的留言"; }
+grep -oE '<!-- reviewlens:[^>]* -->' "$WORK/existing.txt" | sed -E 's/^<!-- (.*) -->$/\1/' | sort -u > "$WORK/existing-keys.txt" || true
+
+KNOWN='($existing | split("\n")) as $keys | (.key as $k | any($keys[]; . == $k))'
+jq -c --rawfile existing "$WORK/existing-keys.txt" "select(.line != null and ($KNOWN | not))" "$COMMENTS" > "$WORK/new.jsonl"
+jq -c --rawfile existing "$WORK/existing-keys.txt" "select(.line == null and ($KNOWN | not))" "$COMMENTS" > "$WORK/unplaced.jsonl"
+NEW=$(wc -l < "$WORK/new.jsonl" | tr -d ' ')
+UNPLACED=$(wc -l < "$WORK/unplaced.jsonl" | tr -d ' ')
+ALREADY=$(jq -c --rawfile existing "$WORK/existing-keys.txt" "select($KNOWN)" "$COMMENTS" | wc -l | tr -d ' ')
+
+echo
+echo "PR #${PR_NUMBER}：新的留言 ${NEW} 則，先前已留言 ${ALREADY} 則$([[ $UNPLACED -gt 0 ]] && echo "，無法標在異動行上 ${UNPLACED} 則（列在摘要中）" || true)。"
+if [[ $NEW -eq 0 && $UNPLACED -eq 0 ]]; then
+  echo "沒有需要新增的留言。"
+  exit 0
+fi
+
+jq -r '(if .line then "  → 留言在第 \(.line) 行：" else "  → 列在摘要中：" end) + .summary' "$WORK/new.jsonl" "$WORK/unplaced.jsonl"
+
+if $DRY_RUN; then
+  echo "（--dry-run：沒有留言）"
+  exit 0
+fi
+
+# 一則 PR review（COMMENT，不核准也不要求修改）：摘要加上所有行內留言。
+jq -n \
+  --arg commit "$PR_HEAD" \
+  --arg base "origin/$PR_BASE_REF" \
+  --arg baseSha "${BASE:0:7}" \
+  --arg model "$MODEL" \
+  --argjson files "$FILE_TOTAL" \
+  --argjson findings "$FINDINGS" \
+  --argjson already "$ALREADY" \
+  --slurpfile new "$WORK/new.jsonl" \
+  --slurpfile unplaced "$WORK/unplaced.jsonl" '
+  {
+    commit_id: $commit,
+    event: "COMMENT",
+    body: (
+      "### ReviewLens\n\n" +
+      "審查 \($files) 個異動的檔案，共 \($findings) 項問題；本次新增 \($new | length) 則留言" +
+      (if $already > 0 then "，先前已留言 \($already) 則" else "" end) + "。\n\n" +
+      "- 比較基準：`\($base)` 與 HEAD 的 merge-base（`\($baseSha)`）\n" +
+      "- " + (if $model != "" then "AI 模型：`\($model)`（AI 的說法與建議僅供參考）" else "只有 Roslyn 診斷（沒有 AI 建議）" end) +
+      (if ($unplaced | length) > 0
+       then "\n\n無法標在異動行上的問題：\n" + ($unplaced | map("- " + (.summary | gsub("@"; "@\u200b"))) | join("\n"))
+       else "" end) +
+      "\n\n<sub>由 ReviewLens 在本機執行後留言。</sub>"),
+    comments: ($new | map({path, line, side: "RIGHT", body}))
+  }' > "$WORK/review.json"
+
+gh api --method POST "repos/{owner}/{repo}/pulls/$PR_NUMBER/reviews" --input "$WORK/review.json" --jq '.html_url' > "$WORK/posted.txt" 2> "$WORK/gh-err.txt" ||
+  { cat "$WORK/gh-err.txt" >&2; fail "留言失敗（PR #${PR_NUMBER}）"; }
+echo "已留言：$(cat "$WORK/posted.txt")"
