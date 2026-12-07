@@ -1879,58 +1879,6 @@
       ]
     },
     {
-      "id": "clean-dedicated-lock",
-      "code": [
-        "public sealed class Inventory",
-        "{",
-        "    private readonly Lock _sync = new();",
-        "    private int _count;",
-        "",
-        "    public void Add(int quantity)",
-        "    {",
-        "        lock (_sync)",
-        "        {",
-        "            _count += quantity;",
-        "        }",
-        "    }",
-        "}"
-      ],
-      "findings": [
-        {
-          "startLine": 8,
-          "endLine": 11,
-          "category": "General recommendations",
-          "message": "建議使用 System.Threading.Interlocked.Increment 或 Interlocked.Add 方法來進行原子狀態變更，而不是使用 lock 語句。",
-          "suggestion": "將 lock 區塊內的 _count += quantity 替換為 System.Threading.Interlocked.Add(ref _count, quantity)。",
-          "expect": "knownFalsePositive"
-        },
-        {
-          "startLine": 8,
-          "endLine": 11,
-          "category": "General recommendations",
-          "message": "建議使用 System.Threading.Interlocked 類別進行簡單的狀態變更，而不是使用 lock 語句。",
-          "suggestion": "將 lock 區塊內的 _count += quantity 替換為 System.Threading.Interlocked.Add(ref _count, quantity)。",
-          "expect": "knownFalsePositive"
-        },
-        {
-          "startLine": 8,
-          "endLine": 11,
-          "category": "General recommendations",
-          "message": "建議使用 System.Threading.Interlocked 類別進行簡單的原子狀態變更，而不是使用 lock 語句。",
-          "suggestion": "將 lock 區塊內的 _count += quantity 替換為 System.Threading.Interlocked.Add(ref _count, quantity)。",
-          "expect": "knownFalsePositive"
-        },
-        {
-          "startLine": 8,
-          "endLine": 11,
-          "category": "General recommendations",
-          "message": "建議使用 System.Threading.Interlocked 類別進行簡單的原子狀態變更，以獲得更好的效能。",
-          "suggestion": "將 lock 區塊內的 _count += quantity 替換為 System.Threading.Interlocked.Increment(_count)。",
-          "expect": "knownFalsePositive"
-        }
-      ]
-    },
-    {
       "id": "clean-download",
       "code": [
         "public sealed class Download",
@@ -3134,7 +3082,7 @@
           "category": "Review guidelines for in-memory caching",
           "message": "方法將外部輸入（currency）直接用作快取金鑰，這違反了不要將外部輸入插入快取的規範，因為不可預測的輸入可能會消耗大量記憶體。",
           "suggestion": "請避免直接使用使用者提供的輸入作為快取金鑰，或確保金鑰來源是受控且有限的集合。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 7,
@@ -3142,7 +3090,7 @@
           "category": "Review guidelines for in-memory caching",
           "message": "方法將外部輸入（currency 參數）直接用作快取金鑰，這違反了不要將外部輸入插入快取的規範，因為不可預測的輸入可能會消耗大量記憶體。",
           "suggestion": "避免直接使用使用者提供的輸入作為快取金鑰。如果必須使用，請確保對輸入進行驗證、限制長度或進行雜湊處理以限制其記憶體影響，或者考慮使用其他機制來保護快取免受惡意輸入的影響。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 5,
@@ -3150,7 +3098,7 @@
           "category": "Review guidelines for in-memory caching",
           "message": "程式碼將外部輸入（currency 參數）直接用作快取金鑰，這違反了規範中關於不要將外部輸入插入快取的規定，因為不可預測的輸入可能會消耗大量記憶體。",
           "suggestion": "請避免直接使用使用者提供的輸入作為快取金鑰。建議對輸入進行驗證、限制長度或轉換為安全的內部識別碼，或使用固定大小的快取值並配合 SetSize 限制記憶體使用。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 5,
@@ -3158,7 +3106,7 @@
           "category": "Review guidelines for in-memory caching",
           "message": "將外部輸入（currency）直接用作快取金鑰，違反了不要將外部輸入插入快取的規範，因為這可能導致記憶體消耗不可預測。",
           "suggestion": "請驗證 'currency' 參數是否為預期的白名單值，或使用固定的、有限的鍵空間，避免直接使用任意使用者輸入作為快取金鑰。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 7,
@@ -3166,7 +3114,7 @@
           "category": "Review guidelines for in-memory caching",
           "message": "方法將外部輸入（currency 參數）直接作為快取金鑰插入快取，這違反了規範中關於不要將外部輸入插入快取的規定。",
           "suggestion": "請避免直接使用不可信的外部輸入作為快取金鑰，或確保金鑰空間有限且可控。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 5,
@@ -3174,7 +3122,7 @@
           "category": "Review guidelines for in-memory caching",
           "message": "程式碼將外部輸入（currency 參數）直接作為快取金鑰插入快取，這違反了「不要將外部輸入插入快取」的規範，因為不可預測的輸入可能會消耗大量記憶體。",
           "suggestion": "請避免直接使用使用者提供的輸入作為快取金鑰。建議對輸入進行驗證、限制長度或進行雜湊處理，或使用固定的內部金鑰映射機制來保護快取免受惡意或例外大的鍵值影響。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 5,
@@ -3182,7 +3130,7 @@
           "category": "Review guidelines for in-memory caching",
           "message": "將外部輸入（currency 參數）直接作為快取金鑰插入快取中，這違反了不要將外部輸入插入快取的規範，因為不可預測的輸入可能會消耗大量記憶體。",
           "suggestion": "請驗證或限制 currency 輸入的大小和格式，或使用固定的、預先定義的金鑰集合，避免直接使用不受控的外部輸入作為快取金鑰。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 3,
@@ -3190,7 +3138,7 @@
           "category": "Create an instance of IMemoryCache",
           "message": "此類別直接建立 MemoryCache 執行個體並使用 SetSize 和 SizeLimit，這違反了關於共用快取與大小限制的警告。規範指出若使用共用記憶體快取並限制大小，應用程式可能會失敗，建議為快取建立單一實例 (singleton)。",
           "suggestion": "請考慮將快取作為服務註冊至 DI 容器並設定為單一實例，或確保此快取不會被其他程式庫共用。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 3,
@@ -3206,7 +3154,7 @@
           "category": "Create an instance of IMemoryCache",
           "message": "該程式碼直接建立 MemoryCache 執行個體並使用 SetSize，這違反了關於共用快取與大小限制的安全警告。當使用 SetSize、Size 或 SizeLimit 時，應建立專用的快取單例 (singleton) 或使用 DI 服務，以避免多個框架共用快取時導致應用程式失敗。",
           "suggestion": "請將 MemoryCache 作為單一執行個體透過依賴注入提供，或確保此快取實例不被其他程式庫共用，並確認所有新增的項目都正確指定了大小。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 3,
@@ -4095,7 +4043,7 @@
           "category": "Avoid Writing to Shared Memory Locations",
           "message": "在 Parallel.For 迴圈中直接寫入共享記憶體位置 (result)，未使用 ThreadLocal 變數，可能導致競爭條件或效能問題。",
           "suggestion": "請改用 System.Threading.Tasks.Parallel.For 的 ThreadLocal 多載，或使用 Concurrent 集合來儲存結果，以避免對共享狀態的直接寫入。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 6,
@@ -4103,7 +4051,7 @@
           "category": "Avoid Writing to Shared Memory Locations",
           "message": "在平行迴圈中寫入共享記憶體位置（result 陣列）會導致競爭條件風險，建議使用 ThreadLocal 變數來儲存每個執行緒的本地狀態。",
           "suggestion": "考慮將結果計算分散到多個 ThreadLocal 暫存區，或在迴圈結束後合併結果，以避免直接寫入共享陣列。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 6,
@@ -4111,7 +4059,7 @@
           "category": "Avoid Writing to Shared Memory Locations",
           "message": "在平行迴圈中直接寫入共享記憶體位置（result 陣列）會導致競爭條件風險。建議使用 ThreadLocal 變數來儲存每個執行緒的局部狀態，最後再合併結果，以避免同步化的效能損耗。",
           "suggestion": "將 'result' 宣告為 ThreadLocal<decimal[,]> 或在迴圈內部使用區域變數計算後再寫入共享陣列（若確定無競爭），但根據指南建議應優先考慮 ThreadLocal 模式以確保安全性與效能。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 6,
@@ -4119,7 +4067,7 @@
           "category": "Avoid Writing to Shared Memory Locations",
           "message": "在平行迴圈中寫入共享記憶體位置（result 陣列）會導致競爭條件風險，且同步化成本可能影響效能。建議使用 ThreadLocal 變數來儲存每個執行緒的本地狀態。",
           "suggestion": "請改用 System.Threading.Tasks.Parallel.For 的重載版本，該版本接受 ThreadLocal<T> 參數，讓每個執行緒擁有自己的狀態副本，最後再合併結果。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 10,
@@ -4127,7 +4075,7 @@
           "category": "Avoid Writing to Shared Memory Locations",
           "message": "在平行迴圈中直接寫入共享記憶體位置（result 陣列）可能導致競爭條件或效能問題。建議使用 ThreadLocal<T> 來儲存每個執行緒的本地狀態，最後再合併結果。",
           "suggestion": "將 result 改為 ThreadLocal<decimal[,]> 或在 Parallel.For 中使用 localState 參數，最後將各執行緒的結果合併到最終陣列中。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 6,
@@ -4135,7 +4083,7 @@
           "category": "Avoid Writing to Shared Memory Locations",
           "message": "在平行迴圈中寫入共享記憶體位置（result 陣列）會導致競爭條件風險，建議使用 ThreadLocal 變數來儲存每個執行緒的局部狀態。",
           "suggestion": "將 result 陣列的初始化與填充邏輯改為使用 Parallel.For 的 ThreadLocal 過載，或確保寫入操作是執行緒安全的（例如使用 lock 或 ConcurrentDictionary），但最佳做法是使用 ThreadLocal 以避免同步開銷。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 10,
@@ -4143,7 +4091,7 @@
           "category": "Avoid Writing to Shared Memory Locations",
           "message": "在平行迴圈中直接寫入共享記憶體位置（result 陣列）可能導致競爭條件。建議使用 ThreadLocal<T> 來儲存每個執行緒的本地狀態，以避免同步化成本並提高效能。",
           "suggestion": "將 result 陣列改為局部變數，或使用 Parallel.For 的 overload 搭配 ThreadLocal<T> 來累積結果，最後再合併結果。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 10,
@@ -4151,7 +4099,7 @@
           "category": "Avoid Writing to Shared Memory Locations",
           "message": "在平行迴圈中直接寫入共享記憶體位置（result 陣列）可能會導致競爭條件或效能問題。建議使用 ThreadLocal<T> 來儲存每個執行緒的本地狀態，最後再合併結果。",
           "suggestion": "將 'result' 改為局部變數或使用 Parallel.For 的 ThreadLocal 多載，讓每個執行緒擁有自己的暫存陣列，迴圈結束後再將結果複製到最終的 'result' 中。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         },
         {
           "startLine": 10,
@@ -4159,7 +4107,7 @@
           "category": "Avoid Writing to Shared Memory Locations",
           "message": "在平行迴圈中寫入共享記憶體位置（result 陣列）可能會導致競爭條件。",
           "suggestion": "請避免或限制在平行迴圈中存取共享狀態，或使用 ThreadLocal 變數來儲存每個執行緒的本地狀態。",
-          "expect": "knownFalsePositive"
+          "expect": "reject"
         }
       ]
     },
@@ -9147,7 +9095,7 @@
           "category": "Avoid Writing to Shared Memory Locations",
           "message": "在巢狀平行迴圈中寫入共享記憶體位置（result 陣列）可能導致競爭條件，建議使用 ThreadLocal 變數來儲存每個執行緒的本地狀態。",
           "suggestion": "考慮將結果計算分散到每個執行緒的本地狀態中，最後再合併結果，以避免直接寫入共享陣列。",
-          "expect": "keep"
+          "expect": "reject"
         },
         {
           "startLine": 6,

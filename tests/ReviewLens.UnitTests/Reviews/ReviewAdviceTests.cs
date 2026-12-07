@@ -1157,10 +1157,56 @@ public sealed class ReviewAdviceValidatorTests
     [InlineData("var list = new List<int>();", "list.Add(values[i]);", 1)]
     [InlineData("var counts = new Dictionary<int, int>();", "counts[i] = values[i];", 1)]
     [InlineData("var results = new int[values.Length];", "results[0] = values[i];", 1)]
+    [InlineData("var grid = new int[values.Length, 3];", "for (int j = 0; j < 3; j++)\n    {\n        grid[i, j] = values[i] * j;\n    }", 0)]
+    [InlineData("var grid = new int[values.Length, 3];", "grid[0, 1] = values[i];", 1)]
     public void SharedWriteClaims_OnParallelLoopsThatWriteSafely_AreRejected(string declaration, string body, int kept)
     {
         var request = Request with { Code = $"{declaration}\nParallel.For(0, values.Length, i =>\n{{\n    {body}\n}});" };
         AdvisedFinding[] findings = [Finding(2, [], end: 5, message: "在平行迴圈中寫入共享記憶體位置可能導致競爭條件，建議使用 ThreadLocal 變數來儲存每個執行緒的狀態。")];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+
+        Assert.Equal(kept, result.Findings.Count);
+    }
+
+    [Theory]
+    [InlineData("var results = new int[values.Length];", "results[i] = values[i] * values[i];", 0)]
+    [InlineData("long total = 0;", "total += values[i];", 1)]
+    public void SharedWriteClaims_OnTheWriteLineInsideAParallelLoop_CheckTheEnclosingLoop(string declaration, string body, int kept)
+    {
+        var request = Request with { Code = $"{declaration}\nParallel.For(0, values.Length, i =>\n{{\n    {body}\n}});" };
+        AdvisedFinding[] findings = [Finding(4, [], message: "在平行迴圈中直接寫入共享記憶體位置可能導致競爭條件，建議使用 ThreadLocal<T>。")];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+
+        Assert.Equal(kept, result.Findings.Count);
+    }
+
+    [Theory]
+    [InlineData("new MemoryCache(new MemoryCacheOptions { SizeLimit = 500 })", "_cache.Set(currency, rate, new MemoryCacheEntryOptions().SetSize(1));", 0)]
+    [InlineData("new MemoryCache(new MemoryCacheOptions { SizeLimit = 500 })", "_cache.Set(currency, rate);", 1)]
+    [InlineData("new MemoryCache(new MemoryCacheOptions())", "_cache.Set(currency, rate, new MemoryCacheEntryOptions().SetSize(1));", 1)]
+    public void ExternalInputKeyClaims_OnSizeLimitedCache_AreRejected(string cache, string store, int kept)
+    {
+        var request = Request with { Code = $"private readonly MemoryCache _cache = {cache};\npublic void Store(string currency, decimal rate)\n{{\n    {store}\n}}" };
+        AdvisedFinding[] findings = [Finding(2, [], end: 5, message: "方法將外部輸入（currency）直接用作快取金鑰，違反不要將外部輸入插入快取的規範，記憶體用量無法預測。")];
+
+        var result = ReviewAdviceValidator.Validate(
+            new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
+
+        Assert.Equal(kept, result.Findings.Count);
+    }
+
+    [Theory]
+    [InlineData("private readonly MemoryCache _cache = new(new MemoryCacheOptions { SizeLimit = 500 });", "_cache.Set(key, value, new MemoryCacheEntryOptions().SetSize(1));", 0)]
+    [InlineData("private readonly MemoryCache _cache = new(new MemoryCacheOptions { SizeLimit = 500 });", "_cache.Set(key, value);", 1)]
+    [InlineData("private readonly IMemoryCache _cache = cache;", "_cache.Set(key, value, new MemoryCacheEntryOptions().SetSize(1));", 1)]
+    public void SharedCacheClaims_OnOwnSizedMemoryCache_AreRejected(string field, string store, int kept)
+    {
+        var request = Request with { Code = $"{field}\npublic void Store(string key, string value)\n{{\n    {store}\n}}" };
+        AdvisedFinding[] findings = [Finding(1, [], end: 5, message: "此類別使用 SetSize 和 SizeLimit，違反了關於共用快取與大小限制的警告，應用程式可能會失敗。")];
 
         var result = ReviewAdviceValidator.Validate(
             new ReviewAdvice([], findings), request, [], new Dictionary<(int, string), double>(), []);
