@@ -252,7 +252,7 @@ docker compose down -v   # 刪除容器與資料
 
 | Method | Route | 說明 |
 | --- | --- | --- |
-| `POST` | `/api/reviews` | 提交 C# 原始碼，回傳附官方引用與改善建議的 Code Review（201 與 Location） |
+| `POST` | `/api/reviews` | 提交 C# 原始碼，回傳附官方引用與改善建議的 Code Review（201 與 Location）；`format=html` 時回傳 [HTML 報告](#html-報告formathtml) |
 | `GET` | `/api/reviews/{id}` | 取得 Code Review，找不到回 404 |
 | `POST` | `/api/knowledge/import` | 匯入 Markdown 文件到知識庫（切塊並產生向量） |
 | `GET` | `/api/knowledge/search` | 查詢知識庫 Top-K 片段與來源 |
@@ -345,6 +345,22 @@ curl -X POST http://localhost:5080/api/reviews \
 scripts/review-changes.sh src/Orders/OrderService.cs                  # 與 HEAD 比較（含尚未 commit 的修改）
 scripts/review-changes.sh src/Orders/OrderService.cs origin/develop   # 與其他分支比較，例如 PR 的目標分支
 ```
+
+#### HTML 報告（`format=html`）
+
+`POST /api/reviews?format=html` 回傳給人閱讀的 HTML 報告，而不是 JSON：摘要、問題清單，以及加上行號的程式碼，問題標在對應的行並顯示在該行下方（類似 Pull Request 的行內留言），只審查異動時異動的行也會標出。
+
+```bash
+curl -s -X POST "http://localhost:5080/api/reviews?format=html" \
+  -H "Content-Type: application/json" \
+  -d '{"fileName": "UserService.cs", "code": "public class userService\n{\n    public async void SaveUser() { }\n}"}' \
+  -o review.html && open review.html
+```
+
+- 回應同樣是 201 與 `Location`，之後可以用 `GET /api/reviews/{id}` 取得同一筆 Review 的 JSON。
+- 程式碼不保存，因此只有建立 Review 時能取得 HTML 報告，`GET` 不提供。
+- 防範 XSS：程式碼、檔名與 AI 產生的內容一律經過 HTML 編碼；官方文件連結只接受 `http`／`https` 網址；回應帶有 `Content-Security-Policy`（禁止所有 script，樣式只允許報告本身的那一段）與 `X-Content-Type-Options: nosniff`。
+- `format` 只能是 `json`（預設）或 `html`；`debug=true` 只支援 JSON，與 `format=html` 一起使用時回傳 400。
 
 #### 除錯資訊（`debug=true`）
 
@@ -601,12 +617,12 @@ flowchart TB
 dotnet test
 ```
 
-目前共 937 個測試：
+目前共 968 個測試：
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
 | `ReviewLens.UnitTests` | 840 | Domain 不變條件、Value Object、Mapper；文件白名單、DocFX 語法清除與切塊；檢索查詢與 RRF 合併；Roslyn 分析與 RL 規則的正反例（含 Review 評估案例）；SQL 字串的判斷與注入類規則；N+1、授權、執行緒、快取、分頁、DI 處置、middleware 與型別名稱的規範查詢；DbContext 生命週期與 DI 規則；快取期限規則；多個 repo 的白名單；LLM 的 Prompt、JSON Schema、回應驗證與 rejection telemetry；重放過去評估的 AI 問題（驗證器回歸測試）；評估案例本身的檢查（乾淨案例沒有診斷、改善建議案例的診斷位置）；台灣用語轉換 |
-| `ReviewLens.IntegrationTests` | 97 | 所有 API 與驗證錯誤、只審查異動行、除錯資訊、健康檢查、Swagger、架構規則、資料庫儲存與三種檢索模式、連不上 Ollama 時的 Review、Controller 參數流入 SQL 與檔案路徑、匯入其他官方 repo 的文件 |
+| `ReviewLens.IntegrationTests` | 128 | 所有 API 與驗證錯誤、只審查異動行、除錯資訊、HTML 報告（內容與 XSS 防護、安全標頭）、健康檢查、Swagger、架構規則、資料庫儲存與三種檢索模式、連不上 Ollama 時的 Review、Controller 參數流入 SQL 與檔案路徑、匯入其他官方 repo 的文件 |
 
 有些測試需要外部服務，偵測不到時會自動略過：
 
