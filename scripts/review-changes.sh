@@ -12,6 +12,7 @@
 #   --post-pr [編號] 把問題留言到 GitHub PR 對應的行（一則 PR review，類型為 Comment）；不指定編號時用目前分支的 PR
 #   --dry-run        搭配 --post-pr：只顯示會留言的內容，不實際留言
 #   --no-settings    不送出專案設定（.csproj 與 .editorconfig）
+#   --ai             開啟 AI 規範檢查（LLM 依官方文件找出 Roslyn 以外的問題，每個檔案約多 15 秒）；預設沿用 API 的設定
 #   -h, --help       顯示說明
 #
 # 例：
@@ -22,6 +23,7 @@
 #   scripts/review-changes.sh src/Orders/OrderService.cs origin/develop   # 舊的用法：<檔案> [比較基準] [API 位址] 仍可使用
 #   scripts/review-changes.sh --post-pr --dry-run                  # 預覽要留言到目前分支 PR 的內容
 #   scripts/review-changes.sh --post-pr                            # 審查目前分支的 PR，並留言到對應的行
+#   scripts/review-changes.sh --base origin/develop --ai           # 一併開啟 AI 規範檢查（需要 API 接上 Ollama）
 #
 # 規則：
 #   - 只有刪除、沒有新增或修改的行的檔案不送出；尚未加入 Git 的新檔案審查整個檔案。
@@ -34,6 +36,8 @@
 #     本機 HEAD 必須與 PR 最新的 commit 相同，且沒有尚未 commit 的 .cs 修改（行號才會與 GitHub 上的一致），
 #     尚未加入 Git 的檔案不審查。重新執行時，已經留言過的問題（同一個檔案、規則與行號）不會重複留言。
 #     問題跨越多行時，留言標在範圍內第一個有異動的行。留言中的 @ 與 #數字 會加上零寬字元，避免通知使用者或連到 Issue。
+#   - --ai：送出 additionalFindings: true。AI 找到的問題標示「AI・有官方依據」或「AI・需要人工確認」，可與 --html、--post-pr 一起使用；
+#     API 沒有接上 Ollama 時不影響結果，摘要會註明沒有 AI 建議。
 # 需要：git、curl、jq（--post-pr 另需已登入的 gh）；API 必須已啟動。只使用 bash 3.2 的語法（macOS 內建的 /bin/bash）。
 set -euo pipefail
 
@@ -59,6 +63,7 @@ POST_PR=false
 PR_NUMBER=""
 DRY_RUN=false
 SETTINGS=true
+AI=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -71,6 +76,7 @@ while [[ $# -gt 0 ]]; do
       if [[ $# -gt 0 && $1 =~ ^[0-9]+$ ]]; then PR_NUMBER="$1"; shift; fi ;;
     --dry-run) DRY_RUN=true; shift ;;
     --no-settings) SETTINGS=false; shift ;;
+    --ai) AI=true; shift ;;
     -h|--help) usage 0 ;;
     --) shift; FILES+=("$@"); break ;;
     -*) fail "不認得的選項：$1（--help 顯示說明）" ;;
@@ -316,14 +322,17 @@ prepare_settings() {
   fi
 }
 
+$AI && echo "AI 規範檢查：開啟（每個檔案約多 15 秒，依序處理）"
+
 FINDINGS=0
 for ((n = 1; n <= BATCH; n++)); do
   [[ $BATCH -gt 1 ]] && echo && echo "── 第 ${n} 批"
   prepare_settings "$n"
-  jq -s --rawfile projectFile "$WORK/project-$n.txt" --rawfile editorConfig "$WORK/editorconfig-$n.txt" '
+  jq -s --rawfile projectFile "$WORK/project-$n.txt" --rawfile editorConfig "$WORK/editorconfig-$n.txt" --argjson ai "$AI" '
     {files: map({fileName, code} + (if .changedLines then {changedLines} else {} end))}
     + (if $projectFile != "" then {projectFile: $projectFile} else {} end)
-    + (if $editorConfig != "" then {editorConfig: $editorConfig} else {} end)' "$WORK/batch-$n.jsonl" > "$WORK/payload-$n.json"
+    + (if $editorConfig != "" then {editorConfig: $editorConfig} else {} end)
+    + (if $ai then {additionalFindings: true} else {} end)' "$WORK/batch-$n.jsonl" > "$WORK/payload-$n.json"
   format="json"
   output="$WORK/response-$n.json"
   if [[ -n $HTML ]]; then
@@ -355,7 +364,7 @@ for ((n = 1; n <= BATCH; n++)); do
      else "" end) +
     "\n" + $review.summary +
     ($review.findings | map(
-      "\n[\(.severity)] 第 \(.startLine) 行 \(.diagnosticId // .source)：\(.message)" +
+      "\n[\(.severity)] 第 \(.startLine) 行 \(.diagnosticId // ({"GuidelineSupported": "AI・有官方依據", "NeedsHumanReview": "AI・需要人工確認"}[.source] // .source))：\(.message)" +
       (if .suggestion then "\n  建議：\(.suggestion)" else "" end) +
       (if (.references | length) > 0 then "\n  官方文件：\(.references[0].url)" else "" end)) | join("")) +
     "\nReview：\($url)/api/reviews/\($review.reviewId)"' "$WORK/response-$n.json"

@@ -163,11 +163,13 @@ scripts/review-changes.sh                                                  # 這
 scripts/review-changes.sh --base origin/develop                            # 整個 PR 相對於目標分支的異動
 scripts/review-changes.sh --base origin/develop --html review.html && open review.html   # 輸出 HTML 報告
 scripts/review-changes.sh src/Orders/OrderService.cs                       # 只審查指定的檔案
+scripts/review-changes.sh --base origin/develop --ai                       # 一併開啟 AI 規範檢查
 ```
 
 - 不指定檔案時，審查所有新增或修改的 `.cs` 檔案，以及尚未加入 Git 的新 `.cs` 檔案（審查整個檔案）；已刪除、或只有刪除行的檔案不送出。可在儲存庫的任何子資料夾執行。
 - 超過 API 上限（20 個檔案、總長 300,000 字元）或有同名檔案（例如不同資料夾的 `Program.cs`）時自動分批，盡量少分批；不同批之間看不到彼此的型別。超過 100,000 字元的檔案略過。
 - 自動一起送出[專案設定](#專案設定projectfileeditorconfig)：每個檔案從所在的資料夾往上（到儲存庫根目錄為止）找最近的 `.csproj`，以及沿路的 `.editorconfig`（遇到 `root = true` 為止，由外而內合併，內層優先）。不同專案（或 `.editorconfig` 不同）的檔案分在不同批；同一個資料夾有多個 `.csproj` 時不送出 `.csproj`。加上 `--no-settings` 則不送出。
+- `--ai` 一併開啟 AI 規範檢查（送出 `additionalFindings: true`，每個檔案約多 15 秒），可與 `--html`、`--post-pr` 一起使用；AI 找到的問題標示「AI・有官方依據」或「AI・需要人工確認」。不加時沿用 API 的設定（預設關閉）。
 - `--url` 指定 API 位址（預設 `$REVIEWLENS_URL` 或 `http://localhost:5080`）；舊的用法 `review-changes.sh <檔案> [比較基準] [API 位址]` 仍可使用。
 - 只使用 bash 3.2 的語法，macOS 內建的 `/bin/bash` 即可執行；需要 `git`、`curl`、`jq`。
 
