@@ -10,7 +10,7 @@ ReviewLens 的 Finding 都來自 Roslyn 可以確認的診斷（`source: RoslynC
 | 官方分析器 | `CAxxxx` | Microsoft.CodeAnalysis.NetAnalyzers 的 Warning 以上規則，另外啟用知識庫有文件的 CA1001、CA1031、CA1816、CA1849、CA2000、CA2002、CA2100、CA3001、CA3003、CA3006（Warning）與 CA2007（Info，主要適用於類別庫），見[注入類漏洞](#注入類漏洞) |
 | ReviewLens 規則 | `RLxxxx` | 官方分析器沒有涵蓋、但知識庫有對應官方文件的規範，見下方各表 |
 
-規則的嚴重程度可以用一起提交的 `.editorconfig` 調整（例如 `dotnet_diagnostic.CA2007.severity = none`），或以 `.csproj` 的 `NoWarn` 關閉，見 README 的[專案設定](../README.md#專案設定projectfileeditorconfig)。
+規則的嚴重程度可以用一起提交的 `.editorconfig` 調整（例如 `dotnet_diagnostic.CA2007.severity = none`），或以 `.csproj` 的 `NoWarn` 關閉，見 API 的[專案設定](api.md#專案設定projectfileeditorconfig)。
 
 編譯器診斷的例外：
 
