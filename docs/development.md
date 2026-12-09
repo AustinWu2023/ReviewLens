@@ -55,15 +55,17 @@ flowchart LR
 ```
 
 - 預設分支為 `develop`，`main` 保留給正式版本。
-- `develop` 與 `main` 一律透過 Pull Request 合併；本機的 [`.githooks/pre-push`](../.githooks/pre-push) 會擋下直接 push（需先執行 `git config core.hooksPath .githooks`）。
+- `develop` 與 `main` 一律透過 Pull Request 合併：GitHub 的分支保護禁止直接 push 與 force push（管理員也一樣），CI 必須通過才能合併；外部人員的 PR 要經過核准才會執行 CI。本機的 [`.githooks/pre-push`](../.githooks/pre-push) 也會擋下直接 push（需先執行 `git config core.hooksPath .githooks`）。
 - [CI](../.github/workflows/ci.yml) 的執行規則：
 
   | 情況 | Build & 單元 / 整合測試 | Smoke Test |
   | --- | --- | --- |
   | PR 合併到 `develop`、push 到 `develop` | ✅ | — |
   | PR 合併到 `main`、push 到 `main` | ✅ | ✅（測試通過後執行） |
-  | 只修改 `*.md` 或 `docs/` | 不執行 | 不執行 |
+  | 只修改 `*.md` 或 `docs/` | 略過 | 略過 |
   | 在 Actions 頁面手動執行 | ✅ | ✅ |
+
+  每次都會先由 Detect changes 比對異動的檔案；只修改文件時，Build & Test 與 Smoke Test 標示為「略過」，不建置也不測試。略過也算通過，因此兩者可以設為必要檢查：`develop` 必須通過 Build & Test，`main` 必須通過 Build & Test 與 Smoke Test。
 
   Build & Test 會啟動 PostgreSQL + pgvector，執行包含資料庫的整合測試。Smoke Test 以 Release 設定打包並啟動 API，下載白名單文件後執行 [`scripts/smoke-test.sh`](../scripts/smoke-test.sh)。
 - 新增 NuGet 套件時，版本寫在 [`Directory.Packages.props`](../Directory.Packages.props)，`.csproj` 只寫 `PackageReference`。
