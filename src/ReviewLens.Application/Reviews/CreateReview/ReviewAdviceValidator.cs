@@ -28,6 +28,7 @@ namespace ReviewLens.Application.Reviews.CreateReview;
 /// 以 lock 保護執行個體資料被說成違反「不預設執行緒安全」、同步的 void 方法被說成只有事件處理常式能回傳 void、
 /// 注入的 DbContext 被說成沒有處置），由程式碼判定為錯誤說法而捨棄（見 ReviewAdviceValidator.SafeCode.cs）。</item>
 /// <item>附有規範原文（<see cref="AdvisedFinding.Quote"/>）的問題，原文必須出現在引用的官方片段中（容許 Markdown 連結與標點的差異），否則捨棄。</item>
+/// <item>同一個問題被不同的規範片段各回報一次時合併為一項，引用一併保留（見 ReviewAdviceValidator.Duplicates.cs）。</item>
 /// </list>
 /// </summary>
 public static partial class ReviewAdviceValidator
@@ -82,7 +83,7 @@ public static partial class ReviewAdviceValidator
             }
         }
 
-        var findings = new List<ReviewFinding>();
+        var accepted = new List<AcceptedFinding>();
         var rejectionDetails = new List<ReviewAdviceRejection>();
         int invalidLines = 0, invalidEvidence = 0, irrelevantEvidence = 0, duplicates = 0, namingCasing = 0, invalidQuotes = 0, compliantNames = 0;
 
@@ -156,7 +157,7 @@ public static partial class ReviewAdviceValidator
 
             var references = relevant.Select(e => GuidelineReferenceFinder.ToReference(e.Hit)).ToList();
 
-            findings.Add(new ReviewFinding(
+            accepted.Add(new AcceptedFinding(item, index, new ReviewFinding(
                 new LineRange(item.StartLine, item.EndLine),
                 ToSeverity(item.Severity),
                 Clean(item.Category, MaxCategoryLength) ?? DefaultCategory,
@@ -164,12 +165,14 @@ public static partial class ReviewAdviceValidator
                 Clean(item.Suggestion, MaxSuggestionLength),
                 diagnosticId: null,
                 references.Count > 0 ? DomainEvidence.GuidelineSupported : DomainEvidence.NeedsHumanReview,
-                references));
+                references), SubjectsOf(item, message)));
         }
 
+        var merged = MergeDuplicateFindings(accepted, rejectionDetails);
+
         return new ValidatedAdvice(suggestions,
-            findings,
-            new AdviceRejections(invalidLines, invalidEvidence, irrelevantEvidence, duplicates, namingCasing, invalidQuotes, compliantNames),
+            [.. accepted.Select(a => a.Finding)],
+            new AdviceRejections(invalidLines, invalidEvidence, irrelevantEvidence, duplicates, namingCasing, invalidQuotes, compliantNames, merged),
             rejectionDetails);
     }
 
@@ -977,8 +980,10 @@ public sealed record ValidatedAdvice(
 /// <param name="NamingCasing">命名大小寫的問題（已由 Roslyn 命名規則確認識別碼沒有問題）。</param>
 /// <param name="InvalidQuotes">引用的規範原文不在官方片段中。</param>
 /// <param name="CompliantNames">對名稱、宣告或程式碼的說法與實際矛盾（例如名稱已經符合規範、action 已經要求授權、丟出的已是特定的例外）。</param>
+/// <param name="MergedFindings">與其他 AI 建議重複而合併的建議（不算捨棄：內容與引用併入保留的建議）。</param>
 public sealed record AdviceRejections(
-    int InvalidLines, int InvalidEvidence, int IrrelevantEvidence, int Duplicates, int NamingCasing = 0, int InvalidQuotes = 0, int CompliantNames = 0)
+    int InvalidLines, int InvalidEvidence, int IrrelevantEvidence, int Duplicates, int NamingCasing = 0, int InvalidQuotes = 0, int CompliantNames = 0,
+    int MergedFindings = 0)
 {
     public int RejectedFindings => InvalidLines + Duplicates + NamingCasing + InvalidQuotes + CompliantNames;
 }
