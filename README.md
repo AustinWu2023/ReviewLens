@@ -1,8 +1,8 @@
 # ReviewLens
 
-**C# AI Code Review：每個問題都附上 Microsoft 官方文件的依據，程式碼不必離開本機。**
+**在本機執行的 C# AI Code Review：不花雲端 AI 的 token，每個問題都附上 Microsoft 官方文件的依據。**
 
-> A local-first C# code reviewer. Roslyn static analysis finds the issues, a RAG pipeline over the official .NET docs cites the rule behind each one, and a local LLM (Ollama) writes the fix — with no code sent to external services.
+> A local-first C# code reviewer that runs entirely on your machine, so reviews don't spend cloud AI tokens. Roslyn static analysis finds the issues, a RAG pipeline over the official .NET docs cites the rule behind each one, and a local LLM (Ollama) writes the fix — with no code sent to external services.
 
 <p align="center">
   <picture>
@@ -13,9 +13,35 @@
 
 ## 解決什麼問題
 
-一般的 AI Code Review 常常說不出**依據**：建議聽起來合理，卻查不到出自哪一條規範，有時甚至是模型自己編的規則或網址。另一方面，公司的程式碼也不一定能送到外部的 AI 服務。
+用雲端 AI 做 Code Review 有兩個問題：
 
-ReviewLens 先用 Roslyn 找出**可以確定**的問題，再從 Microsoft 官方 .NET 文件中找出對應的規範段落附在每個問題上，最後由本機 LLM 寫出改善建議。模型的輸出必須通過行號、引用與規範原文的驗證才會採用；找不到足夠依據時，標示「需要人工確認」，而不是捏造答案。
+- **token 消耗得很快**：每次都要把程式碼、規範與說明一起送出，額度有限時只能挑重要的檔案審查，沒辦法每次修改、每個 Pull Request 都跑一次。
+- **程式碼要送到外部**：公司或客戶的原始碼交給第三方服務處理，常常不符合資安規定或合約要求。
+
+ReviewLens 把整個流程搬到**本機（地端）**：靜態分析、規範檢索與 LLM 都在自己的電腦上執行，**不花雲端 AI 的 token**，想審查幾次就幾次，**程式碼也不會離開本機**。
+
+本機模型的能力比不上大型雲端模型，所以 ReviewLens 不讓 LLM 包辦一切，而是分工：
+
+| 分工 | 負責 | 好處 |
+| --- | --- | --- |
+| **Roslyn** | 找出可以確定的問題 | 不靠模型，結果穩定、不到 1 秒 |
+| **RAG** | 從 Microsoft 官方 .NET 文件找出對應的規範 | 每個問題都有出處，模型不必憑記憶回答 |
+| **本機 LLM** | 依規範寫出改善建議；需要時再開啟 AI 規範檢查 | 只做需要語意理解的部分 |
+
+模型的輸出必須通過行號、引用與規範原文的驗證才會採用；依據不足時標示「需要人工確認」，不捏造答案。
+
+## 資安考量
+
+| 項目 | 做法 |
+| --- | --- |
+| 程式碼不外流 | Roslyn、PostgreSQL 與 Ollama 都在本機執行，預設只接受 `localhost` 連線；審查過程不呼叫任何外部服務（只有使用 `--post-pr` 時，才會把審查結果留言到 GitHub） |
+| 程式碼不保存、不執行 | 原始碼只用來建立 Roslyn Compilation 分析，**不會 Emit 或執行**；資料庫只保存結果與原始碼的雜湊 |
+| 專案設定只當文字解析 | `.csproj` 不執行 MSBuild，以停用 DTD 與外部實體的 XML 解析器讀取，避免 XXE |
+| 知識來源可信 | 知識庫只接受白名單內、固定 commit 的 Microsoft 官方 GitHub 文件，不爬取網頁 |
+| 防範 XSS | 網頁與 HTML 報告中的程式碼、檔名與 AI 產生的內容一律編碼；文件連結只接受 `http`／`https`；HTML 報告以 CSP 禁止所有 script |
+| PR 留言 | `--post-pr` 只送出 Comment 類型的 review（不核准、不要求修改）；留言中的 `@` 與 `#數字` 加上零寬字元，避免通知他人或連到 Issue |
+
+> ⚠️ ReviewLens 是給個人或團隊在本機使用的工具，**沒有身分驗證與權限控管**。請勿將 API 或網頁直接開放到網路上；需要多人共用時，應放在內部網路並另外加上驗證。
 
 ## 主要功能
 
