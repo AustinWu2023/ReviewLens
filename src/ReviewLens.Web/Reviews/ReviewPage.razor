@@ -1,0 +1,464 @@
+@page "/"
+@implements IDisposable
+@inject ReviewApiClient Api
+@inject IJSRuntime JS
+
+<PageTitle>Code Review · ReviewLens</PageTitle>
+
+<section class="card upload">
+    <div class="card-head">
+        <div>
+            <h1>上傳 C# 檔案進行 Code Review</h1>
+            <p class="muted">
+                一次最多 @ReviewUpload.MaxFiles 個 .cs 檔案（同一個專案，彼此的型別都能解析）。可以一併選擇 .csproj 與 .editorconfig，套用 Nullable、using 與規則的嚴重程度。
+            </p>
+        </div>
+    </div>
+
+    <div class="dropzone @(_busy ? "disabled" : "")">
+        <InputFile @key="_inputKey" OnChange="OnFilesSelectedAsync" multiple disabled="@_busy" aria-label="選擇檔案" />
+        <div class="dropzone-text">
+            <strong>拖曳檔案到這裡，或點一下選擇檔案</strong>
+            <span>.cs、.csproj、.editorconfig</span>
+        </div>
+    </div>
+
+    @if (_notes.Count > 0)
+    {
+        <ul class="notes">
+            @foreach (var note in _notes)
+            {
+                <li>@note</li>
+            }
+        </ul>
+    }
+
+    @if (!_upload.IsEmpty)
+    {
+        <table class="files">
+            <thead>
+                <tr><th>檔案</th><th>種類</th><th class="num">行數</th><th class="num">字元</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var file in AllFiles)
+                {
+                    <tr>
+                        <td><code>@file.Name</code></td>
+                        <td>@KindText(file.Kind)</td>
+                        <td class="num">@file.LineCount.ToString("N0")</td>
+                        <td class="num">@file.Content.Length.ToString("N0")</td>
+                        <td class="actions"><button class="link" type="button" @onclick="() => _upload.Remove(file)" disabled="@_busy">移除</button></td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="3">@_upload.CodeFiles.Count / @ReviewUpload.MaxFiles 個 .cs 檔案</td>
+                    <td class="num @(_upload.TotalCodeLength > ReviewUpload.MaxTotalCodeLength ? "over" : "")">@_upload.TotalCodeLength.ToString("N0") / @ReviewUpload.MaxTotalCodeLength.ToString("N0")</td>
+                    <td class="actions"><button class="link" type="button" @onclick="ClearFiles" disabled="@_busy">全部移除</button></td>
+                </tr>
+            </tfoot>
+        </table>
+    }
+
+    <div class="toolbar">
+        <label class="field">
+            <span>目標框架</span>
+            <select @bind="_targetFramework" disabled="@_busy">
+                @foreach (var framework in TargetFrameworks)
+                {
+                    <option value="@framework">@framework</option>
+                }
+            </select>
+        </label>
+        <label class="switch @(AiCheckAvailable ? "" : "disabled")" title="@AiCheckTitle">
+            <input type="checkbox" role="switch" @bind="_aiCheck" disabled="@(_busy || !AiCheckAvailable)" />
+            <span class="switch-track" aria-hidden="true"></span>
+            <span>AI 規範檢查（LLM + RAG）</span>
+        </label>
+        <div class="spacer"></div>
+        @if (_busy)
+        {
+            <span class="progress"><span class="spinner"></span>分析中，已經過 @_elapsedSeconds 秒</span>
+            <button class="button secondary" type="button" @onclick="Cancel">取消</button>
+        }
+        else
+        {
+            <button class="button" type="button" @onclick="ReviewAsync" disabled="@(_upload.CodeFiles.Count == 0)">開始分析</button>
+        }
+    </div>
+    @if (!AiCheckAvailable)
+    {
+        <p class="muted small">Ollama 目前@(OllamaStatusText)，無法開啟 AI 規範檢查；仍會以 Roslyn 分析並附上官方引用。</p>
+    }
+    else if (_aiCheck)
+    {
+        <p class="hint">
+            開啟後，LLM 會依檢索到的官方文件，找出 Roslyn 找不到的問題（例如 EF Core N+1、名稱的詞性與縮寫、注入風險）。
+            每個檔案約多 15 秒；評估中的誤報率約 7%，AI 找到的問題會標示「AI，有官方依據」或「需要人工確認」，請自行確認。
+        </p>
+    }
+    else if (_busy)
+    {
+        <p class="muted small">每個檔案約 1 秒，依序處理。</p>
+    }
+
+    @if (_errors.Count > 0)
+    {
+        <div class="alert bad" role="alert">
+            <strong>無法完成分析</strong>
+            <ul>
+                @foreach (var error in _errors)
+                {
+                    <li>@error</li>
+                }
+            </ul>
+        </div>
+    }
+</section>
+
+@if (_result is not null && _submitted is not null)
+{
+    var reviews = _result.Reviews;
+    var selected = reviews[Math.Clamp(_selectedIndex, 0, reviews.Count - 1)];
+    var selectedCode = _submitted.Files[Math.Clamp(_selectedIndex, 0, reviews.Count - 1)].Code;
+    var visibleFindings = Filter(selected.Findings);
+
+    <section class="card result">
+        <div class="card-head">
+            <div>
+                <h2>
+                    分析結果
+                    <span class="chip @(_submitted.AdditionalFindings == true ? "ok" : "neutral")">AI 規範檢查：@(_submitted.AdditionalFindings == true ? "開啟" : "關閉")</span>
+                </h2>
+                <p class="muted">@_result.Summary</p>
+            </div>
+            <button class="button secondary" type="button" @onclick="DownloadHtmlAsync" disabled="@(_busy || _downloading)"
+                    title="API 不保存程式碼，因此會以相同的檔案重新分析一次，再下載報告。">
+                @(_downloading ? "產生報告中…" : "下載 HTML 報告")
+            </button>
+        </div>
+
+        <div class="stats">
+            <div class="stat"><span class="stat-value">@reviews.Count</span><span class="stat-label">檔案</span></div>
+            <div class="stat sev-error"><span class="stat-value">@Count(FindingSeverity.Error)</span><span class="stat-label">Error</span></div>
+            <div class="stat sev-warning"><span class="stat-value">@Count(FindingSeverity.Warning)</span><span class="stat-label">Warning</span></div>
+            <div class="stat sev-info"><span class="stat-value">@Count(FindingSeverity.Info)</span><span class="stat-label">Info</span></div>
+            <div class="stat"><span class="stat-value small">@(reviews.Select(r => r.ModelName).FirstOrDefault(m => m is not null) ?? "未使用")</span><span class="stat-label">AI 模型</span></div>
+        </div>
+
+        <div class="result-body">
+            <nav class="file-list" aria-label="檔案">
+                @for (var i = 0; i < reviews.Count; i++)
+                {
+                    var index = i;
+                    var review = reviews[i];
+                    <button type="button" class="file-item @(index == _selectedIndex ? "active" : "")" @onclick="() => SelectFile(index)">
+                        <span class="file-name">@review.FileName</span>
+                        <span class="file-counts">
+                            @if (review.Status == ReviewStatus.Failed)
+                            {
+                                <span class="badge sev-error">失敗</span>
+                            }
+                            else if (review.Findings.Count == 0)
+                            {
+                                <span class="badge ok">沒有問題</span>
+                            }
+                            else
+                            {
+                                foreach (var group in review.Findings.GroupBy(f => f.Severity).OrderByDescending(g => g.Key))
+                                {
+                                    <span class="badge @ReviewLines.SeverityClass(group.Key)">@group.Count()</span>
+                                }
+                            }
+                        </span>
+                    </button>
+                }
+            </nav>
+
+            <div class="file-detail">
+                <h3><code>@selected.FileName</code></h3>
+                <p class="muted">@selected.Summary</p>
+
+                <div class="filters">
+                    @foreach (var severity in Severities)
+                    {
+                        var current = severity;
+                        <label class="toggle @ReviewLines.SeverityClass(current)">
+                            <input type="checkbox" checked="@_severities.Contains(current)" @onchange="() => ToggleSeverity(current)" />
+                            @current（@selected.Findings.Count(f => f.Severity == current)）
+                        </label>
+                    }
+                    <div class="spacer"></div>
+                    <label class="toggle">
+                        <input type="checkbox" @bind="_showAllCode" />
+                        顯示完整程式碼
+                    </label>
+                </div>
+
+                @if (visibleFindings.Count > 0)
+                {
+                    <ol class="finding-index">
+                        @foreach (var finding in visibleFindings.OrderBy(f => f.StartLine))
+                        {
+                            var line = finding.StartLine;
+                            <li>
+                                <button type="button" class="link" @onclick="() => ScrollToLineAsync(line)">第 @line 行</button>
+                                <span class="badge @ReviewLines.SeverityClass(finding.Severity)">@finding.Severity</span>
+                                @if (!string.IsNullOrEmpty(finding.DiagnosticId))
+                                {
+                                    <code>@finding.DiagnosticId</code>
+                                }
+                                <span>@finding.Message</span>
+                            </li>
+                        }
+                    </ol>
+                }
+                else if (selected.Findings.Count == 0)
+                {
+                    <div class="alert ok">沒有發現問題。沒有 finding 不代表程式碼一定沒有問題，目前能審查的情境見專案文件 <code>docs/scope.md</code>。</div>
+                }
+
+                @if (visibleFindings.Count > 0 || _showAllCode)
+                {
+                    <CodeView Code="@selectedCode" Findings="visibleFindings" IdPrefix="@($"f{_selectedIndex}")" ShowAll="_showAllCode" />
+                }
+            </div>
+        </div>
+    </section>
+}
+
+@code {
+    private static readonly string[] TargetFrameworks = ["net10.0", "net9.0", "net8.0"];
+    private static readonly FindingSeverity[] Severities = [FindingSeverity.Error, FindingSeverity.Warning, FindingSeverity.Info];
+
+    /// <summary>一次最多讀取幾個選擇的檔案；超過的部分由 <see cref="ReviewUpload"/> 回報。</summary>
+    private const int MaxSelectedFiles = 100;
+
+    private readonly ReviewUpload _upload = new();
+    private readonly List<string> _notes = [];
+    private readonly HashSet<FindingSeverity> _severities = [.. Severities];
+    private IReadOnlyList<string> _errors = [];
+    private string _targetFramework = ReviewUpload.DefaultTargetFramework;
+    private bool _aiCheck;
+
+    /// <summary>Ollama 的狀態；無法取得（例如 API 還沒啟動）時為 null，此時不停用開關，由 API 決定。</summary>
+    private string? _ollamaStatus;
+    private int _inputKey;
+
+    private bool _busy;
+    private bool _downloading;
+    private int _elapsedSeconds;
+    private CancellationTokenSource? _cts;
+    private Timer? _timer;
+
+    private ReviewBatchRequest? _submitted;
+    private ReviewBatchResponse? _result;
+    private int _selectedIndex;
+    private bool _showAllCode;
+
+    private bool AiCheckAvailable => _ollamaStatus is null or "Healthy";
+
+    private string OllamaStatusText => _ollamaStatus switch
+    {
+        "NotConfigured" => "未設定",
+        "Degraded" => "缺少模型",
+        _ => "無法使用",
+    };
+
+    private string AiCheckTitle => AiCheckAvailable
+        ? "讓 LLM 依官方文件找出 Roslyn 找不到的問題；每個檔案約多 15 秒。"
+        : $"Ollama {OllamaStatusText}，無法開啟。";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var health = await Api.GetHealthAsync(CancellationToken.None);
+        _ollamaStatus = health?.Dependencies.GetValueOrDefault("Ollama")?.Status;
+    }
+
+    private IEnumerable<UploadedFile> AllFiles =>
+        _upload.CodeFiles.Concat(new[] { _upload.ProjectFile, _upload.EditorConfig }.OfType<UploadedFile>());
+
+    private async Task OnFilesSelectedAsync(InputFileChangeEventArgs e)
+    {
+        _notes.Clear();
+        _errors = [];
+
+        IReadOnlyList<IBrowserFile> files;
+        try
+        {
+            files = e.GetMultipleFiles(MaxSelectedFiles);
+        }
+        catch (InvalidOperationException)
+        {
+            _notes.Add($"一次最多選擇 {MaxSelectedFiles} 個檔案。");
+            _inputKey++;
+            return;
+        }
+
+        foreach (var file in files)
+        {
+            if (ReviewUpload.Classify(file.Name) == UploadKind.Unsupported)
+            {
+                _notes.Add($"{file.Name} 不是 .cs、.csproj 或 .editorconfig，已略過。");
+                continue;
+            }
+
+            if (file.Size > ReviewUpload.MaxUploadBytes)
+            {
+                _notes.Add($"{file.Name} 檔案太大（{file.Size:N0} 位元組），已略過。");
+                continue;
+            }
+
+            try
+            {
+                await using var stream = file.OpenReadStream(ReviewUpload.MaxUploadBytes);
+                using var reader = new StreamReader(stream);
+                var content = await reader.ReadToEndAsync();
+                if (_upload.Add(new UploadedFile(file.Name, content)) is { } note)
+                {
+                    _notes.Add(note);
+                }
+            }
+            catch (IOException)
+            {
+                _notes.Add($"無法讀取 {file.Name}，請再選擇一次。");
+            }
+        }
+
+        // 換一個 key 重建 InputFile，讓使用者可以再次選擇同一個檔案。
+        _inputKey++;
+    }
+
+    private void ClearFiles()
+    {
+        _upload.Clear();
+        _notes.Clear();
+        _errors = [];
+    }
+
+    private async Task ReviewAsync()
+    {
+        _notes.Clear();
+        _errors = _upload.Validate();
+        if (_errors.Count > 0)
+        {
+            return;
+        }
+
+        var request = _upload.ToRequest(_targetFramework, _aiCheck && AiCheckAvailable);
+        _busy = true;
+        _elapsedSeconds = 0;
+        _cts = new CancellationTokenSource();
+        _timer = new Timer(_ => InvokeAsync(() =>
+        {
+            _elapsedSeconds++;
+            StateHasChanged();
+        }), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+
+        try
+        {
+            var result = await Api.ReviewAsync(request, _cts.Token);
+            if (result.Succeeded)
+            {
+                _submitted = request;
+                _result = result.Value;
+                _selectedIndex = FirstFileWithFindings(result.Value!);
+                _showAllCode = false;
+            }
+            else
+            {
+                _errors = result.Errors;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            _notes.Add("已取消分析。");
+        }
+        finally
+        {
+            StopProgress();
+        }
+    }
+
+    private void Cancel() => _cts?.Cancel();
+
+    private void StopProgress()
+    {
+        _timer?.Dispose();
+        _timer = null;
+        _cts?.Dispose();
+        _cts = null;
+        _busy = false;
+    }
+
+    private async Task DownloadHtmlAsync()
+    {
+        if (_submitted is null)
+        {
+            return;
+        }
+
+        _downloading = true;
+        _errors = [];
+        try
+        {
+            var result = await Api.ReviewHtmlAsync(_submitted, CancellationToken.None);
+            if (result.Succeeded)
+            {
+                await JS.InvokeVoidAsync("reviewLens.downloadText", $"reviewlens-{DateTime.Now:yyyyMMdd-HHmmss}.html", result.Value, "text/html");
+            }
+            else
+            {
+                _errors = result.Errors;
+            }
+        }
+        finally
+        {
+            _downloading = false;
+        }
+    }
+
+    private void SelectFile(int index)
+    {
+        _selectedIndex = index;
+        _showAllCode = false;
+    }
+
+    private void ToggleSeverity(FindingSeverity severity)
+    {
+        if (!_severities.Remove(severity))
+        {
+            _severities.Add(severity);
+        }
+    }
+
+    private async Task ScrollToLineAsync(int line) =>
+        await JS.InvokeVoidAsync("reviewLens.scrollToId", $"f{_selectedIndex}-L{line}");
+
+    private List<FindingResponse> Filter(IReadOnlyList<FindingResponse> findings) =>
+        findings.Where(f => _severities.Contains(f.Severity)).ToList();
+
+    private int Count(FindingSeverity severity) =>
+        _result?.Reviews.Sum(r => r.Findings.Count(f => f.Severity == severity)) ?? 0;
+
+    private static int FirstFileWithFindings(ReviewBatchResponse batch)
+    {
+        var index = batch.Reviews.ToList().FindIndex(r => r.Findings.Count > 0);
+        return index < 0 ? 0 : index;
+    }
+
+    private static string KindText(UploadKind kind) => kind switch
+    {
+        UploadKind.Code => "C# 程式碼",
+        UploadKind.ProjectFile => "專案設定（.csproj）",
+        UploadKind.EditorConfig => ".editorconfig",
+        _ => "不支援",
+    };
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        StopProgress();
+    }
+}

@@ -66,6 +66,7 @@ curl -X POST http://localhost:5080/api/reviews \
 - `fileName` 必須是 `.cs` 檔且不可包含路徑；`code` 上限 100,000 字元。
 - 原始程式碼只用來建立 Roslyn Compilation 做分析，**不會 Emit 或執行，也不會保存**（只保存雜湊）。
 - 每個 Finding 都是 Roslyn 可以確認的診斷（`source: RoslynConfirmed`），規則與引用方式見 [Roslyn 規則](rules.md)。開啟 AI 額外問題時，另外會有 `GuidelineSupported`（有有效引用）或 `NeedsHumanReview`（沒有）的 Finding。
+- 選用的 `additionalFindings`（`true`／`false`）決定這次是否開啟 AI 規範檢查（讓 LLM 依官方規範找出 Roslyn 以外的問題，每個檔案約多 15 秒）；省略時沿用伺服器設定 `Ollama:AllowAdditionalFindings`（預設關閉）。多檔 Review 也支援，所有檔案共用。
 - 驗證失敗時回傳 400，格式為 ProblemDetails：
 
   ```json

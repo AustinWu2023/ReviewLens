@@ -29,6 +29,7 @@
     <ProjectReference Include="..\..\src\ReviewLens.Application\ReviewLens.Application.csproj" />
     <ProjectReference Include="..\..\src\ReviewLens.Infrastructure\ReviewLens.Infrastructure.csproj" />
     <ProjectReference Include="..\..\tools\ReviewLens.Evaluation\ReviewLens.Evaluation.csproj" />
+    <ProjectReference Include="..\..\src\ReviewLens.Web\ReviewLens.Web.csproj" />
   </ItemGroup>
 
 </Project>

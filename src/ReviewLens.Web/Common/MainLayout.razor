@@ -1,0 +1,28 @@
+@inherits LayoutComponentBase
+
+<header class="topbar">
+    <a class="brand" href="">
+        <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="2.4" /><path d="M14.5 14.5 20 20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
+        </span>
+        <span>
+            <span class="brand-name">ReviewLens</span>
+            <span class="brand-tagline">附官方依據的 C# Code Review</span>
+        </span>
+    </a>
+    <HealthIndicator />
+</header>
+
+<main class="content">
+    @Body
+</main>
+
+<footer class="footer">
+    本機工具，未啟用身分驗證。上傳的程式碼只用於本次分析，不會保存。
+</footer>
+
+<div id="blazor-error-ui" data-nosnippet>
+    發生未處理的錯誤。
+    <a href="." class="reload">重新載入</a>
+    <span class="dismiss">🗙</span>
+</div>

@@ -11,7 +11,10 @@ public interface IReviewAdvisor
     /// <summary>使用的模型名稱，會記錄在 Review 上。</summary>
     string ModelName { get; }
 
-    /// <summary>是否允許模型提出 Roslyn 以外的額外問題；不允許時，回應中的額外問題一律捨棄。</summary>
+    /// <summary>
+    /// 伺服器預設是否允許模型提出 Roslyn 以外的額外問題（AI 規範檢查）；請求可以用
+    /// <see cref="ReviewAdviceRequest.AllowAdditionalFindings"/> 個別開啟或關閉。不允許時，回應中的額外問題一律捨棄。
+    /// </summary>
     bool AllowsAdditionalFindings { get; }
 
     /// <summary>送給模型的程式碼長度上限（字元），取決於模型的 context 長度；超過時只做 Roslyn 分析與官方引用。</summary>
@@ -23,12 +26,14 @@ public interface IReviewAdvisor
 
 /// <summary>提供給模型的內容。診斷與文件片段以短代號（D1、E1）標示，模型只能引用這些代號。</summary>
 /// <param name="Declarations">Roslyn 解析出的宣告；規範檢查會逐一列出，避免模型只判斷其中一個名稱。</param>
+/// <param name="AllowAdditionalFindings">這次是否請模型提出額外問題；null 時沿用 <see cref="IReviewAdvisor.AllowsAdditionalFindings"/>。</param>
 public sealed record ReviewAdviceRequest(
     string FileName,
     string Code,
     IReadOnlyList<LabeledDiagnostic> Diagnostics,
     IReadOnlyList<LabeledEvidence> Evidence,
-    IReadOnlyList<CodeDeclaration>? Declarations = null);
+    IReadOnlyList<CodeDeclaration>? Declarations = null,
+    bool? AllowAdditionalFindings = null);
 
 public sealed record LabeledDiagnostic(string Label, CodeDiagnostic Diagnostic);
 

@@ -11,6 +11,7 @@ namespace ReviewLens.Api.Reviews.CreateReview;
 /// <param name="EditorConfig">選用：.editorconfig 的內容，套用規則嚴重程度（dotnet_diagnostic.*.severity）與分析器選項。</param>
 /// <param name="Debug">查詢參數 <c>debug=true</c>：在回應中加入除錯資訊（例如送給 LLM 的官方片段）；需要設定 <c>Reviews:AllowDebug=true</c>。</param>
 /// <param name="Format">查詢參數 <c>format=html</c>：回傳 HTML 報告，問題標在對應的程式碼行；預設 <c>json</c>。</param>
+/// <param name="AdditionalFindings">選用：是否開啟 AI 規範檢查（讓 LLM 依官方規範提出 Roslyn 以外的問題，每個檔案約多 15 秒）；省略時沿用伺服器設定 <c>Ollama:AllowAdditionalFindings</c>。沒有設定 Ollama 時不影響結果。</param>
 public sealed record CreateReviewRequest(
     string FileName,
     string Code,
@@ -19,7 +20,8 @@ public sealed record CreateReviewRequest(
     string? ProjectFile = null,
     string? EditorConfig = null,
     [property: QueryParam] bool Debug = false,
-    [property: QueryParam] ReviewFormat Format = ReviewFormat.Json) : IReviewFileInput, IProjectSettingsInput;
+    [property: QueryParam] ReviewFormat Format = ReviewFormat.Json,
+    bool? AdditionalFindings = null) : IReviewFileInput, IProjectSettingsInput;
 
 /// <summary>異動的行號範圍，從 1 開始，含頭尾。</summary>
 /// <param name="Start">起始行號。</param>

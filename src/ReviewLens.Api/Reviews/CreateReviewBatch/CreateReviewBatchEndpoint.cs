@@ -46,7 +46,8 @@ public sealed class CreateReviewBatchEndpoint(CreateReviewHandler handler, IConf
                     f.Code,
                     f.ChangedLines?.Select(r => new Application.Reviews.CreateReview.ChangedLineRange(r.Start, r.End)).ToList())).ToList(),
                 req.TargetFramework,
-                Application.Reviews.ProjectSettings.From(req.ProjectFile, req.EditorConfig)),
+                Application.Reviews.ProjectSettings.From(req.ProjectFile, req.EditorConfig),
+                req.AdditionalFindings),
             traces,
             ct);
 

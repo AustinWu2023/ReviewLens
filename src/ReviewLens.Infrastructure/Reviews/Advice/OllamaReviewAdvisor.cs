@@ -194,13 +194,16 @@ public sealed partial class OllamaReviewAdvisor(IChatClient chatClient, OllamaOp
 
     public int MaxCodeLength => options.MaxCodeLength;
 
-    private bool UsesSeparateGuidelineCheck => options.AllowAdditionalFindings && options.SeparateGuidelineCheck;
+    /// <summary>這次請求是否請模型提出額外問題：請求有指定時以請求為準，否則沿用設定。</summary>
+    private bool AllowsFindings(ReviewAdviceRequest request) => request.AllowAdditionalFindings ?? options.AllowAdditionalFindings;
+
+    private bool UsesSeparateGuidelineCheck(ReviewAdviceRequest request) => AllowsFindings(request) && options.SeparateGuidelineCheck;
 
     public async Task<ReviewAdvice> AdviseAsync(ReviewAdviceRequest request, CancellationToken cancellationToken)
     {
-        if (!UsesSeparateGuidelineCheck)
+        if (!UsesSeparateGuidelineCheck(request))
         {
-            return await RequestAdviceAsync(request, options.AllowAdditionalFindings, cancellationToken);
+            return await RequestAdviceAsync(request, AllowsFindings(request), cancellationToken);
         }
 
         // 主要呼叫只寫診斷建議；額外問題由每個官方片段的獨立檢查取得。
@@ -212,7 +215,13 @@ public sealed partial class OllamaReviewAdvisor(IChatClient chatClient, OllamaOp
             .Take(options.MaxGuidelineChecks)
             .Select(evidence => CheckGuidelineAsync(request, evidence, cancellationToken)));
 
-        return advice with { Findings = [.. checks.SelectMany(c => c)] };
+        // 每一段都失敗（例如連不上 Ollama）時不能當成「沒有發現問題」，改由呼叫端註明 AI 呼叫失敗。
+        if (checks.Length > 0 && checks.All(c => c is null))
+        {
+            throw new InvalidOperationException($"{checks.Length} 段規範檢查全部失敗。");
+        }
+
+        return advice with { Findings = [.. checks.SelectMany(c => c ?? [])] };
     }
 
     private async Task<ReviewAdvice> RequestAdviceAsync(ReviewAdviceRequest request, bool allowFindings, CancellationToken cancellationToken)
@@ -230,8 +239,8 @@ public sealed partial class OllamaReviewAdvisor(IChatClient chatClient, OllamaOp
         return TaiwanTerms.Normalize(Parse(response.Text));
     }
 
-    /// <summary>只問程式碼是否違反一段官方規範；格式錯誤或呼叫失敗時略過這一段，不影響其他結果。</summary>
-    private async Task<IReadOnlyList<AdvisedFinding>> CheckGuidelineAsync(
+    /// <summary>只問程式碼是否違反一段官方規範；格式錯誤或呼叫失敗時回傳 null（略過這一段），不影響其他結果。</summary>
+    private async Task<IReadOnlyList<AdvisedFinding>?> CheckGuidelineAsync(
         ReviewAdviceRequest request, LabeledEvidence evidence, CancellationToken cancellationToken)
     {
         var chatOptions = CreateChatOptions(
@@ -252,7 +261,7 @@ public sealed partial class OllamaReviewAdvisor(IChatClient chatClient, OllamaOp
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             LogCheckFailed(logger, evidence.Label, ex.Message);
-            return [];
+            return null;
         }
     }
 
@@ -367,7 +376,7 @@ public sealed partial class OllamaReviewAdvisor(IChatClient chatClient, OllamaOp
     [LoggerMessage(Level = LogLevel.Debug, Message = "{Model} 規範檢查 {Evidence}（{Heading}）回應：{Response}")]
     private static partial void LogCheckResponse(ILogger logger, string model, string evidence, string heading, string response);
 
-    public string BuildUserPrompt(ReviewAdviceRequest request) => BuildUserPrompt(request, options.AllowAdditionalFindings && !UsesSeparateGuidelineCheck);
+    public string BuildUserPrompt(ReviewAdviceRequest request) => BuildUserPrompt(request, AllowsFindings(request) && !UsesSeparateGuidelineCheck(request));
 
     private static string BuildUserPrompt(ReviewAdviceRequest request, bool allowFindings)
     {
