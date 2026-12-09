@@ -52,7 +52,7 @@
 5. 只在規則類型為 `DesignGuideline`、`CodingStyle` 的文件內檢索：`AnalyzerRule`（CA／IDE 規則頁）由分析器檢查、引用已隨診斷提供，不放進相關規範。Review 指定 `targetFramework` 時，排除最低適用版本比它新的文件（例如 net8.0 不參考 HybridCache）。
 6. 找不到可辨識的結構時，才以程式碼內容檢索。
 
-用 `POST /api/reviews?debug=true` 可以看到實際送出的片段，見 [README](../README.md#除錯資訊debugtrue)。
+用 `POST /api/reviews?debug=true` 可以看到實際送出的片段，見 [API：除錯資訊](api.md#除錯資訊debugtrue)。
 
 ### LLM 挑選的規範
 
