@@ -329,6 +329,10 @@ public sealed class CreateReviewHandler(
         {
             var supported = advice.Findings.Count(f => f.Evidence == DomainEvidence.GuidelineSupported);
             text += $" AI 另提出 {advice.Findings.Count} 項建議（官方規範佐證 {supported} 項、需要人工確認 {advice.Findings.Count - supported} 項）。";
+            if (advice.Rejections.MergedFindings > 0)
+            {
+                text += $" 已合併重複的 AI 建議 {advice.Rejections.MergedFindings} 項。";
+            }
         }
 
         var rejected = advice.Rejections;
