@@ -128,7 +128,7 @@ flowchart TB
 | 腳本 | 用途 |
 | --- | --- |
 | `fetch-docs.sh`、`import-docs.sh` | 下載白名單文件、匯入知識庫 |
-| `review-changes.sh` | 只審查 Git 異動的行，所有異動檔連同專案設定一次送出，可輸出 HTML 報告或留言到 GitHub PR |
+| `review-changes.sh` | 只審查 Git 異動的行，所有異動檔連同專案設定一次送出，可開啟 AI 規範檢查、輸出 HTML 報告或留言到 GitHub PR |
 | `run-review-demo.sh` | 執行公開 Demo 並比對預期結果 |
 | `evaluate-retrieval.sh`、`evaluate-retrieval-ranking.sh`、`evaluate-review.sh` | 文件命中、排序品質、Review 評估 |
 | `build-advice-regression.py` | 從完整評估的結果產生驗證器回歸資料 |
