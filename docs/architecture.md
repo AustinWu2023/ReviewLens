@@ -103,6 +103,8 @@ flowchart TB
     style DOM fill:transparent,stroke:#94a3b8
 ```
 
+網頁介面 [`ReviewLens.Web`](../src/ReviewLens.Web/README.md)（Blazor Server）是獨立的程式，只透過 HTTP 呼叫 API，不引用上面任何一層；第一層資料夾同樣是功能領域（`Reviews`、`Health`）與共用（`Common`），由 `WebArchitectureTests` 檢查。
+
 測試專案（`tests/ReviewLens.UnitTests`、`tests/ReviewLens.IntegrationTests`）同樣依功能領域分資料夾。
 
 根目錄與其他重要檔案：

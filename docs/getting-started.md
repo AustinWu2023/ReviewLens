@@ -48,7 +48,7 @@ Development 環境的設定在 `src/ReviewLens.Api/appsettings.Development.json`
 | `BaseUrl` | 無（Development 為 `http://localhost:11434`） | 沒有設定時不會接上 Ollama，`/health` 顯示 `NotConfigured` |
 | `EmbeddingModel`／`EmbeddingDimensions` | `bge-m3`／1024 | Embedding 模型 |
 | `ChatModel` | `qwen3.6:35b-a3b` | 產生 Review 的模型 |
-| `AllowAdditionalFindings` | `false` | 是否讓模型提出 Roslyn 以外的額外問題，見 [LLM 規範檢查](llm-review.md#額外問題規範檢查) |
+| `AllowAdditionalFindings` | `false` | 是否讓模型提出 Roslyn 以外的額外問題（請求沒有指定 `additionalFindings` 時的預設），見 [LLM 規範檢查](llm-review.md#額外問題規範檢查) |
 | `SeparateGuidelineCheck` | `true` | 額外問題改為每段規範各檢查一次 |
 | `MaxGuidelineChecks` | 8 | 每次 Review 最多檢查幾段規範 |
 | `SelectGuidelines` | `true` | 開啟額外問題時，另外由 LLM 挑選最多 2 段可能違反的規範（每次 Review 多 3 次 LLM 呼叫），見 [LLM 挑選的規範](llm-review.md#llm-挑選的規範) |
@@ -106,6 +106,14 @@ scripts/import-docs.sh http://localhost:5080   # 匯入知識庫，可重複執�
 curl -G http://localhost:5080/api/knowledge/search \
   --data-urlencode "query=private field 命名用底線" --data-urlencode "topK=3"
 ```
+
+## 6. 開啟網頁介面（選用）
+
+```bash
+dotnet run --project src/ReviewLens.Web --launch-profile http   # 另開一個終端機
+```
+
+開啟 **http://localhost:5081** ，拖曳 `.cs`（以及選用的 `.csproj`、`.editorconfig`）到頁面上，按「開始分析」。網頁只呼叫 API（預設 `http://localhost:5080`，可用 `Api__BaseUrl` 修改），說明見 [ReviewLens.Web](../src/ReviewLens.Web/README.md)。
 
 ## 停止
 

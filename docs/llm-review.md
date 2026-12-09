@@ -5,7 +5,9 @@
 | 用途 | 設定 | 預設 |
 | --- | --- | --- |
 | 為 Roslyn 診斷寫改善建議（`suggestion`） | 有設定 Ollama 就會執行 | 開啟 |
-| 找出 Roslyn 找不到的額外問題（規範檢查） | `Ollama:AllowAdditionalFindings` | **關閉** |
+| 找出 Roslyn 找不到的額外問題（規範檢查） | `Ollama:AllowAdditionalFindings`；每次請求可用 `additionalFindings` 覆寫 | **關閉** |
+
+規範檢查可以在每次請求個別開啟或關閉：`POST /api/reviews` 與 `/api/reviews/batch` 加上 `"additionalFindings": true`（或 `false`），省略時沿用 `Ollama:AllowAdditionalFindings`。網頁介面的「AI 規範檢查」開關就是送出這個欄位。所有規範檢查都失敗（例如連不上 Ollama）時，摘要註明 AI 呼叫失敗；沒有檢索到相關規範時，註明沒有進行規範檢查，不會寫成「沒有發現問題」。
 
 整體摘要（`summary`）只使用 Roslyn 已確認診斷的數量與嚴重程度產生，不採用模型文字；`modelName` 記錄使用的模型。
 
