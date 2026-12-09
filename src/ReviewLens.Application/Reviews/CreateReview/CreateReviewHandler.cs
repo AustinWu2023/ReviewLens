@@ -72,7 +72,7 @@ public sealed class CreateReviewHandler(
         {
             var file = command.Files[i];
             reviews.Add(await ReviewAsync(
-                new CreateReviewCommand(file.FileName, file.Code, command.TargetFramework, file.ChangedLines, command.Settings),
+                new CreateReviewCommand(file.FileName, file.Code, command.TargetFramework, file.ChangedLines, command.Settings, command.AdditionalFindings),
                 analyses[i],
                 createdAt,
                 traces?[i],
@@ -123,7 +123,10 @@ public sealed class CreateReviewHandler(
             return (roslynFindings, "未設定 LLM，因此沒有 AI 建議。", null);
         }
 
-        if (diagnostics.Count == 0 && !advisor.AllowsAdditionalFindings)
+        // 請求有指定時以請求為準，否則沿用伺服器設定。
+        var allowFindings = command.AdditionalFindings ?? advisor.AllowsAdditionalFindings;
+
+        if (diagnostics.Count == 0 && !allowFindings)
         {
             var note = allDiagnostics.Count == 0 ? "沒有已確認診斷，不需 AI 提供改善建議。" : "不需 AI 提供改善建議。";
             return (roslynFindings, note, null);
@@ -135,16 +138,16 @@ public sealed class CreateReviewHandler(
         }
 
         var (evidence, selected) = await CollectEvidenceAsync(
-            command.Code, command.TargetFramework, references, advisor.AllowsAdditionalFindings, cancellationToken);
+            command.Code, command.TargetFramework, references, allowFindings, cancellationToken);
         trace?.RecordEvidence(ToTrace(evidence, references, selected));
-        var request = new ReviewAdviceRequest(command.FileName, command.Code, diagnostics, evidence, analysis.Declarations);
+        var request = new ReviewAdviceRequest(command.FileName, command.Code, diagnostics, evidence, analysis.Declarations, allowFindings);
 
         ValidatedAdvice validated;
         var invalidCode = 0;
         try
         {
             var advice = await advisor.AdviseAsync(request, cancellationToken);
-            if (!advisor.AllowsAdditionalFindings)
+            if (!allowFindings)
             {
                 advice = advice with { Findings = [] };
             }
@@ -177,7 +180,11 @@ public sealed class CreateReviewHandler(
         // 額外建議也只保留落在異動行上的（模型看得到整個檔案）。
         var additional = validated.Findings.Where(f => InScope(command.ChangedLines, f.Lines.Start, f.Lines.End)).ToList();
 
-        var adviceNote = DescribeAdvice(advisor.ModelName, validated with { Findings = additional });
+        var adviceNote = DescribeAdvice(advisor.ModelName, validated with { Findings = additional }, allowFindings && evidence.Count > 0);
+        if (allowFindings && evidence.Count == 0)
+        {
+            adviceNote += " " + NoEvidenceNote;
+        }
         if (invalidCode > 0)
         {
             adviceNote += $" 已略過 {invalidCode} 項程式碼無法編譯的 AI 建議（例如以 new 建立抽象型別、呼叫不存在的方法）。";
@@ -308,11 +315,17 @@ public sealed class CreateReviewHandler(
         return count == 0 ? string.Empty : $"{count} 項診斷由規則直接提供修正方式。";
     }
 
-    internal static string DescribeAdvice(string modelName, ValidatedAdvice advice)
+    private const string NoEvidenceNote = "沒有檢索到相關的官方規範，因此沒有進行 AI 規範檢查。";
+
+    internal static string DescribeAdvice(string modelName, ValidatedAdvice advice, bool additionalFindings = false)
     {
         var text = $"AI（{modelName}）已為 {advice.SuggestionsByDiagnosticLabel.Count} 項已確認診斷提供改善建議。";
 
-        if (advice.Findings.Count > 0)
+        if (additionalFindings && advice.Findings.Count == 0)
+        {
+            text += " AI 規範檢查沒有發現其他問題。";
+        }
+        else if (advice.Findings.Count > 0)
         {
             var supported = advice.Findings.Count(f => f.Evidence == DomainEvidence.GuidelineSupported);
             text += $" AI 另提出 {advice.Findings.Count} 項建議（官方規範佐證 {supported} 項、需要人工確認 {advice.Findings.Count - supported} 項）。";

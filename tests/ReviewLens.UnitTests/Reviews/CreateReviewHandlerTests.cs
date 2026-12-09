@@ -111,6 +111,55 @@ public sealed class CreateReviewHandlerTests
     }
 
     [Fact]
+    public async Task RequestCanEnableAdditionalFindings_WhenServerDefaultIsOff()
+    {
+        var advisor = new FakeAdvisor(_ => new ReviewAdvice([], [new AdvisedFinding(8, 8, "Info", "Design", "x", null, [])]), allowFindings: false);
+
+        var review = await Handler([], new FakeRetriever(), advisor)
+            .HandleAsync(Command with { AdditionalFindings = true }, CancellationToken.None);
+
+        Assert.True(advisor.LastRequest!.AllowAdditionalFindings);
+        Assert.Equal(EvidenceLevel.NeedsHumanReview, Assert.Single(review.Findings).Evidence);
+    }
+
+    [Fact]
+    public async Task RequestCanDisableAdditionalFindings_WhenServerDefaultIsOn()
+    {
+        var advisor = new FakeAdvisor(_ => new ReviewAdvice([new DiagnosticSuggestion("D1", "用 using 宣告。")],
+            [new AdvisedFinding(8, 8, "Info", "Design", "x", null, [])]), allowFindings: true);
+
+        var review = await Handler([Diagnostic("CA2000", line: 5)], new FakeRetriever(), advisor)
+            .HandleAsync(Command with { AdditionalFindings = false }, CancellationToken.None);
+
+        Assert.False(advisor.LastRequest!.AllowAdditionalFindings);
+        Assert.Equal("CA2000", Assert.Single(review.Findings).DiagnosticId);
+    }
+
+    [Fact]
+    public async Task RequestWithoutDiagnostics_DoesNotCallAdvisor_WhenRequestDisablesAdditionalFindings()
+    {
+        var advisor = new FakeAdvisor(_ => throw new InvalidOperationException("不應呼叫"), allowFindings: true);
+
+        var review = await Handler([], new FakeRetriever(), advisor)
+            .HandleAsync(Command with { AdditionalFindings = false }, CancellationToken.None);
+
+        Assert.Null(review.ModelName);
+    }
+
+    [Fact]
+    public async Task BatchAdditionalFindings_AppliesToEveryFile()
+    {
+        var advisor = new FakeAdvisor(_ => new ReviewAdvice([], []), allowFindings: false);
+        var handler = Handler([], new FakeRetriever(related: true), advisor);
+
+        var reviews = await handler.HandleAsync(
+            new CreateReviewBatchCommand([new ReviewFileInput("A.cs", Command.Code)], null, AdditionalFindings: true), traces: null, CancellationToken.None);
+
+        Assert.True(advisor.LastRequest!.AllowAdditionalFindings);
+        Assert.Contains("AI 規範檢查沒有發現其他問題。", Assert.Single(reviews).Summary);
+    }
+
+    [Fact]
     public async Task NoDiagnostics_DoesNotCallAdvisor_WhenAdditionalFindingsAreDisabled()
     {
         var advisor = new FakeAdvisor(_ => throw new InvalidOperationException("不應呼叫"));

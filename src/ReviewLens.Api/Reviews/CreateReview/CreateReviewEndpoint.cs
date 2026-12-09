@@ -44,7 +44,8 @@ public sealed class CreateReviewEndpoint(CreateReviewHandler handler, IConfigura
                 req.Code,
                 req.TargetFramework,
                 req.ChangedLines?.Select(r => new Application.Reviews.CreateReview.ChangedLineRange(r.Start, r.End)).ToList(),
-                Application.Reviews.ProjectSettings.From(req.ProjectFile, req.EditorConfig)),
+                Application.Reviews.ProjectSettings.From(req.ProjectFile, req.EditorConfig),
+                req.AdditionalFindings),
             trace,
             ct);
 

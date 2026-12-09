@@ -182,6 +182,40 @@ public sealed class OllamaReviewAdvisorTests
     }
 
     [Fact]
+    public async Task SeparateGuidelineCheck_AllChecksFail_ThrowsInsteadOfReportingNoFindings()
+    {
+        var chat = new ScriptedChatClient(_ => throw new HttpRequestException("connection refused"));
+        var advisor = new OllamaReviewAdvisor(chat, new OllamaOptions { AllowAdditionalFindings = true, SeparateGuidelineCheck = true }, NullLogger<OllamaReviewAdvisor>.Instance);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => advisor.AdviseAsync(Request with { Diagnostics = [] }, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RequestOverride_EnablesSeparateGuidelineCheck_WhenOptionIsOff()
+    {
+        var chat = new ScriptedChatClient(_ => """{"checks":[]}""");
+        var advisor = new OllamaReviewAdvisor(chat, new OllamaOptions { AllowAdditionalFindings = false, SeparateGuidelineCheck = true }, NullLogger<OllamaReviewAdvisor>.Instance);
+
+        await advisor.AdviseAsync(Request with { Diagnostics = [], AllowAdditionalFindings = true }, CancellationToken.None);
+
+        Assert.NotEmpty(chat.Calls);
+        Assert.All(chat.Calls, c => Assert.Equal(OllamaReviewAdvisor.GuidelineCheckPrompt, c.Messages[0].Text));
+    }
+
+    [Fact]
+    public async Task RequestOverride_DisablesGuidelineCheck_WhenOptionIsOn()
+    {
+        var chat = new ScriptedChatClient(_ => """{"diagnosticSuggestions":[],"findings":[]}""");
+        var advisor = new OllamaReviewAdvisor(chat, new OllamaOptions { AllowAdditionalFindings = true, SeparateGuidelineCheck = true }, NullLogger<OllamaReviewAdvisor>.Instance);
+
+        await advisor.AdviseAsync(Request with { AllowAdditionalFindings = false }, CancellationToken.None);
+
+        var call = Assert.Single(chat.Calls);
+        Assert.Equal(OllamaReviewAdvisor.SystemPrompt, call.Messages[0].Text);
+        Assert.Contains("additional findings are disabled", call.Messages[1].Text);
+    }
+
+    [Fact]
     public void GuidelineCheckPrompt_ListsDeclaredNames_OneLinePerDeclaration()
     {
         var request = Request with

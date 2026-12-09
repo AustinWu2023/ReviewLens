@@ -29,6 +29,26 @@ public sealed class ReviewAdviceTests
         Assert.Contains("呼叫失敗（逾時或無法連線）", json.GetProperty("summary").GetString());
     }
 
+    [Theory]
+    [InlineData(true, "沒有檢索到相關的官方規範，因此沒有進行 AI 規範檢查。")]
+    [InlineData(false, "沒有已確認診斷，不需 AI 提供改善建議。")]
+    public async Task AdditionalFindings_InRequest_DecidesWhetherCleanCodeIsSentToTheModel(bool additionalFindings, string expectedNote)
+    {
+        await using var factory = new UnreachableOllamaApiFactory();
+
+        // 乾淨的程式碼沒有 Roslyn 診斷：關閉時不需要 AI；開啟時會先檢索官方規範（測試環境的知識庫是空的，因此摘要照實註明沒有進行檢查）。
+        var response = await factory.CreateClient().PostAsJsonAsync("/api/reviews/batch", new
+        {
+            files = new[] { new { fileName = "Clean.cs", code = "namespace Shop;\n\npublic sealed class Clean\n{\n}\n" } },
+            additionalFindings,
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var review = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("reviews")[0];
+        Assert.Empty(review.GetProperty("findings").EnumerateArray());
+        Assert.Contains(expectedNote, review.GetProperty("summary").GetString());
+    }
+
     [OllamaFact]
     public async Task LocalOllama_AddsDeterministicNoteAndSuggestionForEveryDiagnostic()
     {
