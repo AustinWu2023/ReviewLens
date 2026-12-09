@@ -10,4 +10,4 @@
 - `:::code` 引用的範例程式碼檔案不在白名單內，匯入時會略過；直接寫在 Markdown 的程式碼區塊會保留。
 - 三個 repo 的文件都以 CC-BY-4.0 授權、程式碼範例以 MIT 授權（例如 `dotnet/docs` 的 [LICENSE](https://github.com/dotnet/docs/blob/main/LICENSE) 與 [LICENSE-CODE](https://github.com/dotnet/docs/blob/main/LICENSE-CODE)）。Review 結果會附上來源連結；本專案不重新散布下載的原始文件。
 - [`datasets/review-demo/`](../datasets/review-demo/) 的 C# 範例與預期結果由本專案自行撰寫，不含公司、客戶或產品程式碼。
-- 本專案的授權尚未決定。
+- 本專案以 [MIT License](../LICENSE) 授權；下載的官方文件不包含在內，仍依各自的 CC-BY-4.0 授權。

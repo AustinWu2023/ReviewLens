@@ -118,4 +118,4 @@ Swagger UI 在 http://localhost:5080/swagger 。各步驟的說明、Ollama 設�
 
 ## 授權
 
-本專案的授權尚未決定。知識庫引用的 Microsoft 官方文件以 CC-BY-4.0 授權，見[知識來源與授權](docs/knowledge-sources.md)。
+本專案以 [MIT License](LICENSE) 授權。知識庫引用的 Microsoft 官方文件以 CC-BY-4.0 授權，見[知識來源與授權](docs/knowledge-sources.md)。
