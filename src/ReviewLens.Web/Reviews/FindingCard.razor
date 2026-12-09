@@ -1,0 +1,42 @@
+<div class="finding @ReviewLines.SeverityClass(Finding.Severity)">
+    <div class="finding-head">
+        <span class="badge @ReviewLines.SeverityClass(Finding.Severity)">@Finding.Severity</span>
+        @if (!string.IsNullOrEmpty(Finding.DiagnosticId))
+        {
+            <code class="rule">@Finding.DiagnosticId</code>
+        }
+        <span class="category">@Finding.Category</span>
+        <span class="badge source source-@Finding.Source">@ReviewLines.SourceLabel(Finding.Source)</span>
+        <span class="lines">@LineText</span>
+    </div>
+    <p class="message">@Finding.Message</p>
+    @if (!string.IsNullOrWhiteSpace(Finding.Suggestion))
+    {
+        <div class="suggestion"><span class="label">建議</span><span class="text">@Finding.Suggestion</span></div>
+    }
+    @if (Finding.References.Count > 0)
+    {
+        <ul class="refs">
+            @foreach (var reference in Finding.References)
+            {
+                <li>
+                    @if (ReviewLines.IsSafeLink(reference.Url))
+                    {
+                        <a href="@reference.Url" target="_blank" rel="noopener noreferrer">@reference.Title</a>
+                    }
+                    else
+                    {
+                        @reference.Title
+                    }
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public FindingResponse Finding { get; set; } = default!;
+
+    private string LineText => Finding.EndLine > Finding.StartLine ? $"第 {Finding.StartLine}～{Finding.EndLine} 行" : $"第 {Finding.StartLine} 行";
+}

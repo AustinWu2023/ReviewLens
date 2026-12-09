@@ -10,10 +10,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="coverlet.collector" Version="6.0.0" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
-    <PackageReference Include="xunit" Version="2.5.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
 
   <ItemGroup>
@@ -21,7 +21,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\..\datasets\review-eval\cases.json" Link="ReviewEval\cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\datasets\review-eval\advice-regression.json" Link="ReviewEval\advice-regression.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\ReviewLens.Application\ReviewLens.Application.csproj" />
+    <ProjectReference Include="..\..\src\ReviewLens.Infrastructure\ReviewLens.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\tools\ReviewLens.Evaluation\ReviewLens.Evaluation.csproj" />
+    <ProjectReference Include="..\..\src\ReviewLens.Web\ReviewLens.Web.csproj" />
   </ItemGroup>
 
 </Project>

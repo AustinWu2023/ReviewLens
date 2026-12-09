@@ -1,0 +1,57 @@
+@* 程式碼加上行號，問題標在對應的行，內容顯示在範圍最後一行的下方。Razor 會為所有內容做 HTML 編碼。 *@
+<table class="code">
+    <tbody>
+        @{ var previous = 0; }
+        @foreach (var line in VisibleLines)
+        {
+            if (line.Number > previous + 1)
+            {
+                <tr class="gap"><td class="ln">⋯</td><td class="src">略過 @(line.Number - previous - 1) 行</td></tr>
+            }
+            previous = line.Number;
+            <tr id="@($"{IdPrefix}-L{line.Number}")" class="line @HitClass(line.Severity)">
+                <td class="ln">@line.Number</td>
+                <td class="src">@line.Text</td>
+            </tr>
+            foreach (var finding in line.Annotations)
+            {
+                <tr class="annotation"><td class="ln"></td><td><FindingCard Finding="finding" /></td></tr>
+            }
+        }
+        @if (previous < _lines.Count)
+        {
+            <tr class="gap"><td class="ln">⋯</td><td class="src">略過 @(_lines.Count - previous) 行</td></tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    /// <summary>只顯示問題附近的幾行。</summary>
+    private const int ContextLines = 3;
+
+    private IReadOnlyList<CodeLine> _lines = [];
+
+    [Parameter, EditorRequired]
+    public string Code { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<FindingResponse> Findings { get; set; } = [];
+
+    /// <summary>行的 id 前置詞，讓問題清單可以捲動到對應的行。</summary>
+    [Parameter, EditorRequired]
+    public string IdPrefix { get; set; } = string.Empty;
+
+    /// <summary>顯示完整的程式碼；false 時只顯示問題附近的行。</summary>
+    [Parameter]
+    public bool ShowAll { get; set; }
+
+    protected override void OnParametersSet() => _lines = ReviewLines.Build(Code, Findings);
+
+    private IEnumerable<CodeLine> VisibleLines => ShowAll
+        ? _lines
+        : _lines.Where(line => Findings.Any(f =>
+            line.Number >= f.StartLine - ContextLines && line.Number <= Math.Max(f.StartLine, f.EndLine) + ContextLines) ||
+            (line.Number == _lines.Count && line.Annotations.Count > 0));
+
+    private static string HitClass(FindingSeverity? severity) => severity is null ? string.Empty : "hit-" + ReviewLines.SeverityClass(severity)[4..];
+}

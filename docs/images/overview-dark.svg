@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 40 960 380" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif">
+  <title>ReviewLens 運作概念</title>
+  <desc>C# 原始碼經 Roslyn 靜態分析與官方規範檢索，由本機 LLM 產生附官方引用的 Code Review 報告。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8b949e"/>
+    </marker>
+  </defs>
+
+  <!-- 輸入 -->
+  <rect x="20" y="70" width="230" height="200" rx="14" fill="#161b22" stroke="#30363d"/>
+  <text x="40" y="98" font-size="12" letter-spacing="1" fill="#9aa4af">輸入</text>
+  <text x="40" y="122" font-size="17" font-weight="700" fill="#e6edf3">C# 原始碼</text>
+  <rect x="36" y="138" width="198" height="116" rx="8" fill="#0d1117"/>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#c9d1d9">
+    <text x="48" y="162">public class userService</text>
+    <text x="48" y="180">{</text>
+    <text x="62" y="198">public async void Save()</text>
+    <text x="62" y="216">{ }</text>
+    <text x="48" y="234">}</text>
+  </g>
+
+  <!-- 知識來源 -->
+  <rect x="20" y="296" width="230" height="84" rx="14" fill="#0f2418" stroke="#2ea043"/>
+  <text x="40" y="322" font-size="12" letter-spacing="1" fill="#9aa4af">知識來源</text>
+  <text x="40" y="345" font-size="15" font-weight="700" fill="#e6edf3">dotnet/docs 官方文件</text>
+  <text x="40" y="366" font-size="12" fill="#9aa4af">Markdown 白名單 · 固定 commit</text>
+
+  <!-- ReviewLens -->
+  <rect x="292" y="56" width="376" height="292" rx="16" fill="#0c1d36" stroke="#58a6ff" stroke-width="1.6"/>
+  <text x="480" y="86" text-anchor="middle" font-size="18" font-weight="800" fill="#58a6ff">ReviewLens</text>
+  
+    <rect x="312" y="104" width="336" height="54" rx="10" fill="#161b22" stroke="#1f3b63"/>
+    <circle cx="340" cy="131" r="13" fill="#58a6ff"/>
+    <text x="340" y="136" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">1</text>
+    <text x="364" y="127" font-size="15" font-weight="600" fill="#e6edf3">Roslyn 靜態分析</text>
+    <text x="364" y="147" font-size="12" fill="#9aa4af">語法樹與可確認的診斷</text>
+    <path d="M480 160 V174" stroke="#8b949e" stroke-width="1.6" marker-end="url(#arrow)"/>
+    <rect x="312" y="176" width="336" height="54" rx="10" fill="#161b22" stroke="#1f3b63"/>
+    <circle cx="340" cy="203" r="13" fill="#58a6ff"/>
+    <text x="340" y="208" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">2</text>
+    <text x="364" y="199" font-size="15" font-weight="600" fill="#e6edf3">檢索官方規範（RAG）</text>
+    <text x="364" y="219" font-size="12" fill="#9aa4af">bge-m3 向量 + pgvector</text>
+    <path d="M480 232 V246" stroke="#8b949e" stroke-width="1.6" marker-end="url(#arrow)"/>
+    <rect x="312" y="248" width="336" height="54" rx="10" fill="#161b22" stroke="#1f3b63"/>
+    <circle cx="340" cy="275" r="13" fill="#58a6ff"/>
+    <text x="340" y="280" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">3</text>
+    <text x="364" y="271" font-size="15" font-weight="600" fill="#e6edf3">本機 LLM 產生建議</text>
+    <text x="364" y="291" font-size="12" fill="#9aa4af">Ollama · qwen2.5:3b</text>
+
+  <!-- 箭頭：輸入 → 1、知識來源 → 2（畫在 ReviewLens 方框之後，箭頭尖才不會被蓋住） -->
+  <path d="M250 131 H290" stroke="#8b949e" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M250 338 H270 V203 H290" fill="none" stroke="#3fb950" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- 箭頭：3 → 輸出 -->
+  <path d="M648 275 H704" stroke="#8b949e" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- 輸出 -->
+  <rect x="710" y="56" width="230" height="324" rx="14" fill="#161b22" stroke="#30363d"/>
+  <text x="730" y="84" font-size="12" letter-spacing="1" fill="#9aa4af">輸出</text>
+  <text x="730" y="108" font-size="17" font-weight="700" fill="#e6edf3">Code Review 報告</text>
+
+  <rect x="726" y="124" width="198" height="78" rx="8" fill="#0d1117"/>
+  <circle cx="740" cy="142" r="5" fill="#d29922"/>
+  <text x="752" y="146" font-size="12" font-weight="600" fill="#d29922">Warning · 第 1 行</text>
+  <text x="738" y="168" font-size="13" fill="#e6edf3">類別名稱建議用 PascalCase</text>
+  <text x="738" y="189" font-size="12" fill="#58a6ff">引用：Naming Guidelines</text>
+
+  <rect x="726" y="212" width="198" height="78" rx="8" fill="#0d1117"/>
+  <circle cx="740" cy="230" r="5" fill="#d29922"/>
+  <text x="752" y="234" font-size="12" font-weight="600" fill="#d29922">Warning · 第 3 行</text>
+  <text x="738" y="256" font-size="13" fill="#e6edf3">避免使用 async void</text>
+  <text x="738" y="277" font-size="12" fill="#58a6ff">引用：官方文件章節</text>
+
+  <rect x="726" y="300" width="198" height="62" rx="8" fill="none" stroke="#30363d" stroke-dasharray="4 3"/>
+  <circle cx="740" cy="318" r="5" fill="#8b949e"/>
+  <text x="752" y="322" font-size="12" font-weight="600" fill="#8b949e">證據不足</text>
+  <text x="738" y="345" font-size="13" fill="#e6edf3">標示「需要人工確認」</text>
+
+  <!-- 標語 -->
+  <text x="480" y="408" text-anchor="middle" font-size="13" fill="#9aa4af">全部在本機執行 · 程式碼不會送到外部服務 · 每項建議都附官方來源</text>
+</svg>

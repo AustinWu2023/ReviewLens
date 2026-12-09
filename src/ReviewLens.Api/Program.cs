@@ -1,44 +1,47 @@
+using System.Text.Json.Serialization;
+using FastEndpoints;
+using FastEndpoints.Swagger;
+using ReviewLens.Application;
+using ReviewLens.Infrastructure;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+// 限制請求大小（計畫書第 11 節：設定請求大小上限）。
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 2 * 1024 * 1024);
+
+builder.Services
+    .AddApplication()
+    .AddInfrastructure(builder.Configuration)
+    .AddFastEndpoints()
+    .SwaggerDocument(options =>
+    {
+        options.ShortSchemaNames = true;
+        options.RemoveEmptyRequestSchema = true;
+        options.AutoTagPathSegmentIndex = 0;
+        options.DocumentSettings = settings =>
+        {
+            settings.Title = "ReviewLens API";
+            settings.Version = "v1";
+            settings.Description = "以 Microsoft 官方 .NET 文件為知識來源的 AI Code Review API。設定 PostgreSQL 時 Review 與知識庫存進資料庫，知識庫以 bge-m3 + pgvector 做語意檢索（需要 Ollama）；未設定時存在記憶體。尚未接上 Roslyn 與 LLM 產生 Review。";
+        };
+    });
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
+app.UseFastEndpoints(config =>
+    {
+        config.Errors.UseProblemDetails();
+        config.Endpoints.ShortNames = true; // operationId 只用類別名稱，搬移命名空間時不會改變
+        config.Serializer.Options.Converters.Add(new JsonStringEnumConverter());
+    })
+    .UseSwaggerGen();
 
-app.UseHttpsRedirection();
+app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+// Development 與 CI Smoke Test 設定 Database:MigrateOnStartup=true，啟動時自動建立 / 更新資料表。
+await app.Services.MigrateDatabaseAsync(app.Configuration);
 
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast")
-.WithOpenApi();
+await app.RunAsync();
 
-app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
+/// <summary>供整合測試的 WebApplicationFactory 使用。</summary>
+public partial class Program;

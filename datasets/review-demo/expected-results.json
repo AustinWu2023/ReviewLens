@@ -1,0 +1,80 @@
+{
+  "description": "Synthetic, self-authored examples for the public ReviewLens demo. These files contain no company or customer code.",
+  "targetFramework": "net10.0",
+  "cases": [
+    {
+      "file": "UserService.cs",
+      "mustContainDiagnosticIds": [
+        "RL1002",
+        "RL0001",
+        "CA2007"
+      ],
+      "notes": "Demonstrates type naming, async void, and ConfigureAwait guidance."
+    },
+    {
+      "file": "NamingExamples.cs",
+      "mustContainDiagnosticIds": [
+        "RL1001",
+        "RL1002",
+        "RL1003",
+        "RL1004"
+      ],
+      "notes": "Demonstrates interface, type, member, and parameter naming guidance."
+    },
+    {
+      "file": "EventHandlerExample.cs",
+      "mustNotContainDiagnosticIds": [
+        "RL0001"
+      ],
+      "notes": "A conventional event-handler signature is allowed to return async void."
+    },
+    {
+      "file": "CompilerWarningExample.cs",
+      "mustContainDiagnosticIds": [
+        "CS0168"
+      ],
+      "diagnosticIdsWithoutReferences": [
+        "CS0168"
+      ],
+      "notes": "Compiler diagnostics without a mapped official guideline have no citations."
+    },
+    {
+      "file": "FieldNamingExample.cs",
+      "mustContainDiagnosticIds": [
+        "RL1005",
+        "RL1006"
+      ],
+      "mustNotContainDiagnosticIds": [
+        "CS8632"
+      ],
+      "notes": "Demonstrates public field naming (design guidelines) and private field conventions; nullable annotations do not raise CS8632."
+    },
+    {
+      "file": "UserService.cs",
+      "changedLines": [
+        {
+          "start": 4,
+          "end": 7
+        }
+      ],
+      "mustContainDiagnosticIds": [
+        "RL0001"
+      ],
+      "mustNotContainDiagnosticIds": [
+        "RL1002"
+      ],
+      "notes": "Reviews only the changed lines (4-7): the async void method is reported, the class name on line 2 is not."
+    },
+    {
+      "file": "CodingConventionExample.cs",
+      "mustContainDiagnosticIds": [
+        "RL2011",
+        "RL2005",
+        "RL2008",
+        "RL2006",
+        "CA1031"
+      ],
+      "notes": "Demonstrates C# coding conventions checked by Roslyn: Func<> instead of custom delegates, && for comparisons, StringBuilder in loops, using instead of try-finally, and not catching general exceptions."
+    }
+  ]
+}

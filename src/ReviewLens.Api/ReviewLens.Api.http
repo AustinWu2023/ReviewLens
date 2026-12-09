@@ -1,6 +1,50 @@
-@ReviewLens.Api_HostAddress = http://localhost:0
+@host = http://localhost:5080
 
-GET {{ReviewLens.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### 健康檢查
+GET {{host}}/health
 
-###
+### 建立 Code Review
+# @name createReview
+POST {{host}}/api/reviews
+Content-Type: application/json
+
+{
+  "fileName": "UserService.cs",
+  "code": "public class userService { public async void SaveUser() {} }",
+  "targetFramework": "net10.0"
+}
+
+### 取得 Code Review
+GET {{host}}/api/reviews/{{createReview.response.body.$.reviewId}}
+
+### 只審查異動行（第 3～6 行；第 1 行的類別名稱不會回報）
+POST {{host}}/api/reviews
+Content-Type: application/json
+
+{
+  "fileName": "UserService.cs",
+  "code": "public class userService\n{\n    public async void SaveUser()\n    {\n        await Task.Delay(100);\n    }\n}",
+  "changedLines": [{ "start": 3, "end": 6 }]
+}
+
+### 匯入官方文件
+POST {{host}}/api/knowledge/import
+Content-Type: application/json
+
+{
+  "title": "Naming Guidelines",
+  "sourceUrl": "https://learn.microsoft.com/dotnet/standard/design-guidelines/naming-guidelines",
+  "sourcePath": "docs/standard/design-guidelines/naming-guidelines.md",
+  "sourceRevision": "main",
+  "category": "Naming",
+  "content": "# Naming Guidelines\n\n## Capitalization conventions\n\nUse PascalCase for type names, including class names.\n\n## General naming conventions\n\nChoose easily readable identifier names."
+}
+
+### 查詢知識庫
+GET {{host}}/api/knowledge/search?query=class%20name%20PascalCase&topK=5
+
+### 查詢知識庫（指定檢索策略：Vector、Keyword、Hybrid）
+GET {{host}}/api/knowledge/search?query=ConfigureAwait&topK=5&mode=Hybrid
+
+### 查詢知識庫（只在指定的文件內檢索；sourcePath 可重複指定）
+GET {{host}}/api/knowledge/search?query=ConfigureAwait&sourcePath=docs/fundamentals/code-analysis/quality-rules/ca2007.md

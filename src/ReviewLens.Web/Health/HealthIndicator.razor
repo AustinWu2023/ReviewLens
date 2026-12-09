@@ -1,0 +1,70 @@
+@inject ReviewApiClient Api
+
+<details class="health">
+    <summary class="chip @ChipClass" title="ReviewLens API 的狀態">
+        <span class="dot"></span>@ChipText
+    </summary>
+    <div class="health-panel">
+        <div class="health-row"><span>API</span><code>@Api.BaseAddress</code></div>
+        @if (_health is not null)
+        {
+            @foreach (var (name, dependency) in _health.Dependencies)
+            {
+                <div class="health-row">
+                    <span>@name</span>
+                    <span class="chip @StatusClass(dependency.Status)">@StatusText(dependency.Status)</span>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(dependency.Description) && dependency.Status != "Healthy")
+                {
+                    <p class="health-note">@dependency.Description</p>
+                }
+            }
+            <p class="health-note">沒有 Ollama 時仍可分析，只是沒有 AI 改善建議；沒有 PostgreSQL 時改用記憶體中的關鍵字檢索。</p>
+        }
+        else if (!_loading)
+        {
+            <p class="health-note">連不上 API。請先執行 <code>dotnet run --project src/ReviewLens.Api --launch-profile http</code>。</p>
+        }
+        <button class="button small secondary" type="button" @onclick="RefreshAsync" disabled="@_loading">重新檢查</button>
+    </div>
+</details>
+
+@code {
+    private HealthResponse? _health;
+    private bool _loading = true;
+
+    protected override Task OnInitializedAsync() => RefreshAsync();
+
+    private async Task RefreshAsync()
+    {
+        _loading = true;
+        _health = await Api.GetHealthAsync(CancellationToken.None);
+        _loading = false;
+    }
+
+    private string ChipText => _loading ? "檢查中…" : _health?.Status switch
+    {
+        null => "API 未啟動",
+        "Healthy" => "服務正常",
+        "Degraded" => "部分服務異常",
+        _ => "服務異常",
+    };
+
+    private string ChipClass => _loading ? "neutral" : _health is null ? "bad" : StatusClass(_health.Status);
+
+    private static string StatusClass(string status) => status switch
+    {
+        "Healthy" => "ok",
+        "Degraded" or "NotConfigured" => "warn",
+        _ => "bad",
+    };
+
+    private static string StatusText(string status) => status switch
+    {
+        "Healthy" => "正常",
+        "Degraded" => "部分異常",
+        "NotConfigured" => "未設定",
+        "Unhealthy" => "無法使用",
+        _ => status,
+    };
+}

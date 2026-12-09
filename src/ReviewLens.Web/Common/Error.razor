@@ -1,0 +1,24 @@
+@page "/error"
+@using System.Diagnostics
+
+<PageTitle>錯誤 · ReviewLens</PageTitle>
+
+<section class="card empty">
+    <h1>處理請求時發生錯誤</h1>
+    <p>請重新整理頁面；問題持續時，請查看伺服器記錄。</p>
+    @if (!string.IsNullOrEmpty(RequestId))
+    {
+        <p>Request ID：<code>@RequestId</code></p>
+    }
+    <a class="button" href="">回到 Code Review</a>
+</section>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+
+    protected override void OnInitialized() =>
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

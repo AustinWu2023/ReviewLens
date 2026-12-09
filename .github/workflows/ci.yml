@@ -1,0 +1,141 @@
+name: CI
+
+# 觸發規則：
+# - develop：PR 與 push 都執行 Build & Test（push 也讓 NuGet 快取可被之後的 PR 共用）
+# - main：PR 與 push 執行 Build & Test，通過後再執行 Smoke Test
+# - 只修改文件（*.md、docs/）時不執行
+# - 也可以在 GitHub 的 Actions 頁面手動執行（會包含 Smoke Test）
+on:
+  pull_request:
+    branches: [develop, main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+  push:
+    branches: [develop, main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # 同一個 PR 有新的 push 時取消舊的執行；分支上的 push 則每次都完整執行
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build-and-test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # 設定後，需要 PostgreSQL 的整合測試連不上資料庫會直接失敗，而不是略過
+      REVIEWLENS_TEST_POSTGRES: Host=localhost;Port=5432;Username=reviewlens;Password=local_dev_password
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      # 在背景拉映像檔並啟動，與 restore / build 同時進行
+      - name: Start PostgreSQL + pgvector (docker compose)
+        run: docker compose up -d
+
+      - name: Restore
+        run: dotnet restore ReviewLens.sln
+
+      - name: Build
+        run: dotnet build ReviewLens.sln --configuration Release --no-restore
+
+      - name: Check EF Core migrations are up to date
+        run: |
+          dotnet tool restore
+          dotnet ef migrations has-pending-model-changes --project src/ReviewLens.Infrastructure --configuration Release --no-build
+
+      - name: Wait for PostgreSQL
+        run: docker compose up -d --wait
+
+      - name: Unit & integration tests
+        run: dotnet test ReviewLens.sln --configuration Release --no-build --logger trx --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: TestResults
+          retention-days: 7
+
+      - name: Stop PostgreSQL
+        if: always()
+        run: docker compose down -v
+
+  smoke-test:
+    name: Smoke Test
+    needs: build-and-test
+    if: github.base_ref == 'main' || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # 與 docker-compose.yml 的本機預設值相同，僅用於 CI 內的暫時資料庫
+      ConnectionStrings__ReviewLens: Host=localhost;Port=5432;Database=reviewlens;Username=reviewlens;Password=local_dev_password
+      ASPNETCORE_URLS: http://127.0.0.1:5080
+      # 啟動時套用 EF Core Migration，建立資料表
+      Database__MigrateOnStartup: "true"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Start PostgreSQL + pgvector (docker compose)
+        run: docker compose up -d --wait
+
+      - name: Publish API (Release)
+        run: dotnet publish src/ReviewLens.Api/ReviewLens.Api.csproj --configuration Release --output publish
+
+      - name: Fetch whitelisted official docs Markdown
+        run: scripts/fetch-docs.sh
+
+      - name: Start API
+        run: nohup dotnet publish/ReviewLens.Api.dll > api.log 2>&1 &
+
+      - name: Run smoke test
+        run: scripts/smoke-test.sh http://127.0.0.1:5080
+
+      - name: Show API log
+        if: failure()
+        run: cat api.log
+
+      - name: Stop PostgreSQL
+        if: always()
+        run: docker compose down -v
