@@ -8,6 +8,7 @@ namespace ReviewLens.Application.Reviews.CreateReview;
 /// 合併重複的 AI 建議。AI 規範檢查對每個檢索到的規範片段各問一次模型，彼此看不到對方的結果；
 /// 同一段程式碼同時違反兩個相關的片段時（例如 N+1 同時對到 Efficient Querying 的「Load related entities eagerly」與
 /// 「Beware of lazy loading」），每次檢查都會回報一次，畫面上就出現兩個講同一件事的建議。
+/// 同一段規範也可能分別點出同一個問題相鄰的幾行（例如 N+1 的第 8 行讀取客戶、第 11 行在迴圈內查詢訂單）。
 /// </summary>
 public static partial class ReviewAdviceValidator
 {
@@ -18,10 +19,31 @@ public static partial class ReviewAdviceValidator
     internal const double DuplicateLineSimilarity = 0.5;
 
     /// <summary>
+    /// 引用同一段規範的建議，行號之間最多隔幾行仍視為同一個問題（例如第 8 行與第 11 行之間隔 2 行）。
+    /// 只用在同一段規範：不同段規範在相鄰的行各自回報，可能是不同的問題。
+    /// </summary>
+    internal const int DuplicateSectionLineGap = 2;
+
+    /// <summary>
     /// 依序合併重複的建議，保留證據較強（有官方佐證優先）、嚴重程度較高的一個為主，行號取兩者的範圍，引用合併。
-    /// 被合併的建議記在 <paramref name="rejectionDetails"/>（原因 DuplicateFinding），回傳合併的數量。
+    /// 合併後的範圍變大，可能和其他建議變成同一個問題（第 8 行與第 11 行合併為第 8～11 行後，與第 9～13 行重疊一半），
+    /// 所以重複比對到沒有可合併的為止。被合併的建議記在 <paramref name="rejectionDetails"/>（原因 DuplicateFinding），回傳合併的數量。
     /// </summary>
     internal static int MergeDuplicateFindings(List<AcceptedFinding> accepted, List<ReviewAdviceRejection> rejectionDetails)
+    {
+        var total = 0;
+        int merged;
+        do
+        {
+            merged = MergeOnce(accepted, rejectionDetails);
+            total += merged;
+        }
+        while (merged > 0);
+
+        return total;
+    }
+
+    private static int MergeOnce(List<AcceptedFinding> accepted, List<ReviewAdviceRejection> rejectionDetails)
     {
         var kept = new List<AcceptedFinding>();
         var merged = 0;
@@ -49,19 +71,30 @@ public static partial class ReviewAdviceValidator
     }
 
     /// <summary>
-    /// 視為同一個問題：行號範圍幾乎相同，而且針對的程式碼元素不衝突；再加上引用同一份文件，或點名同一個程式碼元素。
-    /// 例如同一行的參數 qty 和 prc 都引用 Naming Parameters，但點名不同的識別字，是兩個問題。
+    /// 視為同一個問題，符合其中一種：
+    /// <list type="bullet">
+    /// <item>行號範圍幾乎相同，而且針對的程式碼元素不衝突；再加上引用同一份文件，或點名同一個程式碼元素。
+    /// 例如同一行的參數 qty 和 prc 都引用 Naming Parameters，但點名不同的識別字，是兩個問題。</item>
+    /// <item>引用同一段規範、行號相鄰（中間最多隔 <see cref="DuplicateSectionLineGap"/> 行），而且沒有點名不同的程式碼元素。
+    /// 這裡的識別字要完全相同：相鄰兩行的列舉值 ClrRed 與 ClrGreen、屬性 Expires 與 ExpiresAt 是不同的問題。</item>
+    /// </list>
     /// </summary>
     internal static bool IsSameIssue(AcceptedFinding a, AcceptedFinding b)
     {
-        if (LineSimilarity(a.Finding.Lines, b.Finding.Lines) < DuplicateLineSimilarity)
+        var subject = SameSubject(a.Identifiers, b.Identifiers);
+        if (LineSimilarity(a.Finding.Lines, b.Finding.Lines) >= DuplicateLineSimilarity)
         {
-            return false;
+            return subject ?? SharesDocument(a.Finding, b.Finding);
         }
 
-        var subject = SameSubject(a.Identifiers, b.Identifiers);
-        return subject ?? SharesDocument(a.Finding, b.Finding);
+        return subject != false
+            && LineGap(a.Finding.Lines, b.Finding.Lines) <= DuplicateSectionLineGap
+            && SharesSection(a.Finding, b.Finding)
+            && !NamesDifferentIdentifiers(a.Identifiers, b.Identifiers);
     }
+
+    /// <summary>兩個範圍之間隔了幾行；相鄰為 0，重疊時為負數。</summary>
+    internal static int LineGap(LineRange a, LineRange b) => Math.Max(a.Start, b.Start) - Math.Min(a.End, b.End) - 1;
 
     /// <summary>重疊的行數 ÷ 兩者合併後的行數；沒有重疊時為 0。</summary>
     internal static double LineSimilarity(LineRange a, LineRange b)
@@ -120,6 +153,18 @@ public static partial class ReviewAdviceValidator
     }
 
     private static bool IsPlainIdentifier(string text) => PlainIdentifier().IsMatch(text);
+
+    /// <summary>兩邊都只點名單純的識別字，而且沒有任何一個名稱完全相同（不分大小寫）。</summary>
+    private static bool NamesDifferentIdentifiers(IReadOnlyList<string> a, IReadOnlyList<string> b) =>
+        a.Count > 0 && b.Count > 0 && a.All(IsPlainIdentifier) && b.All(IsPlainIdentifier)
+        && !a.Intersect(b, StringComparer.OrdinalIgnoreCase).Any();
+
+    /// <summary>引用同一份文件的同一段（標題相同）。</summary>
+    private static bool SharesSection(ReviewFinding a, ReviewFinding b) =>
+        a.References.Select(SectionOf).Intersect(b.References.Select(SectionOf)).Any();
+
+    private static (string Document, string Title) SectionOf(FindingReference reference) =>
+        (DocumentOf(reference.Url).ToLowerInvariant(), reference.Title);
 
     private static bool SharesDocument(ReviewFinding a, ReviewFinding b) =>
         a.References.Select(r => DocumentOf(r.Url)).Intersect(b.References.Select(r => DocumentOf(r.Url)), StringComparer.OrdinalIgnoreCase).Any();

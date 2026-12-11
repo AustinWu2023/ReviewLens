@@ -21,11 +21,11 @@ dotnet ef migrations add <名稱> \
 dotnet test
 ```
 
-目前共 1,140 個測試：
+目前共 1,147 個測試：
 
 | 專案 | 數量 | 內容 |
 | --- | --- | --- |
-| `ReviewLens.UnitTests` | 980 | Domain 不變條件、Value Object、Mapper；文件白名單、DocFX 語法清除與切塊；檢索查詢與 RRF 合併；Roslyn 分析與 RL 規則的正反例（含 Review 評估案例）；SQL 字串的判斷與注入類規則；N+1、授權、執行緒、快取、分頁、DI 處置、middleware 與型別名稱的規範查詢；DbContext 生命週期與 DI 規則；快取期限規則；多個 repo 的白名單；LLM 的 Prompt、JSON Schema、回應驗證與 rejection telemetry；重放過去評估的 AI 問題（驗證器回歸測試）；評估案例本身的檢查（乾淨案例沒有診斷、改善建議案例的診斷位置）；台灣用語與簡體字轉換；AI 建議中程式碼的編譯確認；.csproj 解析與專案設定套用到 Roslyn（Nullable、LangVersion、using、NoWarn、.editorconfig 的嚴重程度）；網頁介面的上傳規則、行號對應、連結過濾、API 錯誤處理與架構規則；每次請求開關 AI 規範檢查；合併重複的 AI 建議 |
+| `ReviewLens.UnitTests` | 987 | Domain 不變條件、Value Object、Mapper；文件白名單、DocFX 語法清除與切塊；檢索查詢與 RRF 合併；Roslyn 分析與 RL 規則的正反例（含 Review 評估案例）；SQL 字串的判斷與注入類規則；N+1、授權、執行緒、快取、分頁、DI 處置、middleware 與型別名稱的規範查詢；DbContext 生命週期與 DI 規則；快取期限規則；多個 repo 的白名單；LLM 的 Prompt、JSON Schema、回應驗證與 rejection telemetry；重放過去評估的 AI 問題（驗證器回歸測試）；評估案例本身的檢查（乾淨案例沒有診斷、改善建議案例的診斷位置）；台灣用語與簡體字轉換；AI 建議中程式碼的編譯確認；.csproj 解析與專案設定套用到 Roslyn（Nullable、LangVersion、using、NoWarn、.editorconfig 的嚴重程度）；網頁介面的上傳規則、行號對應、連結過濾、API 錯誤處理與架構規則；每次請求開關 AI 規範檢查；合併重複的 AI 建議 |
 | `ReviewLens.IntegrationTests` | 160 | 所有 API 與驗證錯誤、只審查異動行、多檔 Review（跨檔案型別、逐檔異動行、上限）、專案設定（Web SDK 的 using、Nullable、.editorconfig、無效的 .csproj 與 DTD）、除錯資訊、HTML 報告（內容與 XSS 防護、安全標頭）、健康檢查、Swagger、架構規則、資料庫儲存與三種檢索模式、連不上 Ollama 時的 Review、Controller 參數流入 SQL 與檔案路徑、匯入其他官方 repo 的文件 |
 
 有些測試需要外部服務，偵測不到時會自動略過：
