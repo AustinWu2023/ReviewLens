@@ -62,7 +62,7 @@
     }
 
     <div class="toolbar">
-        <label class="field">
+        <label class="field" title="@TargetFrameworkTitle">
             <span>目標框架</span>
             <select @bind="_targetFramework" disabled="@_busy">
                 @foreach (var framework in TargetFrameworks)
@@ -230,6 +230,9 @@
 
 @code {
     private static readonly string[] TargetFrameworks = ["net10.0", "net9.0", "net8.0"];
+
+    private const string TargetFrameworkTitle =
+        "對應 .csproj 的 TargetFramework；參考規範時排除需要更新版本的文件（例如 net8.0 不參考 HybridCache）。";
     private static readonly FindingSeverity[] Severities = [FindingSeverity.Error, FindingSeverity.Warning, FindingSeverity.Info];
 
     /// <summary>一次最多讀取幾個選擇的檔案；超過的部分由 <see cref="ReviewUpload"/> 回報。</summary>
