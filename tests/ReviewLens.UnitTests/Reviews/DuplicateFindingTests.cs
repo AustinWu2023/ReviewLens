@@ -128,6 +128,68 @@ public sealed class DuplicateFindingTests
         Assert.Equal(DomainEvidence.GuidelineSupported, finding.Evidence);
     }
 
+    [Fact]
+    public void NPlusOne_ReportedOnNearbyLinesBySameSection_IsMergedWithTheLoopFinding()
+    {
+        // 實際的回應：同一段 lazy loading 規範分別點出第 8 行與第 11 行，eager loading 規範點出整個迴圈（第 9～13 行）。
+        var result = Validate(
+            [
+                Hit("E1", EfQuerying, "Load related entities eagerly when possible"),
+                Hit("E2", EfQuerying, "Beware of lazy loading"),
+            ],
+            new AdvisedFinding(9, 12, "Info", "Efficient Querying", "在迴圈內對每個客戶執行資料庫查詢會導致額外的資料庫往返。", "使用 Include。", ["E1"],
+                Identifier: "foreach (var customer in customers)"),
+            new AdvisedFinding(8, 8, "Info", "Efficient Querying", "此程式碼在迴圈內對每個客戶執行單獨的資料庫查詢，導致 N+1 問題。", null, ["E2"],
+                Identifier: "var customers = await db.Customers.ToListAsync();"),
+            new AdvisedFinding(11, 11, "Info", "Efficient Querying", "此陳述式在迴圈內為每個客戶產生額外的資料庫查詢。", null, ["E2"],
+                Identifier: "await db.Orders.Where(o => o.CustomerId == customer.Id).ToListAsync()"));
+
+        var finding = Assert.Single(result.Findings);
+        Assert.Equal(new LineRange(8, 12), finding.Lines);
+        Assert.Equal(2, finding.References.Count);
+        Assert.Equal(2, result.Rejections.MergedFindings);
+    }
+
+    [Fact]
+    public void SameSection_OnNearbyLines_WithDifferentIdentifiers_IsKeptSeparate()
+    {
+        var result = Validate(
+            [Hit("E1", "https://learn.microsoft.com/dotnet/standard/design-guidelines/names-of-classes-structs-and-interfaces", "Naming Enumerations")],
+            new AdvisedFinding(3, 3, "Info", "Naming", "列舉值名稱不應使用前綴。", null, ["E1"], Identifier: "ClrRed"),
+            new AdvisedFinding(4, 4, "Info", "Naming", "列舉值名稱不應使用前綴。", null, ["E1"], Identifier: "ClrGreen"));
+
+        Assert.Equal(2, result.Findings.Count);
+    }
+
+    [Fact]
+    public void SameSection_OnNearbyLines_WithOneNameContainingTheOther_IsKeptSeparate()
+    {
+        var result = Validate(
+            [Hit("E1", "https://learn.microsoft.com/dotnet/standard/design-guidelines/names-of-type-members", "Names of Properties")],
+            new AdvisedFinding(3, 3, "Info", "Naming", "屬性名稱 'Expires' 是動詞。", null, ["E1"], Identifier: "Expires"),
+            new AdvisedFinding(5, 5, "Info", "Naming", "屬性名稱 'ExpiresAt' 是動詞片語。", null, ["E1"], Identifier: "ExpiresAt"));
+
+        Assert.Equal(2, result.Findings.Count);
+    }
+
+    [Fact]
+    public void SameSection_FarApart_IsKeptSeparate()
+    {
+        var result = Validate(
+            [Hit("E1", EfQuerying, "Beware of lazy loading")],
+            new AdvisedFinding(2, 2, "Info", "Efficient Querying", "迴圈內觸發延遲載入。", null, ["E1"], Identifier: "order.Lines"),
+            new AdvisedFinding(10, 10, "Info", "Efficient Querying", "迴圈內觸發延遲載入。", null, ["E1"], Identifier: "customer.Address"));
+
+        Assert.Equal(2, result.Findings.Count);
+    }
+
+    [Theory]
+    [InlineData(8, 8, 11, 11, 2)]
+    [InlineData(3, 3, 4, 4, 0)]
+    [InlineData(9, 13, 11, 11, -1)]
+    public void LineGap_CountsLinesBetweenRanges(int s1, int e1, int s2, int e2, int expected) =>
+        Assert.Equal(expected, ReviewAdviceValidator.LineGap(new LineRange(s1, e1), new LineRange(s2, e2)));
+
     [Theory]
     [InlineData(8, 10, 8, 11, 0.75)]
     [InlineData(6, 12, 10, 10, 1.0 / 7)]
